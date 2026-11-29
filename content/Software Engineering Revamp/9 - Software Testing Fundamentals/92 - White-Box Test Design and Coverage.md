@@ -23,8 +23,6 @@ A practical compromise for complex functions is **basis path testing**. It uses 
 
 ## The Same Code at Three Coverage Levels
 
-![Statement, branch and path coverage illuminate progressively more control-flow behaviour](images/92_statement_branch_path_coverage.png)
-
 Take a rule: a student is eligible if marks are at least 40 and attendance is at least 75. Written as one condition that joins the two tests with "and".
 
 | Test set | Tests | Statement coverage | Branch coverage | Condition coverage |
@@ -34,6 +32,8 @@ Take a rule: a student is eligible if marks are at least 40 and attendance is at
 | C | (50, 80), (30, 80), (50, 60) | 100% | 100% | 100% (marks and attendance each true and false) |
 
 Set A looks complete under statement coverage and has tested one case out of four. Set C covers each condition both ways. The ladder shows why statement coverage is the weakest figure to quote.
+
+![Statement, branch and path coverage illuminate progressively more control-flow behaviour](images/92_statement_branch_path_coverage.png)
 
 ## Measuring Branch Coverage
 

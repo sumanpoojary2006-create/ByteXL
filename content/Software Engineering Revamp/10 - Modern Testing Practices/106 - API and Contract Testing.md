@@ -17,9 +17,9 @@ When a system is made of services, most of its failures come from the spaces bet
 
 ## What to Test at an API
 
-![API tests cover success, validation, authentication, errors, idempotence and rate limits](images/106_api_test_dimensions.png)
-
 An API test sends requests to a service's interface and checks the responses, without going through a user interface. It is faster and more stable than a browser test and tests the logic where it lives. The usual checks are:
+
+![API tests cover success, validation, authentication, errors, idempotence and rate limits](images/106_api_test_dimensions.png)
 
 - **Correct behaviour.** The right status code and the right data for valid requests.
 - **Input validation.** Bad, missing or oversized input is rejected with a clear error and not a crash.
@@ -66,8 +66,6 @@ A provider that adds a field "section" breaks nothing, because no consumer's con
 
 ## Contract Versus Schema
 
-![Schema checks validate structure while behaviour contracts also verify meaning and interaction](images/106_schema_vs_behavior_contract.png)
-
 Two related ideas are easy to mix up.
 
 A **schema** is a formal description of the shape of messages, such as an OpenAPI or JSON Schema document. It says what the provider *offers*, in full. Validating responses against it catches structural drift and is a cheap, automatic check. Schemas are written by the provider and describe everything.
@@ -83,6 +81,8 @@ The two are complementary. A schema guards the provider's interface in general. 
 | Answers | "What can the provider return?" | "What would break if this changed?" |
 | Catches | Drift from the documented shape | Breaks that affect real consumers |
 | Number of them | One per API | One per consumer |
+
+![Schema checks validate structure while behaviour contracts also verify meaning and interaction](images/106_schema_vs_behavior_contract.png)
 
 ## Testing Without the Other Side
 

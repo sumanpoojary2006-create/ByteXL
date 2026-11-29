@@ -44,8 +44,6 @@ The order matters. Types designed from the representation outwards tend to leak 
 
 ## Representation Invariants
 
-![An invariant gate admits valid operations while preventing invalid states](images/58_invariant_gate.png)
-
 Inside the type, the chosen representation has rules that must always be true for the type to work. They are the **representation invariant**. For an interval defined by a start and an end, the invariant is that the start is not after the end. A `Fraction` has a denominator that is not zero. A `Date` has a month between 1 and 12 and a day that fits that month. If the invariant fails, the object is broken, and every operation might misbehave.
 
 The way to keep an invariant is to check it at the only places where the representation can change: the creators and any mutators. Everything else can then rely on it without checking again. That is why the constructor of an interval rejects a start that comes after the end: no broken interval can ever exist.
@@ -58,6 +56,8 @@ The **abstraction function** is the other half. It says how a stored representat
 | Representation | What is stored? | Two fields, start = 10 and end = 14 |
 | Representation invariant | What must always hold of the stored data? | start is not greater than end |
 | Abstraction function | How does storage map to meaning? | (start, end) stands for the numbers start up to end |
+
+![An invariant gate admits valid operations while preventing invalid states](images/58_invariant_gate.png)
 
 ## An Interval That Protects Itself
 
@@ -74,9 +74,9 @@ The invariant is checked at creation, and nothing modifies the interval afterwar
 
 ## Why Immutability Helps
 
-![Immutable values preserve the old version and create a predictable new version](images/58_immutable_value_transition.png)
-
 An immutable value cannot be changed after it is created, and that gives several benefits. It can be shared freely, since nobody can alter it behind your back. It is safe to use from several threads at once, with no locks. It can be used as a key in a table without fear that it will change. And it makes reasoning easier: a value you read earlier is still the same value now.
+
+![Immutable values preserve the old version and create a predictable new version](images/58_immutable_value_transition.png)
 
 The cost is that changes produce new objects, which can use more memory or time. In most programs that cost is small and the safety is worth it. Where it matters, a mutable object is kept inside a module and never handed out, or a copy is returned.
 

@@ -103,8 +103,6 @@ Which cases to write comes from the black-box and white-box techniques: a normal
 
 ## Test-Driven Development in Brief
 
-![Test-driven development cycles through red, green and refactor in small steps](images/94_tdd_red_green_refactor.png)
-
 Some teams write the test first. In **test-driven development** (TDD) the cycle is: write a failing test for a small piece of behaviour (red), write just enough code to make it pass (green), then tidy the code while the tests protect it (refactor). The cycle takes minutes, and it ensures that every behaviour has a test, because the test came first.
 
 | Step | What happens | State of the tests |
@@ -115,6 +113,8 @@ Some teams write the test first. In **test-driven development** (TDD) the cycle 
 | Next red | Write a test for the cap | Fails |
 
 TDD is not required for good unit tests, but it shows the habit of thinking about expected behaviour before writing code.
+
+![Test-driven development cycles through red, green and refactor in small steps](images/94_tdd_red_green_refactor.png)
 
 ## When a Unit Is Hard to Test
 

@@ -79,21 +79,21 @@ For an engineer, the most immediate IP question is about their own work.
 
 ## Protecting Your Employer's IP, and Your Own Conduct
 
-![Confidential software know-how protected by reasonable controls and losing secrecy after public disclosure](images/158_trade_secret_controls.png)
-
 - **Do not copy code** from a previous employer, a client, a website or a book without permission and a check of the licence. Reuse of copied code is a common source of lawsuits and embarrassment.
 - **Do not bring confidential material** from one job to another. Trade secret law applies to former employees, and restrictions such as non-disclosure agreements continue after you leave.
 - **Respect the licences** of the third-party code in your product.
 - **Keep records** of your own original work, and of agreements about ownership.
 - **Be careful with generated code.** AI coding assistants raise unsettled questions about ownership and about whether output may reproduce copyrighted code. Follow your organisation's policy.
 
-<!-- Visual: intellectual property forming part of the engineer's working environment. -->
-
-![Intellectual property forming part of the engineer's working environment](images/12-license-obligations.png)
+![Confidential software know-how protected by reasonable controls and losing secrecy after public disclosure](images/158_trade_secret_controls.png)
 
 ## Restrictions When Leaving a Job
 
 Contracts often include limits that continue after employment ends.
+
+<!-- Visual: intellectual property forming part of the engineer's working environment. -->
+
+![Intellectual property forming part of the engineer's working environment](images/12-license-obligations.png)
 
 | Restriction | What it covers | Typical enforceability |
 | --- | --- | --- |

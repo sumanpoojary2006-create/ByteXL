@@ -99,8 +99,6 @@ The list is not a plan to be followed rigidly. New items appear as understanding
 
 ## Two Schools of TDD
 
-![Inside-out TDD grows from domain objects while outside-in TDD starts from behaviour and boundaries](images/101_tdd_styles.png)
-
 Practitioners differ on how much to isolate the unit under test.
 
 | Approach | Style | Strength | Risk |
@@ -109,6 +107,8 @@ Practitioners differ on how much to isolate the unit under test.
 | **Mockist (interaction-based)** | Replace collaborators with doubles; check calls | Drives design of collaborations | Tests tied to internals; fragile |
 
 Neither is wrong. Beginners usually do well with the classic style and add doubles for slow or external parts.
+
+![Inside-out TDD grows from domain objects while outside-in TDD starts from behaviour and boundaries](images/101_tdd_styles.png)
 
 ## When TDD Helps, and When It Does Not
 

@@ -27,8 +27,6 @@ Poor candidates are the opposite: a check run once, behaviour still in flux, res
 
 ## Counting the Return
 
-![Automation repays its setup cost only after enough stable repeated test runs](images/109_automation_roi.png)
-
 Automation has a cost to build and a cost to maintain, and it saves the manual cost of every run. Find when it pays back for a check that takes 30 minutes by hand, 6 hours (360 minutes) to automate, and 2 minutes of upkeep each time it runs. The saving per run is 30 - 2 = 28 minutes.
 
 | Runs | Net time saved |
@@ -40,6 +38,8 @@ Automation has a cost to build and a cost to maintain, and it saves the manual c
 | 50 | +1,040 minutes |
 
 After 5 runs the team is 220 minutes behind, and after 10 it is still 80 behind. Break-even comes after about 12.9 runs (360 divided by 28), and from then on every run is a gain. That number is the one to compare with the plan. A check that will run twice before the feature changes is not worth automating. A check that runs on every build is. The upkeep figure is the one most often underestimated: if it were 20 minutes a run, the saving per run would be 10 and break-even would take three times as long. Brittle tests destroy the return.
+
+![Automation repays its setup cost only after enough stable repeated test runs](images/109_automation_roi.png)
 
 ## The Layers of Automation
 
@@ -81,9 +81,9 @@ A suite lives for years. A few design rules keep it from rotting.
 
 ## Running Tests Fast: Parallelism
 
-![Independent test shards shorten execution while isolated data prevents collisions](images/109_parallel_test_shards.png)
-
 As a suite grows, the time to run it grows with it. A common remedy is to run tests in **parallel** on several machines or processes. The ideal is to split the tests so that all workers finish together. Take twelve tests of different lengths (60, 50, 45, 40, 30, 30, 20, 20, 15, 10, 10 and 5 seconds) and three workers, always handing the longest remaining test to the least busy worker.
+
+![Independent test shards shorten execution while isolated data prevents collisions](images/109_parallel_test_shards.png)
 
 | Arrangement | Time |
 | --- | --- |

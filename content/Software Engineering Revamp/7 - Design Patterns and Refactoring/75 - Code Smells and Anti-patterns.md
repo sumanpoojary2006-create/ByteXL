@@ -42,8 +42,6 @@ Notice that several are opposites. *Shotgun surgery* is one change touching many
 
 ## Finding Smells by Counting
 
-![Metrics signal where to investigate but context determines whether refactoring is needed](images/75_smell_signal_dashboard.png)
-
 Some smells can be detected by counting. Long methods and long parameter lists are the easiest. Real tools such as linters do this and more. Take two functions, with limits chosen by the team: more than 5 lines is a long method, and more than 4 parameters is a long parameter list.
 
 | Function | Lines | Parameters | Verdict |
@@ -60,6 +58,8 @@ Other measures help find trouble: the length of a file, the number of methods in
 | `fees.py` | 1,200 | 48 | High: big and constantly edited |
 | `legacy_import.py` | 1,500 | 1 | Low: big but stable |
 | `receipt.py` | 150 | 40 | Medium: small but busy |
+
+![Metrics signal where to investigate but context determines whether refactoring is needed](images/75_smell_signal_dashboard.png)
 
 ## Anti-patterns: Bad Habits with Names
 

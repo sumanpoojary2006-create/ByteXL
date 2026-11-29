@@ -77,7 +77,7 @@ The notation is a language, so it gives a way for two people to talk about a des
 
 <!-- Visual: a Student class drawn as a UML box, with the three compartments and the plus, minus and hash visibility signs labelled. -->
 
-![A UML class box with name, attribute and operation compartments and the visibility signs](images/uml_46_class_anatomy.png)
+![A Student class shown as a concrete concept with private attributes and public operations](images/03-class-box-anatomy.png)
 
 ## One System, Three Different Diagrams
 
@@ -87,13 +87,13 @@ The **use case** diagram comes first. It shows the people and systems outside th
 
 <!-- Visual: a UML use case diagram of a library system with Member, Librarian and Payment gateway actors, a system boundary, and include and extend relationships. -->
 
-![A UML use case diagram of the library system](images/uml_45_library_use_case.png)
+![Library members and staff connect to the services they use inside the library system](images/02-library-use-cases.png)
 
 The **class** diagram looks at the same library from the structural side. It shows the kinds of thing the system must remember and how many of each can be linked to how many of another.
 
 <!-- Visual: a UML class diagram of the library with Person, Member, Librarian, Loan, Fine, BookCopy, Book and Library, with multiplicities and the five relationship kinds. -->
 
-![A UML class diagram of the library system](images/uml_46_library_class_diagram.png)
+![Five common class relationships explained through concrete real-world examples](images/04-relationship-types.png)
 
 Each diagram answers a different question and neither can replace the other. The next topics teach how to draw and read each of them, one by one.
 
@@ -120,7 +120,7 @@ Martin Fowler, who has written widely on the subject, describes three ways UML i
 
 <!-- Visual: a sequence diagram with Customer, App, Restaurant and PaymentService lifelines and the numbered messages of one food order. -->
 
-![A UML sequence diagram of a food order across Customer, App, Restaurant and PaymentService](images/uml_47_order_sequence.png)
+![A food order progresses through the customer app restaurant and payment participants over time](images/05-order-sequence.png)
 
 Modern teams mostly sketch. They use UML's shapes because they are widely known, not because they follow every rule, and they draw only what they need. Many keep diagrams as text in their repositories and generate the pictures, so that they stay in step with the code.
 

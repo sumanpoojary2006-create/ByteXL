@@ -6,8 +6,6 @@ Goal of this unit: Model real-world systems using ER diagrams, design well-struc
 
 ![ER model entities mapped into relational tables](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/01_er_model_to_tables_overview.png)
 
-![Normalization splits facts by topic to reduce redundancy](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_normalization_splits_facts_overview.png)
-
 ## Chapters and Topics (teach in order)
 
 ### Entity-Relationship Modeling
@@ -102,6 +100,8 @@ Goal of this unit: Model real-world systems using ER diagrams, design well-struc
     </tr>
   </tbody>
 </table>
+
+![Normalization splits facts by topic to reduce redundancy](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_normalization_splits_facts_overview.png)
 
 ### Practical Schema Design
 

@@ -87,14 +87,14 @@ They run at different speeds. Linters run in the editor in milliseconds. Deep an
 
 ## Using Static Analysis Well
 
-![A static-analysis finding moving through triage, repair, documented suppression, baselining and a CI gate](images/151_finding_lifecycle.png)
-
 - **Run it in continuous integration,** so that new problems are caught when they are introduced, when fixing is cheapest.
 - **Start with the rules that matter.** A huge backlog of old warnings demoralises people. Block new findings and clean the old ones gradually.
 - **Fix, don't just suppress.** If you must suppress a warning, write why.
 - **Treat serious findings as defects,** with owners and deadlines.
 - **Combine with other techniques.** Static analysis, testing, review and runtime checks find different bugs.
 - **Mind the cost of noise.** A tool nobody trusts is worse than none.
+
+![A static-analysis finding moving through triage, repair, documented suppression, baselining and a CI gate](images/151_finding_lifecycle.png)
 
 | Stage of adoption | What to do |
 | --- | --- |

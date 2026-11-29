@@ -85,8 +85,6 @@ Good observability, the ability to understand what a system is doing from the da
 
 ## Chaos Engineering
 
-![A safe chaos experiment limits its blast radius and remains surrounded by monitoring and rollback guardrails](images/112_chaos_experiment_guardrails.png)
-
 Chaos engineering goes further. The team forms a hypothesis about the system's steady behaviour ("if one server dies, users notice nothing"), injects a failure in a controlled way (kills a server, slows a network link, makes a dependency return errors), and watches whether the hypothesis holds. The experiments start small, in a limited part of production, with a clear way to stop. They find weaknesses on the team's schedule and not the customers'.
 
 | Step | Example |
@@ -97,6 +95,8 @@ Chaos engineering goes further. The team forms a hypothesis about the system's s
 | 4. Inject the failure | Stop one payment server |
 | 5. Observe | Success rate dips to 97% for 30 seconds, then recovers |
 | 6. Learn and fix | The load balancer was slow to notice the server was gone; shorten the health-check interval |
+
+![A safe chaos experiment limits its blast radius and remains surrounded by monitoring and rollback guardrails](images/112_chaos_experiment_guardrails.png)
 
 ## The Conditions for Doing It Safely
 

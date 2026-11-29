@@ -28,8 +28,6 @@ Builders are especially valuable when an object should be **immutable** once cre
 
 ## What a Builder Can Check
 
-![A builder validates required fields, compatible options and valid ranges before constructing an object](images/70_builder_validation_gate.png)
-
 Because all the parts pass through the builder before the object exists, the final step is a natural place to verify that the combination makes sense. An object that is built only when valid can never exist in an invalid state, which supports the idea that a well-built type guarantees its own correctness.
 
 | Attempt | Builder's check at the final step | Result |
@@ -40,6 +38,8 @@ Because all the parts pass through the builder before the object exists, the fin
 | Two footers set | The last one replaces the first | Report built with the second footer |
 
 Compare this with a loose object whose parts are set one at a time after creation: between the first and the last setting it is half-built, and any code that sees it in that state may misbehave.
+
+![A builder validates required fields, compatible options and valid ranges before constructing an object](images/70_builder_validation_gate.png)
 
 ## Singleton: Exactly One
 

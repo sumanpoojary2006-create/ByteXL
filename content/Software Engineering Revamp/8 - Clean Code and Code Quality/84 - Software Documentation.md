@@ -93,9 +93,9 @@ This is called **docs as code**, and it is how most open source projects and man
 
 ## Keeping Documentation True
 
-![Documentation loses trust when it changes separately from code and stays reliable when reviewed together](images/84_documentation_decay_loop.png)
-
 Out-of-date documentation is worse than none, because it misleads confidently. A few practices help.
+
+![Documentation loses trust when it changes separately from code and stays reliable when reviewed together](images/84_documentation_decay_loop.png)
 
 - **Put it near the code.** The closer the document is to the thing it describes, the more likely it is updated.
 - **Document the stable and the surprising.** Interfaces, architecture and reasons last. Details that the code states clearly need no prose.

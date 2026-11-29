@@ -26,15 +26,11 @@ A food-order diagram shows the idea. A customer places an order with the app. Th
 
 <!-- Visual: a food-order sequence diagram with four lifelines, activation bars, solid arrows for requests, dashed arrows for replies and numbers 1 to 6 on the messages. -->
 
-![A UML sequence diagram of a food order with Customer, App, Restaurant and PaymentService lifelines and six numbered messages](images/uml_47_order_sequence.png)
+![A food order progresses through Customer App Restaurant and Payment participants in time order](images/05-order-sequence.png)
 
 Read it like a script. Message 1 is the customer placing the order. The App then asks the Restaurant whether it is open (2) and receives a reply (3). Only then does it ask the PaymentService to charge (4), receive confirmation (5), and tell the customer the order is confirmed (6). The narrow bars on each lifeline are activations, the periods when that participant is busy. The solid arrows are requests and the dashed arrows are replies. Notice that the App's bar stays open from message 1 to message 6: it is waiting on other parties the whole time, which is why its lifeline is the busiest.
 
 ## Synchronous and Asynchronous Messages
-
-<!-- Visual: a small two-participant sequence diagram with callouts for the activation bar, the synchronous call, the return and the asynchronous message. -->
-
-![The parts of a sequence diagram: lifeline, activation bar, synchronous call, return and asynchronous message](images/uml_47_sequence_anatomy.png)
 
 The difference between waiting and not waiting is one of the most important things a sequence diagram can show, and it changes how a system behaves under stress.
 
@@ -44,6 +40,10 @@ The difference between waiting and not waiting is one of the most important thin
 | **Asynchronous** | Sends and carries on | A letter or text message | Sender is free, but the answer, if any, arrives later and out of step |
 
 Take an order that sends a confirmation email. If the app sends the email synchronously, the customer waits while the email service responds, and if the email service is down the order may fail. If the app sends it asynchronously, the customer sees "confirmed" at once and the email follows. The second is more robust, but it raises new questions: what if the email never arrives? Who retries? A sequence diagram that distinguishes the two arrow styles makes these questions visible at design time.
+
+<!-- Visual: a small two-participant sequence diagram with callouts for the activation bar, the synchronous call, the return and the asynchronous message. -->
+
+![Synchronous interaction makes a caller wait while asynchronous interaction lets it continue](images/47_sync_async_messages.png)
 
 ## Checking an Order Rule
 
@@ -60,6 +60,10 @@ The design rule is that stock must be checked before the card is charged. Readin
 
 A related check concerns time. If every message has a timestamp, the gaps show where the waiting is. In the table above, 50 ms passes between the stock check and the charge, and 70 ms between the charge and the confirmation. If the payment step took two seconds in testing, the diagram tells you exactly which arrow to examine.
 
+<!-- Visual: accepted and declined payment alternatives shown as a timed interaction. -->
+
+![A payment interaction follows different message paths when the request is accepted or declined](images/05-sequence-alt.png)
+
 ## Choices and Repeats: Combined Fragments
 
 Real interactions have conditions and loops. UML handles them with **combined fragments**, labelled boxes drawn over part of the diagram. The most common are:
@@ -73,7 +77,7 @@ These give a diagram the power to show a full scenario with its branches, though
 
 <!-- Visual: a sequence diagram with Customer, App and PaymentService, an alt frame divided by a dashed line into the guards payment accepted and payment refused, and a loop frame for each item in the order. -->
 
-![A UML sequence diagram with an alt fragment for payment accepted or refused and a loop fragment over items](images/uml_47_alt_and_loop.png)
+![Alternative payment outcomes and a repeated item scan shown as sequence fragments](images/05-sequence-fragments.png)
 
 The upper frame is an **alt**. The label in its corner says what kind of fragment it is, the dashed line splits it into two sections, and each section starts with a guard in square brackets. If the payment is accepted, the App asks for the charge, hears that it is approved, and confirms the order. If it is refused, the App asks for the charge, hears that it was refused, and shows an error. Exactly one section runs. The lower frame is a **loop**: the messages inside it repeat once for each item in the order, here reporting each item's status to the customer and receiving an acknowledgement.
 
@@ -111,7 +115,7 @@ Every task and every lock, examined alone, is correct. Only the sequence across 
 
 <!-- Visual: a sequence diagram with High task, Medium task, Low task and Lock lifelines: the low task takes the lock, is preempted, the high task asks for the lock and is blocked, the medium task runs for a long time, and a red box marks the deadline missed and the watchdog reset. -->
 
-![A sequence diagram of priority inversion: the low task holds the lock, the high task is blocked, the medium task runs, and the watchdog resets the system](images/uml_47_priority_inversion.png)
+![Priority inversion unfolds as a low task holds a lock a high task waits and a medium task keeps running](images/47_priority_inversion_sequence.png)
 
 ## Common Faults in Sequence Diagrams
 

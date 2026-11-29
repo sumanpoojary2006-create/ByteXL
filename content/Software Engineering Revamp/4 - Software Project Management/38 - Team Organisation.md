@@ -54,8 +54,6 @@ No model fits every case. A short, urgent project with a strong technical lead m
 
 ## How Teams Develop
 
-![The five stages through which a software team develops](images/38_team_development_stages.png)
-
 A new team does not perform at its best straight away. A well-known description, by the psychologist Bruce Tuckman, names four stages that most teams pass through, with a fifth added later.
 
 | Stage | What is happening | What the leader can do |
@@ -67,6 +65,8 @@ A new team does not perform at its best straight away. A well-known description,
 | **Adjourning** | The project ends and the team disbands | Recognise the achievement; capture lessons |
 
 The practical lesson is that storming is normal, not a sign of failure. A manager who panics when a new team argues, and who changes the membership at every flare-up, keeps the team in the early stages for ever. Changing people also resets the process, so stable teams are usually more productive than frequently reshuffled ones.
+
+![The five stages through which a software team develops](images/38_team_development_stages.png)
 
 ## What Motivates Technical People
 

@@ -28,8 +28,6 @@ Many arrangements mix them. A product may be designed by a small in-house team a
 
 ## Three Common Engagement Models
 
-![Responsibility shifts across staff augmentation, managed-team and fixed-outcome engagements](images/41_engagement_responsibility.png)
-
 **Fixed price.** The supplier agrees to deliver a defined scope for a set price. The client knows the cost in advance. The supplier takes the risk of overrun, so it adds a margin, and it resists changes, since each costs it money. Fixed price suits work that is well specified and unlikely to change. It is a poor fit for work where the requirements are uncertain, because the arguments over scope can sour the relationship.
 
 **Time and materials.** The client pays for the hours worked at agreed rates. Flexibility is high, as the client can change direction at any time. But the client carries the risk of overrun, and the supplier has no direct incentive to finish sooner. It suits uncertain work and long relationships, provided there is trust and good visibility of the work.
@@ -45,6 +43,8 @@ A fourth style, **outcome-based pricing**, ties payment to results such as ticke
 | **Who bears overrun risk** | Vendor | Client | Client | Shared |
 | **Needs a clear scope** | Yes | No | No | Needs clear measures |
 | **Best for** | Well-defined work | Exploratory work | Long-running product work | Operations and support with measurable results |
+
+![Responsibility shifts across staff augmentation, managed-team and fixed-outcome engagements](images/41_engagement_responsibility.png)
 
 ## Who Carries the Risk?
 
@@ -99,13 +99,9 @@ The exit clause is the one most often forgotten and most often needed. Without a
 
 ## Governance and Trust
 
-![Daily, weekly and monthly governance rhythms connected to one shared source of truth](images/41_governance_cadence.png)
-
 A contract alone does not make an outsourcing relationship work. The relationship also needs a few working arrangements. The client needs a named person who owns the relationship. There should be a regular rhythm of meetings and reports, a clear route for changes, shared access to the work as it progresses (not just final deliveries), and an agreed way to resolve disagreements. Incentives matter: a vendor paid per hour wants more hours, a vendor paid a fixed price wants fewer, and a good arrangement acknowledges both.
 
-<!-- Visual: contract, governance and trust bridging client and vendor incentives. -->
-
-![Contract, governance and trust bridging client and vendor incentives](images/09-client-vendor-bridge.png)
+![Daily, weekly and monthly governance rhythms connected to one shared source of truth](images/41_governance_cadence.png)
 
 ## Risks and How to Reduce Them
 
@@ -120,6 +116,10 @@ Outsourced projects fail in familiar ways, and each failure has a standard defen
 | **Security and confidentiality** | Data leaves the client's control | Access limits, audits, contractual duties |
 | **Communication gaps** | Time zones and language slow decisions | Overlap hours, written decisions, regular video calls |
 | **Hidden costs** | Change requests and coordination mount | Clear change procedure; count the client's own management time |
+
+<!-- Visual: contract, governance and trust bridging client and vendor incentives. -->
+
+![Contract, governance and trust bridging client and vendor incentives](images/09-client-vendor-bridge.png)
 
 ## Services Companies and Product Companies
 

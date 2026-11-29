@@ -3,3 +3,7 @@ uvicorn[standard]
 python-multipart
 requests
 ijson
+
+# Verified review sessions and private screenshot validation
+PyJWT[crypto]>=2.10,<3
+Pillow>=10.4

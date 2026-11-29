@@ -23,8 +23,6 @@ Scaling frameworks are different answers to these four problems. None removes th
 
 ## Dependencies: The Real Enemy of Scale
 
-![Explicit service interfaces and scheduled coordination replace tangled team dependencies](images/18_team_dependency_interfaces.png)
-
 Most of the pain of scaling comes from dependencies, so it pays to be precise about them.
 
 | Kind of dependency | Example | Usual remedy |
@@ -36,6 +34,8 @@ Most of the pain of scaling comes from dependencies, so it pays to be precise ab
 | **Shared environment** | One test environment used by everyone | Provide environments on demand |
 
 The most effective remedy is not better coordination but fewer dependencies. A team that can take a feature from idea to release without needing another team's help is called a *feature team* or *stream-aligned team*. It owns a slice of the product from the screen to the storage, so its work does not queue behind others. Creating such teams usually means changing how the product is divided, which is a question about the software's structure as well as the organisation chart. Teams tend to produce software shaped like their communication lines, so reshaping teams and reshaping architecture have to be done together.
+
+![Explicit service interfaces and scheduled coordination replace tangled team dependencies](images/18_team_dependency_interfaces.png)
 
 ## Ways of Coordinating
 

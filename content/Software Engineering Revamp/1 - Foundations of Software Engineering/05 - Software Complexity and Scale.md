@@ -54,8 +54,6 @@ Not all complexity has the same source. Some of it is *structural*, caused by ho
 
 ## When Unpromised Behaviour Becomes a Promise
 
-![External systems can turn undocumented behaviour into an accidental interface contract](images/05_accidental_interface.png)
-
 A well-known consequence of scale is called **Hyrum's law**, after the Google engineer Hyrum Wright. Paraphrased: once a system has enough users, every observable behaviour of it will be relied upon by somebody, whatever the documentation promises. The promise may say one thing. The behaviour people can see says another. Behaviour wins.
 
 Picture a small shared function that promises to return the unique ids from a list. It does not promise any order, but its first version happens to return them sorted. Another developer, writing a different part of the system, takes the first value as "the lowest id" without reading the fine print. Months later a maintainer rewrites the function to be faster. It still returns unique ids, so the written promise is kept.
@@ -68,6 +66,8 @@ Picture a small shared function that promises to return the unique ids from a li
 The maintainer kept the written contract and still broke the feature. The caller depended on something that was observable, not on something that was promised. Neither person did anything unreasonable. Hyrum's law says to expect exactly this in any system that has enough callers.
 
 The practical responses are modest. Write down what you promise, and make unpromised behaviour less predictable if you can. Test the contract and not the accident. And remember, when changing an interface used by others, that the people who depend on a behaviour you thought was incidental will not experience your change as a clean-up. They will experience it as a break.
+
+![External systems can turn undocumented behaviour into an accidental interface contract](images/05_accidental_interface.png)
 
 ## Small Habits Compound
 

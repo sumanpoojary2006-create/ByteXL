@@ -6,8 +6,6 @@ It is one of the most corrosive problems in a test suite. A failing test is mean
 
 ## The Arithmetic of Noise
 
-![A small per-test flake rate creates a high false-failure chance in a large suite](images/108_flake_probability.png)
-
 Flakiness compounds across a suite. If each of 1,000 independent tests has a 0.1 per cent chance of failing spuriously, the chance that the whole suite passes cleanly is 0.999 to the power 1,000, which is about 37 per cent.
 
 | Tests in the suite | Spurious failure rate per test | Chance a clean run is green |
@@ -18,6 +16,8 @@ Flakiness compounds across a suite. If each of 1,000 independent tests has a 0.1
 | 5,000 | 0.1% | under 1% |
 
 A suite of five thousand tests, each flaky only one run in a thousand, almost never passes cleanly. The team learns to re-run the build, and the protective value of the suite is gone. This is why a few flaky tests are a serious problem and not a small irritation.
+
+![A small per-test flake rate creates a high false-failure chance in a large suite](images/108_flake_probability.png)
 
 ## What Makes a Test Non-Deterministic
 
@@ -63,8 +63,6 @@ The code did not change, only the order. The remedy is isolation: each test crea
 
 ## Remedies by Family
 
-![Time, network, shared-state and race-condition flakes each need a different remedy](images/108_flake_cause_remedies.png)
-
 | Family | Remedy |
 | --- | --- |
 | **Time** | Inject the clock; never read the system time inside logic |
@@ -75,6 +73,8 @@ The code did not change, only the order. The remedy is isolation: each test crea
 | **Environment** | Fix versions, time zone and locale in the test set-up; use the same containers locally and in the pipeline |
 | **Order** | Shuffle test order regularly; run in parallel to expose dependencies |
 | **Waiting** | Wait for a condition with a generous limit |
+
+![Time, network, shared-state and race-condition flakes each need a different remedy](images/108_flake_cause_remedies.png)
 
 ## Finding and Fixing Flakiness
 

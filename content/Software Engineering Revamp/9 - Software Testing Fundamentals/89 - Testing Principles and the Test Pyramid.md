@@ -6,9 +6,9 @@ The clustering is the easiest to feel. Anyone who has worked on a large program 
 
 ## Seven Principles
 
-![Seven testing principles connect different practices to risk reduction](images/89_seven_principles_map.png)
-
 **1. Testing shows the presence of defects, not their absence.** Passing tests reduce the probability of hidden bugs, and they never reduce it to zero.
+
+![Seven testing principles connect different practices to risk reduction](images/89_seven_principles_map.png)
 
 **2. Exhaustive testing is impossible.** Except for trivial programs, you cannot try every input and every path. Testing must be selective, guided by risk and by technique.
 
@@ -45,8 +45,6 @@ The top three modules, 30 per cent of the modules, hold 70 per cent of the defec
 
 ## The Pesticide Paradox at Work
 
-![Repeated familiar tests miss a hidden defect until the test suite is refreshed](images/89_pesticide_paradox.png)
-
 A regression suite of 500 tests that has not changed for two years still passes. It is natural to feel safe, yet the suite checks only what it checked two years ago. The product has changed, new features have appeared and new kinds of input have arrived.
 
 | Year | Tests in suite | New bugs found by the suite | Bugs found by users |
@@ -56,6 +54,8 @@ A regression suite of 500 tests that has not changed for two years still passes.
 | 3 | 500 (unchanged) | 2 | 31 |
 
 The suite found fewer bugs each year while users found more, which is the sign of the paradox: the suite had stopped probing the areas where the bugs now were. The remedy is regular review: add tests for each new feature and for each bug found in production, retire redundant ones, and vary the data.
+
+![Repeated familiar tests miss a hidden defect until the test suite is refreshed](images/89_pesticide_paradox.png)
 
 ## A Pyramid of Tests
 

@@ -79,8 +79,6 @@ The choice depends on exposure and cost: a response should cost less than the ex
 
 ## A Project Through Three Turns
 
-![Successive spiral turns reduce technical user and scale risks before commitment grows](images/12_three_risk_turns.png)
-
 To see the model in action, follow the clinic app. The team's goal is an app that lets village health workers photograph skin conditions and receive guidance.
 
 **Turn 1: is it feasible?** The biggest risk is that image analysis is simply not accurate enough. The team spends three weeks testing an existing tool on 500 photographs labelled by specialists. Result: accuracy is good for four common conditions and poor for the rest. Review: continue, but narrow the scope to the four conditions. Money spent: small.
@@ -90,6 +88,8 @@ To see the model in action, follow the clinic app. The team's goal is an app tha
 **Turn 3: will it work offline?** The last major risk is the poor network. The team builds a working version of the core flow that stores photos on the phone and sends them later. Field test: it works. Review: the main risks are now low, so the project moves to ordinary incremental development with the full team.
 
 At no point did the team commit large money before the dangerous questions were answered. If turn 1 had shown the analysis to be unusable, the project would have stopped after three weeks.
+
+![Successive spiral turns reduce technical user and scale risks before commitment grows](images/12_three_risk_turns.png)
 
 ## When Risk Should Drive the Plan
 

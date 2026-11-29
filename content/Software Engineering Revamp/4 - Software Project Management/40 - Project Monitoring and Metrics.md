@@ -84,13 +84,13 @@ Two simple variances say the same thing in money. The *schedule variance* is EV 
 
 ## Honest Status Reporting
 
-![An honest project status card reports completed work, next steps, risks and decisions](images/40_honest_status_card.png)
-
 Reports are only as good as the culture behind them. A common format is the traffic-light status: green for on track, amber for at risk, red for off track. It is quick, and it is easily abused, because amber is socially awkward and red is career-threatening, so everything stays green until it is suddenly red. Three habits improve it.
 
 - **Define the colours by evidence, not feeling.** For example: green means within 5 per cent of plan, amber means 5 to 15 per cent behind with a recovery plan, red means more than 15 per cent behind or a milestone at risk.
 - **Report the trend and the reason, not only the colour.** "Amber, because the gateway approval is two weeks late; we are trying two alternatives; decision on Friday."
 - **Reward early bad news.** A manager who thanks the person who reports a problem gets more reports and earlier ones. One who shoots the messenger gets surprises.
+
+![An honest project status card reports completed work, next steps, risks and decisions](images/40_honest_status_card.png)
 
 ## Leading and Lagging Signals
 

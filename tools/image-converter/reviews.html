@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Content Review · ByteXL</title>
+  <link rel="stylesheet" href="/reviews.css">
+  <script src="/config.js"></script><script src="/reviews.js" defer></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/reviews"><span class="logo">b</span> byteXL <span class="muted">/</span> Content Review</a>
+    <a href="/convert">Back to uploader ↗</a><div id="identity"></div>
+  </header>
+  <main>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <section id="login" class="welcome">
+      <div class="eyebrow">ONE REVIEW PROCESS · TWO WORKSPACES</div>
+      <h1>Content review</h1>
+      <p class="muted">Prepare a unit. Review it together. Publish approved changes.</p>
+      <div class="portal-grid">
+        <a class="portal card" href="/reviews/content-lead"><span class="portal-icon">↗</span><h2>Content leads</h2><p>Prepare your readings, submit final drafts and complete requested changes.</p><span>Open my workspace →</span></a>
+        <a class="portal card" href="/reviews/manager"><span class="portal-icon">✓</span><h2>Manager</h2><p>Review submitted updates by content lead. Highlight, attach evidence and approve.</p><span>Open manager workspace →</span></a>
+      </div>
+      <section class="card signin"><h2 id="signinTitle">Sign in with your team email</h2><p id="signinDescription">Use the link sent to your inbox. Your email determines which workspace you can access.</p><div id="authMount"><p class="muted">Checking email sign-in…</p></div><div id="previewUsers" hidden></div></section>
+    </section>
+    <div id="workspace" hidden>
+      <div class="heading">
+        <div><div id="workspaceLabel" class="eyebrow"></div><h1 id="workspaceTitle"></h1><p id="workspaceDescription" class="muted"></p></div>
+        <button id="newButton" hidden>＋ New reading</button>
+      </div>
+      <div id="stats" class="stats"></div>
+      <div class="workspace-grid">
+        <aside class="workspace-nav card"><h3 id="navHeading">Workspace</h3><div id="statusNav"></div><div id="leadNav"></div><div class="nav-note">Only the manager’s final approval makes a reading ready for the next step.</div></aside>
+        <div class="workspace-content">
+          <div class="toolbar"><input type="search" id="search" placeholder="Search reading or course" aria-label="Search reading or course"><button id="refresh" class="secondary">↻ Refresh</button></div>
+          <div id="queue"></div>
+          <section id="library" hidden></section>
+        </div>
+      </div>
+      <section id="sourceDetail" hidden></section>
+      <section id="detail" hidden></section>
+    </div>
+    <dialog id="createDialog">
+      <form id="createForm">
+        <div class="dialogheading"><h2>Prepare a reading</h2><button type="button" id="closeDialog" class="secondary">Close</button></div>
+        <p class="muted small">Your draft stays private until you select Submit for review.</p>
+        <label>Reading title<input name="title" required maxlength="180" placeholder="For example, SQL joins"></label>
+        <div class="twocol"><label>Course<input name="course" required maxlength="180"></label><label>Content type<select name="kind"><option>Reading</option><option>README</option><option>Outline</option><option>Sample reading</option><option>Task</option></select></label></div>
+        <label>Completion checklist<textarea name="criteria" required maxlength="3000" rows="3" placeholder="Agree the scope, examples and expected outcomes before starting."></textarea></label>
+        <label>Upload Markdown or text<input id="fileInput" type="file" accept=".md,.txt,.markdown"></label>
+        <label>Reading content<textarea name="content" id="newContent" required maxlength="250000" rows="9" placeholder="Paste your reading here, or upload a file above."></textarea></label>
+        <button>Save private draft →</button>
+      </form>
+    </dialog>
+    <dialog id="imageDialog"><div class="dialogheading"><h2>Feedback screenshot</h2><button id="closeImage" class="secondary">Close</button></div><img id="largeImage" alt="Screenshot attached to review feedback"></dialog>
+    <dialog id="pushDialog"><div class="dialogheading"><h2>Push approved content to ByteXL</h2><button id="cancelPush" class="secondary">Cancel</button></div><div id="pushPreview"></div><button id="confirmPush">Push approved version to ByteXL</button></dialog>
+  </main>
+  <footer>byteXL · Content review <span>Private draft → Manager review → Changes → Resubmission → Final approval</span></footer>
+</body>
+</html>

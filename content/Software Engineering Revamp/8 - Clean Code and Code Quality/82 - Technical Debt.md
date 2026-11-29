@@ -12,8 +12,6 @@ At the level of code, debt shows up as familiar smells: duplicated logic, giant 
 
 ## Where Debt Hides
 
-![Technical debt can accumulate in code, tests, architecture, build pipelines and documentation](images/82_debt_locations_map.png)
-
 Debt is not only in the code. It collects in several places, and each has its own interest.
 
 | Kind | Example | The interest paid |
@@ -25,6 +23,8 @@ Debt is not only in the code. It collects in several places, and each has its ow
 | **Dependency debt** | Old libraries not upgraded | Security risk; upgrades become harder every month |
 | **Infrastructure debt** | Manual deployments, fragile servers | Releases are slow and scary |
 | **Knowledge debt** | One person understands a module | A resignation becomes a crisis |
+
+![Technical debt can accumulate in code, tests, architecture, build pipelines and documentation](images/82_debt_locations_map.png)
 
 ## Deliberate and Accidental
 

@@ -56,8 +56,6 @@ The most commonly skipped steps are three and five. Teams commit to the first op
 
 ## Comparing Options with a Decision Table
 
-![Three design options compared across change cost, reliability, delivery time and complexity](images/53_design_option_scorecard.png)
-
 When there are two or three candidate designs, a small table makes the trade-offs plain. Suppose a college portal must send fee reminders, and the team considers three ways.
 
 | Criterion | Weight | A: Send inside the web request | B: A nightly batch job | C: A message queue with a sender service |
@@ -70,9 +68,9 @@ When there are two or three candidate designs, a small table makes the trade-off
 
 The scores are judgements, not measurements, and the weights are the team's own priorities. The value of the table is not the arithmetic but the conversation it forces. If someone disagrees with the winner, they must say which weight or score they dispute. For a small college, option B wins. For a company sending millions of messages a day with a strict reliability goal, the weights would change and option C might win. The same options give a different answer when the forces differ, which is why a design is always "right for these conditions".
 
-## Compare Designs by What a Change Costs
+![Three design options compared across change cost, reliability, delivery time and complexity](images/53_design_option_scorecard.png)
 
-![A tightly connected design spreads a change while a modular design contains it](images/53_change_cost_map.png)
+## Compare Designs by What a Change Costs
 
 A way to judge a design is to ask how much would have to change when a plausible requirement changes. Compare two designs for the same system when the tax rule changes. In design A, each of the billing, invoice, reports and refunds modules has its own copy of the rule. In design B, one tax service owns the rule and the other modules ask it.
 
@@ -82,6 +80,8 @@ A way to judge a design is to ask how much would have to change when a plausible
 | B: one owner | The tax service only | 1 |
 
 The two designs behave the same today. They differ in the cost of a change tomorrow: one edit against four, with a chance of missing one of the four. A design review that asks "what happens when this changes?" finds this kind of difference before anything is built. Real designs have many such questions: change the database, add a payment method, support a new language. The more of them a design absorbs in one place, the cheaper it is to keep.
+
+![A tightly connected design spreads a change while a modular design contains it](images/53_change_cost_map.png)
 
 ## Design Documents
 

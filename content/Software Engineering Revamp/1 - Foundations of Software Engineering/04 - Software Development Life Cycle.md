@@ -60,11 +60,11 @@ Read the right-hand column from top to bottom. Each artefact is the input of the
 
 ## Entry and Exit: How a Team Knows a Phase Is Done
 
-![Entry and exit criteria control when work is ready to enter and leave each lifecycle phase](images/04_phase_entry_exit_gates.png)
-
 For the hand-offs to work, each phase needs a clear idea of when it is finished. Many teams define *exit criteria* for each phase and *entry criteria* for the next. Requirements might be considered done when every requirement has been reviewed by a user and has an agreed way of being tested. Design might be done when every requirement is traced to a part of the design and the main risks have been examined. Testing might be done when all planned tests have run, no serious faults remain open and the remaining minor ones have been accepted by the customer.
 
 These checks do not need to be heavy. Their purpose is to stop the most common failure of all: moving on because the calendar says so, not because the work is ready. A phase that is declared finished while it is not simply passes its unresolved problems on, usually at a higher price.
+
+![Entry and exit criteria control when work is ready to enter and leave each lifecycle phase](images/04_phase_entry_exit_gates.png)
 
 ## Born Early, Caught Late
 
@@ -91,8 +91,6 @@ The pattern also shows what a requirements defect looks like. It is often not a 
 
 ## Why the Cost Climbs
 
-![A defect caught late travels through expensive rework while an early review catches it at its origin](images/04_feedback_to_origin.png)
-
 It is worth understanding why late fixes cost more, because the reason points to the remedy. A defect found late is expensive for four reasons.
 
 1. **More work has been built on top of it.** Code, tests, documents and other people's work depend on the faulty decision, and all of it must be revisited.
@@ -101,6 +99,8 @@ It is worth understanding why late fixes cost more, because the reason points to
 4. **Real users are affected.** After release the cost includes lost trust, support calls and sometimes lost money or safety.
 
 Teams that practise very frequent testing, small releases and automated checks can flatten the curve, because each of the four causes is reduced. The curve is not a law of nature, but it describes what happens when the checking comes late.
+
+![A defect caught late travels through expensive rework while an early review catches it at its origin](images/04_feedback_to_origin.png)
 
 ## Catching Defects Where They Are Born
 

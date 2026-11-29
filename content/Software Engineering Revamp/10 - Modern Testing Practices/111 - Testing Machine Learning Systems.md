@@ -42,8 +42,6 @@ This is the central point of testing machine learning systems. The behaviour is 
 
 ## Where Defects Come From in ML Systems
 
-![Machine-learning defects can enter through data, features, models, decisions and feedback](images/111_ml_failure_sources.png)
-
 The causes of failure are different from those of ordinary code.
 
 | Source | Example |
@@ -57,6 +55,8 @@ The causes of failure are different from those of ordinary code.
 | **Plain code bugs** | Pre-processing differs between training and serving |
 
 The last one is common and easy to miss: if the code that prepares data for the model during training differs, even slightly, from the code used in production, the model sees inputs it was never trained on.
+
+![Machine-learning defects can enter through data, features, models, decisions and feedback](images/111_ml_failure_sources.png)
 
 ## Evaluation Sets and Probabilistic Acceptance
 
@@ -75,8 +75,6 @@ Accuracy is (90 + 855) / 1,000, or 94.5 per cent, which sounds good. But 45 genu
 
 ## Metamorphic Testing
 
-![Metamorphic relations verify predictable changes when an exact expected answer is unavailable](images/111_metamorphic_relations.png)
-
 When there is no known correct answer for an input, there may still be a known *relationship* between answers. **Metamorphic testing**, proposed by T. Y. Chen and colleagues in 1998, checks such relationships. If you rotate a photo of a cat by a few degrees, it should still be labelled a cat. If you add a harmless, neutral word to a movie review, its sentiment should not flip. If you change a person's name in a loan application, the decision should not change. You do not need to know the right answer, only that two related inputs should give consistent ones. A violation shows a real weakness.
 
 | Relation | Change to the input | Expected change to the output |
@@ -86,6 +84,8 @@ When there is no known correct answer for an input, there may still be a known *
 | Invariance | Add a neutral word to a review | Same sentiment |
 | Directional | Increase the applicant's income | Approval chance does not fall |
 | Monotonic | Add another strongly negative word | Sentiment does not become more positive |
+
+![Metamorphic relations verify predictable changes when an exact expected answer is unavailable](images/111_metamorphic_relations.png)
 
 ## A Model Tested Three Ways
 

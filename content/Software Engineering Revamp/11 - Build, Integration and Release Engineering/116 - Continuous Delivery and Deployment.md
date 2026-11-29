@@ -50,8 +50,6 @@ At production, the approval is missing, so the build waits. Pressing the approva
 
 ## Measuring Delivery
 
-![Delivery frequency and lead time balance with failure rate and recovery time](images/116_delivery_metrics.png)
-
 How well a team delivers can be measured with a few figures. Researchers who studied thousands of teams (the DORA programme, published in the book *Accelerate*) found four measures that together predict good performance.
 
 | Measure | Question | Strong teams |
@@ -62,6 +60,8 @@ How well a team delivers can be measured with a few figures. Researchers who stu
 | **Time to restore** | How quickly can you recover from a failure? | Under an hour |
 
 The surprise in the research was that speed and stability go together: teams that released more often also failed less and recovered faster. A team releasing 35 times a week deploys about every 4.8 hours of the week, which is only possible when each change is small. Small changes are easier to test, to understand and to undo.
+
+![Delivery frequency and lead time balance with failure rate and recovery time](images/116_delivery_metrics.png)
 
 ## Why Frequent Releases Are Safer
 
@@ -94,8 +94,6 @@ Continuous delivery depends on a set of practices working together:
 
 ## Rollback and Roll Forward
 
-![Reversibility, data compatibility and fix readiness guide rollback or roll-forward recovery](images/116_rollback_rollforward.png)
-
 When a release goes wrong, there are two ways to recover, and a team should decide in advance which it will use.
 
 | Approach | What it means | Good when | Caution |
@@ -106,6 +104,8 @@ When a release goes wrong, there are two ways to recover, and a team should deci
 | **Failover** | Direct traffic to a healthy copy | Blue-green or multi-region setups | Costs spare capacity |
 
 The ability to undo quickly is what lets teams release boldly. If recovery takes an hour, every release feels dangerous. If it takes a minute, releases become routine.
+
+![Reversibility, data compatibility and fix readiness guide rollback or roll-forward recovery](images/116_rollback_rollforward.png)
 
 ## Databases and Other Tricky Parts
 

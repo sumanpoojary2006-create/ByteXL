@@ -34,8 +34,6 @@ A plan can be a single page. The IEEE 829 template was often filled with pages o
 
 ## Putting Effort Where the Risk Is
 
-![Likelihood and impact identify which product areas should be tested most deeply](images/93_risk_based_test_matrix.png)
-
 Time is limited and everything cannot be tested equally. **Risk-based testing** allocates effort in proportion to risk: the chance that a feature has a defect, multiplied by the damage a failure would do. Take four features and 40 hours of testing time. Damage is scored from 1 to 10.
 
 | Feature | Chance of a defect | Damage | Risk score | Test hours (share of 40) |
@@ -46,6 +44,8 @@ Time is limited and everything cannot be tested equally. **Risk-based testing** 
 | Report colours | 0.4 | 1 | 0.4 | 3.4 |
 
 Each feature's share of the 40 hours is its score divided by the total of all scores, 4.7. Fee payment receives 23 hours, over half. The result may differ from instinct: the most defect-prone feature, report colours at 40 per cent, gets the least time because failure there is harmless. Money gets the most. The scores are estimates, and the value of the exercise is that the team has to argue about them. Changing a score shows at once how the plan shifts.
+
+![Likelihood and impact identify which product areas should be tested most deeply](images/93_risk_based_test_matrix.png)
 
 ## Estimating Chance and Damage
 
@@ -113,8 +113,6 @@ The last row is empty, so a requirement has no test. That gap is what the matrix
 
 ## Manual and Automated Tests
 
-![Frequency, stability and judgement guide whether a test should be automated or manual](images/93_manual_automation_balance.png)
-
 A test case written in prose is for a person to run. The same case can be turned into code that runs by itself. Automation pays when a test will be run many times, as with regression tests, and when it is stable and well-defined. Manual testing pays when a test will be run once or twice, when it needs human judgement (does this look right?), and in exploration of new behaviour. The plan should say which is which.
 
 | Test | Run how often | Needs judgement? | Better as |
@@ -124,6 +122,8 @@ A test case written in prose is for a person to run. The same case can be turned
 | New report layout looks readable | Once | Yes | Manual |
 | Exploring a new screen | Once per release | Yes | Manual (exploratory) |
 | Payment end-to-end | Every release | No, but fragile to automate | Automated, a few critical paths |
+
+![Frequency, stability and judgement guide whether a test should be automated or manual](images/93_manual_automation_balance.png)
 
 ## Right-Sizing the Paperwork
 

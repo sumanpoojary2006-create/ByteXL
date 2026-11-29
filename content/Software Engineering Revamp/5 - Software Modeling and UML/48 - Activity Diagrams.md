@@ -25,7 +25,7 @@ Guards on a decision should cover every case and not overlap. If a diamond offer
 
 <!-- Visual: an activity diagram: an initial node, Upload file, a decision diamond on the file type with a yes path and a no path through Show error back to Upload file, a fork into Check for copied text and Record submission time, a join, Send receipt to student and a final node. -->
 
-![A UML activity diagram of an assignment submission with a decision, a loop back, and a fork and join](images/uml_48_assignment_submission.png)
+![An activity flow moves from receiving work through parallel checks to a pass-or-fail decision](images/06-exam-activity.png)
 
 ## Reading a Diagram Step by Step
 
@@ -67,7 +67,7 @@ The longest path through the diagram, from start to end, is its **critical path*
 
 <!-- Visual: an activity diagram of a pizza order: Take order, a fork into a kitchen branch (make pizza, bake) and a delivery branch (find driver, wait at shop), a join, Deliver, and the totals of 39 and 49 minutes. -->
 
-![A pizza-order activity diagram with a fork into kitchen and delivery branches and a join before delivery](images/uml_48_pizza_fork_join.png)
+![A workflow forks into payment and preparation work then joins before completion](images/06-fork-join.png)
 
 ## Swimlanes: Who Does What
 
@@ -87,7 +87,7 @@ Each handover is a place where work waits in someone's queue. Reducing five hand
 
 <!-- Visual: an activity diagram with three swimlanes, Student, Portal and Registrar, and eight numbered steps joined by arrows that cross lanes five times. -->
 
-![An exam-registration activity diagram divided into Student, Portal and Registrar swimlanes with eight steps and five lane crossings](images/uml_48_exam_registration_swimlanes.png)
+![Student Portal and Registrar swimlanes make ownership and handoffs visible](images/06-swimlanes.png)
 
 Trace it with a finger. The student chooses an exam (1), the arrow crosses into the Portal lane for the eligibility check (2), crosses back so the student can pay (3), and crosses again for the Portal to confirm payment (4). Step 5 stays in the Portal lane, so no arrow crosses. The arrow then crosses to the Registrar lane for approval (6), the only step that lane contains, and crosses back so the Portal can issue the hall ticket (7) and notify the student (8). Counting the arrows that cross a lane boundary gives five, the number in the table below.
 
@@ -117,6 +117,10 @@ People often ask when to use an activity diagram rather than a sequence diagram.
 | Good for | Business processes, algorithms, use case flows | Interactions among objects or services |
 
 An activity diagram is also a good way to describe the flow inside one use case, fleshing out the main and alternate flows into a picture. And it can describe an algorithm in a form that a non-programmer can follow.
+
+<!-- Visual: the same order viewed through work flow and message interaction lenses. -->
+
+![An activity view follows the work while a sequence view follows messages between participants](images/48_activity_vs_sequence.png)
 
 ## Common Faults
 

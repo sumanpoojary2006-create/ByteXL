@@ -53,8 +53,6 @@ A second stub that always said "declined" would test the failure path, which a r
 
 ## Testing the Failure Paths
 
-![A controllable payment double produces approved, timeout and declined outcomes for focused tests](images/95_double_failure_paths.png)
-
 The real value of doubles appears in scenarios a real service could not produce on request.
 
 | Scenario | Double behaviour | What the code should do |
@@ -66,6 +64,8 @@ The real value of doubles appears in scenarios a real service could not produce 
 | Gateway is slow | Stub delays | Respect the timeout |
 
 Each row would be nearly impossible to arrange with the real gateway, and each describes the kind of failure that causes real incidents.
+
+![A controllable payment double produces approved, timeout and declined outcomes for focused tests](images/95_double_failure_paths.png)
 
 ## How the Code Gets the Double
 

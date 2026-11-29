@@ -116,9 +116,11 @@ The simplest tool is to make the program tell you what it is doing. A `print` st
 - **Version control tools** such as `git blame`, which shows who last changed each line, and `git bisect`.
 - **Remote and time-travel debuggers** record a run and let you step backwards, so that you can ask "how did this value get here?".
 
-## Choosing a Tool
+<!-- Visual: A trace of a request through several services, showing where time is spent. -->
 
-![Debugging symptoms mapped to the tool that reveals the most useful evidence](images/123_debug_tool_choice.png)
+![A trace of a request through several services, showing where time is spent](images/21-trace-request.png)
+
+## Choosing a Tool
 
 | Situation | Reach for |
 | --- | --- |
@@ -130,6 +132,4 @@ The simplest tool is to make the program tell you what it is doing. A `print` st
 | A bug that appeared recently | `git bisect` |
 | A fault in a distant, hard-to-reach system | Whatever telemetry you can get, as with a distant spacecraft |
 
-<!-- Visual: A trace of a request through several services, showing where time is spent. -->
-
-![A trace of a request through several services, showing where time is spent](images/21-trace-request.png)
+![Debugging symptoms mapped to the tool that reveals the most useful evidence](images/123_debug_tool_choice.png)

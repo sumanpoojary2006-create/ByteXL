@@ -27,6 +27,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from collections import defaultdict
 
 import requests
@@ -75,7 +76,13 @@ def load(reading_id, content_dir, units=None):
             pages.append((section["title"], ref, path))
 
     def get(item):
-        return item, srv.fetch_content_page(item[1]["_id"])
+        for attempt in range(4):
+            try:
+                return item, srv.fetch_content_page(item[1]["_id"])
+            except Exception:
+                if attempt == 3:
+                    raise
+                time.sleep(2 * (attempt + 1))
 
     with cf.ThreadPoolExecutor(8) as ex:
         return list(ex.map(get, pages))

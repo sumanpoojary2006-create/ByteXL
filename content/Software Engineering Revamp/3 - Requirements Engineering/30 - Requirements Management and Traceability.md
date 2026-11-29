@@ -37,8 +37,6 @@ The first two are largely outside the team's control; the others can be reduced 
 
 ## The Life of a Requirement
 
-![Controlled states and transitions in the lifecycle of a requirement](images/30_requirement_lifecycle.png)
-
 Each requirement passes through states, and recording the state shows the progress of the whole list at a glance.
 
 | State | Meaning |
@@ -53,6 +51,8 @@ Each requirement passes through states, and recording the state shows the progre
 | **Retired** | No longer needed |
 
 The recorded history of states lets the team report truthfully: of 120 requirements, 90 are verified, 18 are implemented but not yet verified, 8 are in design and 4 are deferred. A project that cannot make that statement is steering without instruments.
+
+![Controlled states and transitions in the lifecycle of a requirement](images/30_requirement_lifecycle.png)
 
 ## Impact Analysis: What Else Does This Touch?
 

@@ -35,8 +35,6 @@ A good habit is to turn each bug that is fixed into a test. Once the bug is fixe
 
 ## Kinds of Retesting
 
-![Smoke, sanity and regression tests differ in breadth, depth and purpose](images/98_smoke_sanity_regression.png)
-
 Two words are easily confused.
 
 | Term | Purpose | Example |
@@ -45,6 +43,8 @@ Two words are easily confused.
 | **Regression testing** | Check that the fix and other changes did not break something else | Run the fee, receipt and report tests after the fix |
 
 Retesting looks at the thing that was broken. Regression testing looks at everything around it.
+
+![Smoke, sanity and regression tests differ in breadth, depth and purpose](images/98_smoke_sanity_regression.png)
 
 ## Choosing What to Run
 

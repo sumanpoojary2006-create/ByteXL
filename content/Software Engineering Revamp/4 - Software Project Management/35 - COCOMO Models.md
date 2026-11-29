@@ -31,8 +31,6 @@ Reading the formulas correctly matters. A person-month is the work of one person
 
 ## Computing It
 
-![The COCOMO pipeline from size and cost drivers to effort and schedule](images/35_cocomo_pipeline.png)
-
 Basic COCOMO gives effort in person-months as a x KLOC^b, where KLOC is thousands of lines of code, and schedule in months as 2.5 x effort^d. The constants depend on the kind of project: organic (a small team on familiar work), semi-detached, or embedded (tight hardware and rules). For a project of 32 KLOC:
 
 | Mode | Effort | Schedule | Average team |
@@ -42,6 +40,8 @@ Basic COCOMO gives effort in person-months as a x KLOC^b, where KLOC is thousand
 | Embedded | 230 person-months | 14.3 months | about 16.2 people |
 
 For the same size, embedded work needs two and a half times the effort of organic work, so the kind of project matters as much as its size. The schedule barely changes between modes: about 14 months in all three. Effort rises by 150 per cent while time hardly moves, because people work in parallel. Dividing effort by months gives the average team size, and the bigger team is what lets the embedded project finish in about the same calendar time. The model does not say that 230 person-months can be squeezed into 4 months with 57 people. There is a minimum sensible schedule, and below it adding people makes things worse.
+
+![The COCOMO pipeline from size and cost drivers to effort and schedule](images/35_cocomo_pipeline.png)
 
 ## What the Size Exponent Means
 
@@ -97,8 +97,6 @@ The running factor ends at 1.03, so the adjusted effort is 126 person-months, cl
 
 ## Which Drivers Matter Most
 
-![The sensitivity of estimated effort to major cost drivers](images/35_cost_driver_sensitivity.png)
-
 Not all drivers move the estimate equally. In the published tables, the spread between the best and worst rating is widest for people and for product demands.
 
 | Driver | Range of multiplier (best to worst) | What it says |
@@ -111,6 +109,8 @@ Not all drivers move the estimate equally. In the published tables, the spread b
 | Schedule pressure | up to about 1.23 | Compressing the schedule raises the cost |
 
 The ranking carries a management message: investing in good people and in understanding the problem pays more than most tools or tricks, and demanding an impossible schedule is expensive, not free.
+
+![The sensitivity of estimated effort to major cost drivers](images/35_cost_driver_sensitivity.png)
 
 ## What-If Questions
 

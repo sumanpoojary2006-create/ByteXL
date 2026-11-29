@@ -57,8 +57,6 @@ Some of these are quietly demanding. "A sustainable pace" means no routine heroi
 
 ## What Each Group Asks of a Team
 
-![Welcoming a verified change means reordering work testing the need and adjusting the next increment](images/13_principle_to_behavior.png)
-
 Reading the principles as demands makes their consequences clearer.
 
 **Deliver value early and often.** The team must be able to produce something usable every few weeks. That is only possible if work is cut into small slices, the product is kept in a releasable state and testing is done continuously, not at the end. A team that cannot do this will find that the principle exposes the weaknesses in its process.
@@ -68,6 +66,8 @@ Reading the principles as demands makes their consequences clearer.
 **Work as people, together.** The customer's representative is part of the team's daily life, not a distant approver. Decisions are made by the people closest to the work. This demands trust and communication skills as well as technical ones, and it depends on a team being small enough to talk.
 
 **Keep improving.** At regular intervals the team looks at how it works and changes something. This is not a luxury but the way the other principles stay alive, because the practices that suit one team in one year will not fit the next.
+
+![Welcoming a verified change means reordering work testing the need and adjusting the next increment](images/13_principle_to_behavior.png)
 
 ## Agile Is a Mindset, Not a Method
 
@@ -80,8 +80,6 @@ The reverse also happens. A small team with no named method that talks to its cu
 ![Agile values influence principles methods and observable day-to-day team practices](images/13_values_to_practices.png)
 
 ## Plan-Driven and Agile Compared
-
-![Requirements stability change cost regulation and feedback help select a plan-driven adaptive or tailored process](images/13_adaptive_vs_plan_driven.png)
 
 The two traditions are often presented as opposites, but they are better understood as different bets about how to deal with uncertainty.
 
@@ -97,6 +95,8 @@ The two traditions are often presented as opposites, but they are better underst
 | Works best when | Requirements are stable and the cost of error is high | Requirements are unclear or changing and feedback is possible |
 
 Neither bet is always right. The skill lies in matching the approach to the situation, and in knowing that most real projects use a mixture.
+
+![Requirements stability change cost regulation and feedback help select a plan-driven adaptive or tailored process](images/13_adaptive_vs_plan_driven.png)
 
 ## Why the Values Resonated
 

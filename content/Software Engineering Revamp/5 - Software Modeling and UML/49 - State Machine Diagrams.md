@@ -23,7 +23,7 @@ On the diagram, states are rounded rectangles and transitions are arrows labelle
 
 <!-- Visual: a state machine diagram: an initial node into Placed, then Paid, Shipped and Delivered, with Cancelled reachable from Placed and Paid, and transition labels such as pay / send receipt and ship [stock available] / print label. -->
 
-![A UML state machine of an online order from Placed through Paid and Shipped to Delivered, with a Cancelled state](images/uml_49_online_order_state_machine.png)
+![An online order moves from Placed to Paid Shipped and Delivered or branches to Cancelled](images/07-order-state-machine.png)
 
 Read the diagram by starting at the filled circle. A new order enters **Placed**. The arrow labelled `pay / send receipt` takes it to **Paid**, and the text after the slash says that a receipt is sent on the way. From Paid, the arrow `ship [stock available] / print label` leads to **Shipped**, but only if the guard in square brackets is true. From Shipped, `deliver` leads to **Delivered**, which has the ringed circle of a final state, so the life of the order ends there. Two arrows labelled `cancel` lead to **Cancelled**, one from Placed and one from Paid. There is no such arrow from Shipped or Delivered, and that absence is the rule: an order that has left the warehouse cannot be cancelled.
 
@@ -65,6 +65,10 @@ Feed it a sequence of events, starting from Placed.
 
 This is the practical benefit. Every rule about what can happen next is in one table that anyone can read. Compare it with the same rules spread across a dozen conditional checks in different places, which is the situation that lets a forgotten combination of state and event turn into a failure.
 
+<!-- Visual: allowed and forbidden transitions between order states. -->
+
+![A forbidden transition is visible when an event has no valid route from the current state](images/07-forbidden-transition.png)
+
 ## Guards and Actions
 
 Two refinements make state machines practical. A **guard** is a condition on a transition. The arrow from Paid to Shipped might be labelled `ship [stock available]`: it is taken only if the condition holds. If it does not, the order stays in Paid. A guard lets one event lead to different states depending on data.
@@ -77,6 +81,10 @@ An **action** is something the machine does as it moves, written after a slash: 
 | `pay / send receipt` | When payment arrives, move on and send a receipt |
 | `ship [stock available]` | When asked to ship, move on only if stock exists |
 | `ship [stock available] / print label` | The same, and print a label on the way |
+
+<!-- Visual: a transition guard allows shipping only when its condition is true. -->
+
+![A guard condition opens the transition to Shipped only when stock is available](images/07-state-guard.png)
 
 ## Entry, Exit and Internal Actions
 
@@ -103,6 +111,10 @@ The best use of a state machine diagram is as a checklist. For every state, ask 
 | Cancelled | **Undecided** | Not possible | Not possible | Ignore |
 
 Four cells are marked undecided, all in the pay column. A customer who pays twice because the page was slow, or who pays for an order that was cancelled, is an ordinary event, and today nobody has said what the system should do. Each undecided cell is a requirement waiting to be written. It is far cheaper to find them in a table than in a complaint.
+
+<!-- Visual: a state-by-event grid highlights an undecided transition. -->
+
+![A state and event grid exposes allowed forbidden and still-undecided order transitions](images/49_state_event_grid.png)
 
 ## Where State Machines Appear
 

@@ -51,8 +51,6 @@ Many stories written by beginners fail in predictable ways, and rewriting them i
 
 ## Splitting Large Stories
 
-![Patterns for splitting large stories into smaller valuable slices](images/24_story_splitting_patterns.png)
-
 A story that will not fit in one cycle must be split, and the split must keep each piece valuable. Splitting by layer (database, then logic, then screen) fails the test of value. Better patterns divide by something a user can notice.
 
 | Splitting pattern | Example |
@@ -65,6 +63,8 @@ A story that will not fit in one cycle must be split, and the split must keep ea
 | **Simple first, then complex** | Pay the whole amount; pay in instalments |
 
 A large goal is often called an **epic**, and a collection of related epics a **theme**. A **story map** lays stories out as a grid, with the user's journey from left to right and the stories under each step in order of priority, so that the team can pick a thin first slice that runs end to end.
+
+![Patterns for splitting large stories into smaller valuable slices](images/24_story_splitting_patterns.png)
 
 ## Acceptance Criteria: How We Will Know
 

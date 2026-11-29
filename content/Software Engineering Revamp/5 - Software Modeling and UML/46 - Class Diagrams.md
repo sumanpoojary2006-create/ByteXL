@@ -22,7 +22,7 @@ A class diagram does not show every attribute and operation. A box with just the
 
 <!-- Visual: a Student class as a UML box, with callouts for the name, attribute and operation compartments and a key to the visibility signs. -->
 
-![A Student class box with name, attribute and operation compartments and callouts for visibility](images/uml_46_class_anatomy.png)
+![A Student class made concrete through its attributes operations and visibility boundaries](images/03-class-box-anatomy.png)
 
 Read the box from the top. The name compartment holds `Student`. The attribute compartment lists three pieces of data, each written as visibility, name, colon and type: the roll number and name are private, and the joining date is protected. The operation compartment lists three actions, written as visibility, name, the parameters in brackets, and the result: paying a fee and enrolling are public, while checking the balance is private because only the student's own code should call it.
 
@@ -60,7 +60,7 @@ An association can carry a **multiplicity**, numbers at each end that say how ma
 
 <!-- Visual: five panels, one per relationship, using Student and Course, Team and Player, House and Room, Person and Student, and Report and Printer, with a short key to the line ends. -->
 
-![The five UML relationship types drawn with the examples from the text: association, aggregation, composition, generalisation and dependency](images/uml_46_five_relationships.png)
+![Association aggregation composition inheritance and dependency shown through concrete examples](images/04-relationship-types.png)
 
 **Aggregation and composition** both mean "has parts", and differ in ownership. In composition, the parts belong to the whole alone and cannot exist without it: rooms do not outlive their house. In aggregation, the parts exist independently: players still exist when a team folds. If the distinction is unclear, many teams use a plain association and put the detail in a note.
 
@@ -83,7 +83,7 @@ Put the pieces together in one diagram. This is the library from the multiplicit
 
 <!-- Visual: a UML class diagram of the library with Person, Member, Librarian, Loan, Fine, BookCopy, Book and Library, with multiplicities and the five relationship kinds. -->
 
-![A class diagram of the library with generalisation, association, composition and aggregation](images/uml_46_library_class_diagram.png)
+![Aggregation and composition compared through whether the related part survives independently](images/04-aggregation-vs-composition.png)
 
 Read it from the top down, as a sentence each time.
 
@@ -112,6 +112,10 @@ Use inheritance where the "is a" sentence is true for the whole life of the obje
 
 Class diagrams map directly onto the finished software. Each element of the diagram has a counterpart in the implementation.
 
+<!-- Visual: a Student class is translated into implementation fields and operations. -->
+
+![A Student class model guides the fields operations and concrete interface created during implementation](images/03-class-to-code.png)
+
 | Diagram element | In the implementation |
 | --- | --- |
 | Class | A class, a blueprint for things of that kind |
@@ -139,7 +143,7 @@ A class diagram shows kinds of thing and how they relate in general. An **object
 
 <!-- Visual: a class diagram of Person, Student and Course on the left and an object diagram of asha : Student and python : Course on the right. -->
 
-![A class diagram of Person, Student and Course beside an object diagram of asha as a Student linked to python as a Course](images/uml_46_class_and_object_diagram.png)
+![A class model of Person Student and Course beside concrete Student and Course objects](images/46_class_and_object_diagram.png)
 
 ## Three Levels of Class Diagram
 

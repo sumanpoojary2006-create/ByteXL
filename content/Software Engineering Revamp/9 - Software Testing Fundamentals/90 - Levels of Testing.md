@@ -66,8 +66,6 @@ A team that stops at the unit level would conclude that the fee and the receipt 
 
 ## A Feature Through All Four Levels
 
-![A checkout feature is tested at unit, integration, system and acceptance levels](images/90_feature_across_levels.png)
-
 Follow "a student pays a fee and receives a receipt" up the levels.
 
 | Level | A test | What it would catch |
@@ -78,6 +76,8 @@ Follow "a student pays a fee and receives a receipt" up the levels.
 | **Acceptance** | The accounts clerk pays a fee for a student using the real screens and agrees the receipt is acceptable for audit | A missing field on the receipt, a confusing flow |
 
 Each test is small and specific to its level. Together they cover a feature from the inside out.
+
+![A checkout feature is tested at unit, integration, system and acceptance levels](images/90_feature_across_levels.png)
 
 ## Who Owns Which Level
 

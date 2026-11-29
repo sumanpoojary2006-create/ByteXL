@@ -22,8 +22,20 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Streamin
 
 import analytics
 import coursebuilder
+import reviews
+import review_source
 
 app = FastAPI()
+app.include_router(review_source.router)
+app.include_router(reviews.router)
+
+@app.middleware("http")
+async def review_cache_control(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/reviews/api"):
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
+
 # The analytics fact table is ~6 MB of JSON and compresses to a fraction of that.
 app.add_middleware(GZipMiddleware, minimum_size=8192)
 frontend_origins = [
@@ -296,7 +308,9 @@ PYTHON_IMPORT_RE = re.compile(
 
 def python_import_roots(code: str) -> list[str]:
     roots: list[str] = []
-    for line in str(code or "").splitlines():
+    # Lines inside a triple-quoted string are data, not imports (the browser screen ignores them too).
+    code = re.sub(r"'''[\s\S]*?'''|\"\"\"[\s\S]*?\"\"\"", "", str(code or ""))
+    for line in code.splitlines():
         if line[:1] in (" ", "\t"):
             continue
         match = PYTHON_IMPORT_RE.match(line.split("#", 1)[0].strip())
@@ -536,6 +550,9 @@ def bytexl_get(path: str) -> Any:
         raise HTTPException(502, f"ByteXL read failed: {exc}") from exc
     except ValueError as exc:
         raise HTTPException(502, "ByteXL returned an invalid response") from exc
+
+
+review_source.configure(bytexl_get)
 
 
 def bytexl_post(path: str, payload: Any) -> Any:
@@ -982,14 +999,14 @@ def find_existing_test_by_question_ids(
     ByteXL's existing Set 2 assessments use inconsistent naming per course
     ("Introduction to AI" vs "Introduction to Artificial Intelligence",
     "(v1)" suffixes, hyphen spacing) so exact-title matching alone misses
-    real duplicates. Standardized-assessment tests are rare platform-wide
-    (dozens, not thousands), so checking their actual question ids is cheap
-    and unambiguous: a hash-id collision across an entire question set is
-    not something that happens by chance.
+    real duplicates. Tests created by this tool (standardized assessments
+    and quizzes) are rare platform-wide (dozens, not thousands), so checking
+    their actual question ids is cheap and unambiguous: a hash-id collision
+    across an entire question set is not something that happens by chance.
     """
     wanted = frozenset(question_ids)
     for test in tests:
-        if test.get("testIntent") != "standardizedAssessment":
+        if test.get("testIntent") not in ("standardizedAssessment", "quiz"):
             continue
         if test.get("questionsCount") != len(wanted):
             continue
@@ -1162,15 +1179,30 @@ def blueprint_round_robin(
     return taken
 
 
+VALID_TEST_INTENTS = {"standardizedAssessment", "quiz"}
+
+
 def resolve_blueprint_row(
-    pool: list[dict[str, Any]], row: dict[str, Any], tests: list[dict[str, Any]]
+    pool: list[dict[str, Any]],
+    row: dict[str, Any],
+    tests: list[dict[str, Any]],
+    detail_cache: Optional[dict[str, frozenset[str]]] = None,
 ) -> dict[str, Any]:
     title = " ".join(str(row.get("title") or "").split())
     topics = [str(topic).strip() for topic in (row.get("topics") or []) if str(topic).strip()]
     mcq_count = int(row.get("mcqCount") or 0)
     coding_count = int(row.get("codingCount") or 0)
-    duration = int(row.get("duration") or 30)
+    # `row.get("duration") or 30` would silently turn an explicit 0 (e.g. an
+    # untimed quiz) into 30, since 0 is falsy — check for absence instead.
+    raw_duration = row.get("duration")
+    duration = int(raw_duration) if raw_duration is not None else 30
     difficulties = normalize_blueprint_difficulties(row.get("difficulty"))
+
+    test_intent = str(row.get("testIntent") or "standardizedAssessment").strip()
+    if test_intent not in VALID_TEST_INTENTS:
+        raise HTTPException(400, f'testIntent must be one of {sorted(VALID_TEST_INTENTS)}, got "{test_intent}"')
+    lab_mode = row.get("labMode")
+    lab_mode = bool(lab_mode) if lab_mode is not None else test_intent == "quiz"
 
     mcq_pools = blueprint_pool_by_topic(pool, topics, "multipleChoice", difficulties)
     coding_pools = blueprint_pool_by_topic(pool, topics, "coding", difficulties)
@@ -1181,7 +1213,9 @@ def resolve_blueprint_row(
     coding_available = sum(len(items) for items in coding_pools.values())
 
     question_ids = [str(question["_id"]) for question in mcq_selected + coding_selected]
-    existing = find_existing_test_by_question_ids(question_ids, tests, {}) if question_ids else None
+    if detail_cache is None:
+        detail_cache = {}
+    existing = find_existing_test_by_question_ids(question_ids, tests, detail_cache) if question_ids else None
 
     difficulty_note = f" at difficulty {'/'.join(sorted(difficulties))}" if difficulties else ""
     issues: list[str] = []
@@ -1195,6 +1229,8 @@ def resolve_blueprint_row(
         "topics": topics,
         "difficulty": sorted(difficulties),
         "duration": duration,
+        "testIntent": test_intent,
+        "labMode": lab_mode,
         "mcqRequested": mcq_count,
         "codingRequested": coding_count,
         "mcqAvailable": mcq_available,
@@ -1222,6 +1258,8 @@ def build_standardized_assessment_payload(
     status: str,
     shuffle_questions: bool,
     question_ids: list[str],
+    test_intent: str = "standardizedAssessment",
+    lab_mode: bool = False,
 ) -> dict[str, Any]:
     return {
         "title": title,
@@ -1229,8 +1267,8 @@ def build_standardized_assessment_payload(
         "description": "",
         "tags": [],
         "status": status,
-        "testIntent": "standardizedAssessment",
-        "labMode": False,
+        "testIntent": test_intent,
+        "labMode": lab_mode,
         "timeLimit": duration,
         "showInstructionsOnStart": False,
         "shuffleQuestions": shuffle_questions,
@@ -1586,6 +1624,9 @@ def save_content_page(page: dict[str, Any]) -> dict[str, Any]:
     return result["data"]
 
 
+review_source.configure_writer(save_content_page)
+
+
 def save_content(content: dict[str, Any]) -> dict[str, Any]:
     result = bytexl_post("/api/content", content)
     if result.get("status") == "failed":
@@ -1754,6 +1795,23 @@ async def config_js(request: Request):
         f'window.IMAGE_CONVERTER_CONFIG = Object.freeze({{ apiBase: "{origin}" }});',
         media_type="application/javascript",
     )
+
+
+@app.get("/reviews/manager", response_class=HTMLResponse)
+@app.get("/reviews/content-lead", response_class=HTMLResponse)
+@app.get("/reviews", response_class=HTMLResponse)
+async def reviews_page():
+    return (Path(__file__).parent / "reviews.html").read_text(encoding="utf-8")
+
+
+@app.get("/reviews.js")
+async def reviews_script():
+    return FileResponse(Path(__file__).parent / "reviews.js", media_type="application/javascript")
+
+
+@app.get("/reviews.css")
+async def reviews_styles():
+    return FileResponse(Path(__file__).parent / "reviews.css", media_type="text/css")
 
 
 @app.get("/assessment", response_class=HTMLResponse)
@@ -2137,6 +2195,12 @@ async def course_builder_create_course(payload: dict[str, Any] = Body(...)):
         },
     }
     course = {key: current.get(key, value) for key, value in defaults.items()}
+    # FAQs are client-facing copy the blueprint owns, so a blueprint that
+    # declares them wins over whatever the course carries. Without one, an
+    # existing course keeps the FAQs someone wrote in the UI.
+    faqs = payload.get("faqs") or blueprint.get("courseFaqs")
+    if faqs:
+        course["faqs"] = faqs
     course.update({
         "title": title,
         "description": description,
@@ -2207,6 +2271,7 @@ async def course_builder_create_course(payload: dict[str, Any] = Body(...)):
         "lessons": structure["totals"]["lessons"],
         "labs": structure["totals"]["extras"],
         "carriedOver": carry["carried"],
+        "faqs": len(course.get("faqs") or []),
         "totalItems": written_subtopics,
         "sources": structure["sources"],
         "excluded": structure["excluded"],
@@ -2778,7 +2843,8 @@ async def test_assessment_blueprint_preview(payload: dict[str, Any] = Body(...))
     set_number = parse_set_number(payload.get("set"))
     pool = subject_set_pool(subject, set_number, published_question_items())
     tests = published_test_items()
-    resolved = [resolve_blueprint_row(pool, row, tests) for row in rows]
+    detail_cache: dict[str, frozenset[str]] = {}
+    resolved = [resolve_blueprint_row(pool, row, tests, detail_cache) for row in rows]
     return {
         "status": "success",
         "subject": subject,
@@ -2798,7 +2864,8 @@ async def test_assessment_blueprint_create(payload: dict[str, Any] = Body(...)):
 
     pool = subject_set_pool(subject, set_number, published_question_items())
     tests = published_test_items()
-    resolved = [resolve_blueprint_row(pool, row, tests) for row in rows]
+    detail_cache: dict[str, frozenset[str]] = {}
+    resolved = [resolve_blueprint_row(pool, row, tests, detail_cache) for row in rows]
     blocked = [row for row in resolved if not row["ready"]]
     if blocked:
         titles = ", ".join(row["title"] for row in blocked[:5])
@@ -2812,6 +2879,8 @@ async def test_assessment_blueprint_create(payload: dict[str, Any] = Body(...)):
             status="published",
             shuffle_questions=False,
             question_ids=row["questionIds"],
+            test_intent=row["testIntent"],
+            lab_mode=row["labMode"],
         )
         try:
             response = bytexl_post("/api/tests", test_payload)

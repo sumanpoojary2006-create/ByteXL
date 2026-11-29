@@ -6,8 +6,6 @@ Goal of this unit: Build a strong conceptual understanding of `databases`, the r
 
 ![Relational table anatomy with rows, columns, and cells](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/01_relational_table_anatomy_overview.png)
 
-![SQL query pipeline from request to result set](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_dbms_query_pipeline_overview.png)
-
 ## Chapters and Topics (teach in order)
 
 ### What is a Database?
@@ -151,6 +149,8 @@ Goal of this unit: Build a strong conceptual understanding of `databases`, the r
     </tr>
   </tbody>
 </table>
+
+![SQL query pipeline from request to result set](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_dbms_query_pipeline_overview.png)
 
 ### Relational Algebra
 

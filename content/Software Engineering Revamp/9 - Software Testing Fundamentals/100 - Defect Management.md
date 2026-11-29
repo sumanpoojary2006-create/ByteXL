@@ -139,9 +139,9 @@ Defect removal efficiency is easy to compute: if testing found 90 defects and us
 
 ## Learning from the Defects
 
-![Defect clusters lead to root-cause analysis, corrective action and preventive change](images/100_root_cause_learning_loop.png)
-
 A defect list is data. Looking across it reveals where defects cluster, which phase introduced them, which kind of testing found them and how long they take to fix. Such a review is called **root-cause analysis** when applied to a single serious failure: asking "why" repeatedly until the underlying cause appears, not just the immediate trigger. A defect in the late fine calculation may trace back to an unclear requirement, which traces back to a missed conversation with the accounts office. Fixing the code stops that bug. Fixing the conversation stops the next one.
+
+![Defect clusters lead to root-cause analysis, corrective action and preventive change](images/100_root_cause_learning_loop.png)
 
 Teams also watch counts over time: defects found and fixed per week, open defects by severity, and the number found after release. A curve of new defects that flattens near the end of a release suggests stability, and one that is still rising suggests that more are waiting.
 

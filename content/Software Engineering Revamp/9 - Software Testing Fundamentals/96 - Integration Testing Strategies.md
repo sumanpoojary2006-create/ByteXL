@@ -82,11 +82,11 @@ With five modules, there are 10 possible pairs of connections. When everything i
 
 ## Continuous Integration Changes the Picture
 
-![A continuous-integration pipeline catches interface mismatches before merge](images/96_integration_feedback_pipeline.png)
-
 Modern teams reduce the problem by integrating all the time. Under **continuous integration**, every change is merged into the shared code several times a day and a build runs the tests, including integration tests. The "integration" is then never a big event, since there is never much that is new. It does not replace a strategy: the question of the order in which new components are joined still arises when a new service or module is added.
 
 Integration tests often need real dependencies, a database, a message queue, another service. Teams run them against test versions, started automatically for the run, often in containers, so that the tests do not depend on a shared environment that someone else may change.
+
+![A continuous-integration pipeline catches interface mismatches before merge](images/96_integration_feedback_pipeline.png)
 
 ## What an Integration Test Looks Like
 
@@ -102,12 +102,13 @@ An integration test sits between a unit test and an end-to-end test. A typical o
 
 The art is choosing what to include. Everything that is part of the interface under test should be real. Everything unrelated can be replaced.
 
-## Contract Tests for Services
-
-![A consumer contract verifies provider compatibility before deployment](images/96_consumer_provider_contract.png)
-
-When parts are separate services owned by different teams, the interface is an API, and breaking it breaks the callers. A **contract test** checks that a provider still delivers what its consumers expect, and that a consumer sends only what the provider accepts. The consumer states the contract, for example "when I ask for a student, I expect a name and a fee_due", and the provider's build runs a test against it. A change that would break a consumer then fails the provider's own build, before release.
-
 <!-- Visual: sandwich integration drawn as three layers of modules, with the top layer integrated downwards using stubs, the bottom layer integrated upwards using drivers, and both meeting in the middle. Save as images/96_sandwich_integration.png. -->
 
 ![Top-down and bottom-up integration fronts use stubs and drivers before meeting in the middle](images/96_sandwich_integration.png)
+
+## Contract Tests for Services
+
+When parts are separate services owned by different teams, the interface is an API, and breaking it breaks the callers. A **contract test** checks that a provider still delivers what its consumers expect, and that a consumer sends only what the provider accepts. The consumer states the contract, for example "when I ask for a student, I expect a name and a fee_due", and the provider's build runs a test against it. A change that would break a consumer then fails the provider's own build, before release.
+
+![A consumer contract verifies provider compatibility before deployment](images/96_consumer_provider_contract.png)
+

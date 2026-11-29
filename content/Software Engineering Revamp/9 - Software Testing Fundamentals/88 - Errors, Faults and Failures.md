@@ -22,8 +22,6 @@ Notice the gaps in the chain. A mistake does not always leave a fault, because a
 
 ## Following the Chain in an Ordinary Program
 
-![A dormant fault becomes a failure only when a particular input activates its path](images/88_fault_activation_conditions.png)
-
 The chain is not limited to famous cases. Take an everyday example from a college fee system.
 
 | Stage | What happened | Where it lives |
@@ -34,6 +32,8 @@ The chain is not limited to famous cases. Take an everyday example from a colleg
 | **Failure** | A student pays exactly on the due date and is charged a fine | Seen by the user |
 
 Only students who pay on the exact due date meet the failure, perhaps one in thirty payers. A test suite that tries an early payment and a late payment passes. The boundary case is the one that exposes the fault, which is why testers pay particular attention to boundaries.
+
+![A dormant fault becomes a failure only when a particular input activates its path](images/88_fault_activation_conditions.png)
 
 ## Where Faults Come From
 

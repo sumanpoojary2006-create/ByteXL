@@ -55,8 +55,6 @@ Each product records what it depends on, and each file has a time it was last ch
 
 ## The Dependency Graph
 
-![An incremental build rebuilds only the stale nodes downstream of a changed source](images/113_incremental_build_graph.png)
-
 The relationships form a graph, and the order of building follows it.
 
 | Target | Built from | Built after |
@@ -70,6 +68,8 @@ The relationships form a graph, and the order of building follows it.
 Two targets with no link between them, `fees.o` and `reports.o`, can be built at the same time on different processor cores. This is why a well-described graph lets a build use all the machine's cores: independent work is found automatically.
 
 A graph must not contain a cycle. If `a` needs `b` and `b` needs `a`, there is no first step, and the tool reports an error. Spotting cycles is also a useful check on a design: modules that cannot be built independently are probably too tightly coupled.
+
+![An incremental build rebuilds only the stale nodes downstream of a changed source](images/113_incremental_build_graph.png)
 
 ## Build Tools Across Ecosystems
 

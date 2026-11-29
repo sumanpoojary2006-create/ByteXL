@@ -24,13 +24,13 @@ The total over the life of the software is called its **total cost of ownership*
 
 ## Software Is Mostly Paid for After the First Release
 
-![Operating maintaining supporting and retiring software create most of its cumulative lifecycle cost](images/07_total_lifecycle_cost.png)
-
 The first surprise is where the money goes. Writing the first version is usually a minority of the total cost of a system that lives for years. After release comes fixing, adapting to new laws and devices, adding what users ask for, running servers, and keeping people who understand the system. Many studies of long-lived systems put maintenance at well over half of the lifetime cost, and often much more.
 
 This changes how decisions should be judged. A shortcut that saves a week now and costs an hour every month for five years has not saved time. A design that is slightly slower to build but easier to change may be the cheaper one, if the system will live long enough. Equally, a throw-away script for a one-off task should not be built to last. Economics asks how long the thing will live and how often it will change.
 
 A useful habit is to ask two questions of any proposed shortcut. How many times will we pay for it, and how large is each payment? A shortcut in code that is touched once a year is cheap even if it is untidy. The same shortcut in the heart of the system, changed every week, is expensive however small it looks on the day.
+
+![Operating maintaining supporting and retiring software create most of its cumulative lifecycle cost](images/07_total_lifecycle_cost.png)
 
 ## The Cost of Change
 
@@ -130,8 +130,8 @@ Almost every number in an economic analysis is an estimate, and some are guesses
 
 ## Trade-offs Must Be Written Down
 
-![An engineering decision records benefits costs risks uncertainties and the reasons for choosing](images/07_tradeoff_record.png)
-
 Every item above is a trade-off between two good things, and the best habit is to write the trade-off down: what we chose, what we gave up, and why. Months later, when someone asks why the team built its own payment screen or why it shipped with a known defect, the record answers. Without it, the decision turns into folklore and is either defended out of habit or reversed without understanding.
 
 A good record is short. It states the situation that forced the decision, the options considered, the choice, the main reasons, and what would make the team revisit it. Some teams keep these as a numbered series of one-page notes beside the code. The cost of writing one is minutes. The benefit is that the next engineer, who was not in the room, can see the reasoning and tell whether the conditions that justified it still hold.
+
+![An engineering decision records benefits costs risks uncertainties and the reasons for choosing](images/07_tradeoff_record.png)

@@ -588,6 +588,54 @@ class AssessmentValidationTests(unittest.TestCase):
         self.assertEqual(row["codingAvailable"], 2)
         self.assertIn("difficulty easy/medium", row["issues"][0])
 
+    def test_blueprint_row_defaults_test_intent_and_lab_mode(self):
+        pool = [{"_id": "q1", "type": "multipleChoice", "subjects": ["rdbms"], "tags": ["RDBMS-Set 1"], "topics": ["what-is-a-database"]}]
+
+        row = server.resolve_blueprint_row(
+            pool, {"title": "x", "topics": ["what-is-a-database"], "mcqCount": 1, "codingCount": 0, "duration": 30}, []
+        )
+
+        self.assertEqual(row["testIntent"], "standardizedAssessment")
+        self.assertFalse(row["labMode"])
+
+    def test_blueprint_row_supports_quiz_intent_with_zero_duration(self):
+        pool = [{"_id": "q1", "type": "multipleChoice", "subjects": ["rdbms"], "tags": ["RDBMS-Set 1"], "topics": ["what-is-a-database"]}]
+
+        row = server.resolve_blueprint_row(
+            pool,
+            {"title": "RDBMS - Quiz - What is a Database?", "topics": ["what-is-a-database"], "mcqCount": 1, "codingCount": 0, "duration": 0, "testIntent": "quiz"},
+            [],
+        )
+
+        # duration=0 must stay 0, not silently fall back to the 30-minute default.
+        self.assertEqual(row["duration"], 0)
+        self.assertEqual(row["testIntent"], "quiz")
+        self.assertTrue(row["labMode"])
+
+    def test_blueprint_row_rejects_unknown_test_intent(self):
+        pool = [{"_id": "q1", "type": "multipleChoice", "subjects": ["rdbms"], "tags": ["RDBMS-Set 1"], "topics": ["what-is-a-database"]}]
+
+        with self.assertRaises(HTTPException) as raised:
+            server.resolve_blueprint_row(
+                pool, {"title": "x", "topics": ["what-is-a-database"], "mcqCount": 1, "codingCount": 0, "testIntent": "nonsense"}, []
+            )
+
+        self.assertEqual(raised.exception.status_code, 400)
+
+    def test_blueprint_row_matches_existing_quiz_by_question_ids(self):
+        pool = [{"_id": "q1", "type": "multipleChoice", "subjects": ["rdbms"], "tags": ["RDBMS-Set 1"], "topics": ["what-is-a-database"]}]
+        tests = [{"_id": "test-1", "title": "RDBMS - Quiz - What is a Database?", "testIntent": "quiz", "questionsCount": 1}]
+
+        with patch.object(server, "fetch_test_question_ids", return_value=frozenset({"q1"})):
+            row = server.resolve_blueprint_row(
+                pool,
+                {"title": "RDBMS - Quiz - What is a Database?", "topics": ["what-is-a-database"], "mcqCount": 1, "codingCount": 0, "duration": 0, "testIntent": "quiz"},
+                tests,
+            )
+
+        self.assertFalse(row["ready"])
+        self.assertEqual(row["existingTest"]["_id"], "test-1")
+
     def test_blueprint_row_flags_shortfall_when_pool_too_small(self):
         pool = [
             {"_id": "intro-1", "type": "multipleChoice", "subjects": ["python"], "tags": ["python - set 2"], "topics": ["introduction-to-programming"]},
@@ -683,6 +731,43 @@ class AssessmentValidationTests(unittest.TestCase):
         self.assertEqual(path, "/api/tests")
         self.assertEqual(sorted(test_payload["questions"]), ["q1", "q2"])
         self.assertEqual(test_payload["timeLimit"], 60)
+        self.assertEqual(test_payload["testIntent"], "standardizedAssessment")
+        self.assertFalse(test_payload["labMode"])
+        self.assertEqual(result["createdCount"], 1)
+
+    @patch.object(server, "bytexl_post")
+    @patch.object(server, "published_test_items", return_value=[])
+    @patch.object(server, "published_question_items")
+    def test_blueprint_create_builds_quiz_payload_with_zero_duration(self, published_questions, _published_tests, bytexl_post):
+        published_questions.return_value = [
+            {"_id": "q1", "type": "multipleChoice", "subjects": ["rdbms"], "tags": ["RDBMS-Set 1"], "topics": ["what-is-a-database"]},
+        ]
+        bytexl_post.return_value = {"_id": "test-1", "title": "RDBMS - Quiz - What is a Database?"}
+
+        result = asyncio.run(
+            server.test_assessment_blueprint_create(
+                {
+                    "confirm": True,
+                    "subject": "rdbms",
+                    "set": 1,
+                    "rows": [
+                        {
+                            "title": "RDBMS - Quiz - What is a Database?",
+                            "topics": ["what-is-a-database"],
+                            "mcqCount": 1,
+                            "codingCount": 0,
+                            "duration": 0,
+                            "testIntent": "quiz",
+                        }
+                    ],
+                }
+            )
+        )
+
+        path, test_payload = bytexl_post.call_args.args
+        self.assertEqual(test_payload["timeLimit"], 0)
+        self.assertEqual(test_payload["testIntent"], "quiz")
+        self.assertTrue(test_payload["labMode"])
         self.assertEqual(result["createdCount"], 1)
 
     @patch.object(server, "published_test_items", return_value=[])

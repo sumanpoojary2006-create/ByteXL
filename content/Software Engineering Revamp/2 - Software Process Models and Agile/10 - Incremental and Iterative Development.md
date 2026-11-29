@@ -88,8 +88,6 @@ The first round brings the largest gain, 30 points, and the fourth only 3.75. Th
 
 ## What One Cycle Looks Like
 
-![A usable vertical slice is released observed and either refined extended or stopped](images/10_delivery_feedback_cycle.png)
-
 In an incremental, iterative project the same small set of activities is repeated in every cycle. A cycle is usually a fixed length, often two to four weeks, and in each one the team does a miniature version of the whole life cycle.
 
 1. **Plan the cycle.** Choose the features or improvements to take on, based on value, risk and what was learned last time.
@@ -99,6 +97,8 @@ In an incremental, iterative project the same small set of activities is repeate
 5. **Review and learn.** Look at what the users did, what the team learned, and what to change in the plan and the process.
 
 Notice the last step. A cycle that ends without review has delivered features but no learning, and most of the value of the approach is the learning. The review is where the plan for the next cycle is changed, which is the essence of working iteratively.
+
+![A usable vertical slice is released observed and either refined extended or stopped](images/10_delivery_feedback_cycle.png)
 
 ## Slices Must Be Vertical
 

@@ -38,8 +38,6 @@ People are poor reporters of their own habits, so observation matters. A clerk m
 
 ## Designing for Error
 
-![Human-centred interfaces prevent mistakes and provide clear recovery paths](images/67_error_prevention_recovery.png)
-
 People make mistakes, and design should expect them. Mistakes come in two main kinds.
 
 | Kind | What it is | Example | Design response |
@@ -48,6 +46,8 @@ People make mistakes, and design should expect them. Mistakes come in two main k
 | **Mistake** | The person's plan is wrong | Believing a button submits when it only saves a draft | Clear labels; show what will happen; show status |
 
 Good designs reduce errors in several ways. They make the wrong action impossible (a date picker that does not allow a date in the past), make it hard (a confirmation for deleting), make it reversible (undo) or make it visible (a summary before submission). Messages should say what happened and what to do, in plain words: "Your card was declined. Check the number or try another card" beats "Error 5021".
+
+![Human-centred interfaces prevent mistakes and provide clear recovery paths](images/67_error_prevention_recovery.png)
 
 ## Ten Heuristics for Judging an Interface
 

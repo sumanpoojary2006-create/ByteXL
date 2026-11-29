@@ -47,9 +47,9 @@ DRY, KISS and YAGNI push in the same direction, but they can conflict with enthu
 
 ## Composition Over Inheritance
 
-![Composition assembles only the capabilities a service needs instead of locking them into a rigid hierarchy](images/57_composition_building_blocks.png)
-
 When one class needs the abilities of another, there are two ways to get them. **Inheritance** makes the new class a subclass: it *is a* kind of the other. **Composition** gives the new class an instance of the other to use: it *has a* part that does the job. Inheritance fixes the relationship at compile time and exposes the parent's whole interface. Composition is more flexible, since the part can be swapped, and it hides what is inside. The advice, from the book *Design Patterns* in 1994, is to prefer composition and use inheritance only when the subclass truly is a kind of its parent in every respect. A stack built as a subclass of a resizable array, which then also lets callers insert into the middle, shows what goes wrong otherwise.
+
+![Composition assembles only the capabilities a service needs instead of locking them into a rigid hierarchy](images/57_composition_building_blocks.png)
 
 | Question | Inheritance | Composition |
 | --- | --- | --- |
@@ -86,8 +86,6 @@ A second benefit is that the customer can enforce its own rules. Because the cus
 
 ## Separation of Concerns
 
-![A mixed module becomes four focused concerns connected through narrow interfaces](images/57_separation_of_concerns.png)
-
 The last habit says that a program should be divided into parts, each addressing a separate concern. The code that decides what a fee should be is separate from the code that shows it on a screen and the code that stores it. The classic example is the arrangement of a web page: structure in HTML, appearance in CSS, behaviour in JavaScript. Dividing by concern makes each part simpler, lets different people work on different parts, and means that a change of concern, such as a new look, touches only one. Cohesion, information hiding and the Single Responsibility Principle are all expressions of this one idea.
 
 | Concern | Who cares about it | Example change |
@@ -99,6 +97,8 @@ The last habit says that a program should be divided into parts, each addressing
 | Communication | Operations | New email provider |
 
 When each concern lives in its own part, each change has one place to go.
+
+![A mixed module becomes four focused concerns connected through narrow interfaces](images/57_separation_of_concerns.png)
 
 ## Using the Habits Together
 

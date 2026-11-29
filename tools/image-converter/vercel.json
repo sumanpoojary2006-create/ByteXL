@@ -25,14 +25,37 @@
     {
       "source": "/course-builder",
       "destination": "/course-builder.html"
+    },
+    {
+      "source": "/reviews",
+      "destination": "/reviews.html"
+    },
+    {
+      "source": "/reviews/manager",
+      "destination": "/reviews.html"
+    },
+    {
+      "source": "/reviews/content-lead",
+      "destination": "/reviews.html"
     }
   ],
   "headers": [
     {
       "source": "/config.js",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/bytexl-proxy.js": {
+      "maxDuration": 60
+    },
+    "api/course-upload.js": {
+      "maxDuration": 300
+    }
+  }
 }

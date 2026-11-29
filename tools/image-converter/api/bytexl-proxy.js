@@ -39,30 +39,50 @@ export default async function handler(request, response) {
     Authorization: `Bearer ${receivedToken}`,
     Accept: "application/json",
   };
-  const options = {
-    method,
-    headers,
-    signal: AbortSignal.timeout(45000),
-  };
-  if (!new Set(["GET", "HEAD"]).has(method)) {
-    headers["Content-Type"] = "application/json";
-    options.body = JSON.stringify(request.body ?? {});
+  const readOnly = method === "GET" || method === "HEAD";
+  const attempts = readOnly ? 3 : 1;
+  const deadline = Date.now() + 45000;
+  const retryableStatuses = new Set([502, 503, 504]);
+  let lastError;
+
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    const options = {
+      method,
+      headers,
+      signal: AbortSignal.timeout(readOnly ? Math.min(14000, remaining) : remaining),
+    };
+    if (!readOnly) {
+      headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(request.body ?? {});
+    }
+
+    try {
+      const upstream = await fetch(target, options);
+      if (readOnly && retryableStatuses.has(upstream.status) && attempt < attempts - 1) {
+        await upstream.body?.cancel();
+        await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
+        continue;
+      }
+      const body = await upstream.arrayBuffer();
+      response.status(upstream.status);
+      response.setHeader(
+        "Content-Type",
+        upstream.headers.get("content-type") || "application/json; charset=utf-8",
+      );
+      response.setHeader("Cache-Control", "private, no-store");
+      return response.send(Buffer.from(body));
+    } catch (error) {
+      lastError = error;
+      if (attempt < attempts - 1) {
+        await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
+      }
+    }
   }
 
-  try {
-    const upstream = await fetch(target, options);
-    const body = await upstream.arrayBuffer();
-    response.status(upstream.status);
-    response.setHeader(
-      "Content-Type",
-      upstream.headers.get("content-type") || "application/json; charset=utf-8",
-    );
-    response.setHeader("Cache-Control", "private, no-store");
-    return response.send(Buffer.from(body));
-  } catch (error) {
-    const timedOut = error && (error.name === "TimeoutError" || error.name === "AbortError");
-    return response.status(502).json({
-      detail: timedOut ? "ByteXL request timed out" : "ByteXL request failed",
-    });
-  }
+  const timedOut = lastError && (lastError.name === "TimeoutError" || lastError.name === "AbortError");
+  return response.status(502).json({
+    detail: timedOut ? "ByteXL request timed out after read retries" : "ByteXL request failed",
+  });
 }

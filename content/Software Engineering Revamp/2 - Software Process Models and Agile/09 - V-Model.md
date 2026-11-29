@@ -56,8 +56,6 @@ A common picture is that verification runs along the V, between each specificati
 
 ## Traceability: The Thread Through the V
 
-![A requirement remains traceable through design code and its verifying test case](images/09_traceability_thread.png)
-
 A regulator or reviewer following a requirement is following a **trace**: a chain of links from a requirement to the design, the code and the tests. Keeping those links is what the V-model is built for, and it is the main difference from a plain waterfall. A table recording which tests cover which requirements is called a **traceability matrix**.
 
 A small version of the matrix for a fee system looks like this. Each requirement should be checked by at least one test at a matching level.
@@ -74,9 +72,9 @@ R2 is covered twice, by a unit test and an integration test, which is a healthy 
 
 The matrix also answers questions after the project is under way. If a requirement changes, the matrix shows which design elements, code and tests are affected, so that nothing stale is left behind. If a test fails, it shows which requirement is at risk. Traceability turns a pile of documents into a connected structure that can be examined and trusted.
 
-## Test Planning at Each Level
+![A requirement remains traceable through design code and its verifying test case](images/09_traceability_thread.png)
 
-![Each development stage creates the plan for its corresponding testing stage](images/09_early_test_planning.png)
+## Test Planning at Each Level
 
 Because each level of testing is derived from a level of specification, each has its own purpose and its own kind of test.
 
@@ -88,6 +86,8 @@ Because each level of testing is derived from a level of specification, each has
 | **Acceptance** | User requirements | The customer or their representatives | Whether the product is fit for the real purpose |
 
 The upper levels depend on the lower. A system test that fails because a basic calculation is wrong is a poor use of a system test; the unit tests should have caught it. A well-run V-model project therefore finds most faults at the lowest level possible, where they are cheapest to locate and fix, and keeps the expensive upper-level tests for the problems only they can reveal.
+
+![Each development stage creates the plan for its corresponding testing stage](images/09_early_test_planning.png)
 
 ## Where the V-Model Fits, and Where It Does Not
 

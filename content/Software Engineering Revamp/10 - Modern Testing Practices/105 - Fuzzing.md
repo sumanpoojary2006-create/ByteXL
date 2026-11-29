@@ -53,8 +53,6 @@ Two crashes were found within 3,000 tries. Nobody wrote a test for an empty stri
 
 ## Sanitizers: Making Silent Bugs Loud
 
-![A sanitizer turns silent memory corruption into an exact reproducible failure](images/105_sanitizer_signal.png)
-
 Some bugs do not crash. A program that reads one byte past the end of an array may carry on without complaint, or return the contents of memory next to it. That is how the Heartbleed flaw leaked secrets from servers. To catch such faults, fuzzers are run together with **sanitizers**, tools that add checks into the compiled program. The *AddressSanitizer* detects reads and writes outside the bounds of memory, use of memory after it was freed, and similar errors, and stops the program the moment they happen. Without it, many memory bugs go unnoticed. With it, the fuzzer sees a crash and can report the input that caused it.
 
 | Sanitizer | Catches |
@@ -63,6 +61,8 @@ Some bugs do not crash. A program that reads one byte past the end of an array m
 | **Undefined behaviour** | Integer overflow, invalid shifts, null pointer misuse |
 | **Memory** | Use of uninitialised memory |
 | **Thread** | Data races between threads |
+
+![A sanitizer turns silent memory corruption into an exact reproducible failure](images/105_sanitizer_signal.png)
 
 ## Fuzzing in Practice
 
@@ -97,8 +97,6 @@ Fuzzing has limits. It finds crashes, hangs and memory errors, and is poor at fi
 
 ## What a Fuzzing Bug Report Looks Like
 
-![Fuzzing crashes are reproduced, minimised, deduplicated and preserved as focused defects](images/105_crash_triage.png)
-
 A fuzzer's output is a crash and the input that caused it, which is more useful than a vague complaint.
 
 | Part of the report | Example |
@@ -110,3 +108,5 @@ A fuzzer's output is a crash and the input that caused it, which is more useful 
 | **Reduced input** | After minimisation, a 9-byte file that still triggers it |
 
 A developer can run the saved file against the code and see the crash within seconds. Tools can also shrink a crashing input automatically, in the same spirit as the shrinking step in property-based testing, which removes irrelevant bytes and leaves the smallest input that still fails.
+
+![Fuzzing crashes are reproduced, minimised, deduplicated and preserved as focused defects](images/105_crash_triage.png)

@@ -74,9 +74,9 @@ Reading a long list of linter output teaches a beginner many of the common traps
 
 ## Where the Tools Run
 
-![Formatting and linting gates catch mechanical issues before human review](images/78_quality_gate_pipeline.png)
-
 The value comes from running them automatically, at three points:
+
+![Formatting and linting gates catch mechanical issues before human review](images/78_quality_gate_pipeline.png)
 
 1. **In the editor**, as you type, with the problem underlined.
 2. **Before a commit**, with a hook that checks or formats the changed files.

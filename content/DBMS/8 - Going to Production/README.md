@@ -6,8 +6,6 @@ Goal of this unit: Deploy, secure, integrate, and maintain `databases` in real-w
 
 ![A connection pool lets application requests borrow and return database connections](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/01_connection_pool_overview.png)
 
-![Streaming replication sends WAL from the primary database to replicas](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_replication_overview.png)
-
 ## Chapters and Topics (teach in order)
 
 ### Views and Programmability
@@ -180,6 +178,8 @@ Goal of this unit: Deploy, secure, integrate, and maintain `databases` in real-w
     </tr>
   </tbody>
 </table>
+
+![Streaming replication sends WAL from the primary database to replicas](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_replication_overview.png)
 
 Each lesson follows the house style: a standardized **Introduction** heading (no page-title H1), a story-led flow with real-world examples under natural headings, runnable SQL examples embedded via OneCompiler, and a closing **Conclusion**. No emojis, no em dashes, no forward or backward references to other units or chapters.
 

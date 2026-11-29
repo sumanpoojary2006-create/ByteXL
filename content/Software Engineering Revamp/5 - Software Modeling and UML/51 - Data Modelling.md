@@ -36,7 +36,7 @@ The cardinality of a relationship is a statement about the business, and it is w
 
 <!-- Visual: an ER diagram: CUSTOMER, ORDER, ORDER_ITEM, PRODUCT and CATEGORY as tables with primary and foreign keys, joined by crow's-foot lines, with a key to the line ends. -->
 
-![An entity-relationship diagram in crow's-foot notation for an online shop with Customer, Order, Order item, Product and Category](images/uml_51_shop_er_diagram.png)
+![Customer Order OrderLine and Product data objects connected by one-to-many relationships](images/09-shop-er-model.png)
 
 Read each line as two sentences, one from each end. Between CUSTOMER and ORDER, the bars at the customer end say that every order has exactly one customer, and the circle and fork at the order end say that a customer can have zero or many orders. ORDER and ORDER_ITEM are joined with a bar and a fork, so an order has one or many items. ORDER_ITEM is the table that sits between ORDER and PRODUCT: many items can refer to one product, and each item refers to exactly one. CATEGORY groups products, and the foreign key `category_id` inside PRODUCT is how the one-to-many line is stored. The keys marked PK identify rows, and the keys marked FK are the columns that hold another table's key.
 
@@ -58,7 +58,7 @@ An ER diagram translates almost mechanically into a relational database.
 
 <!-- Visual: three small ER diagrams side by side for one to one (Student and ID card), one to many (Department and Student) and many to many (Student and Course), with a key to the line ends. -->
 
-![Three ER diagrams showing one-to-one, one-to-many and many-to-many relationships in crow's-foot notation](images/uml_51_cardinality_patterns.png)
+![One-to-one one-to-many and many-to-many cardinality patterns shown through concrete examples](images/09-cardinality-patterns.png)
 
 1. Each entity becomes a table, each attribute a column, and the key becomes the primary key.
 2. A **one-to-many** relationship is stored by putting the key of the "one" side as a **foreign key** column in the "many" side. Each student row carries the id of their department.
@@ -68,7 +68,7 @@ The junction table is often a hidden entity with its own facts. An enrolment has
 
 <!-- Visual: a before and after diagram: Student and Course joined by a many-to-many line on the left, and on the right the same pair joined through an Enrolment table that carries the date and grade. -->
 
-![A many-to-many relationship between Student and Course resolved into an Enrolment entity with two one-to-many relationships](images/uml_51_resolve_many_to_many.png)
+![An Enrolment record resolves the many-to-many relationship between Student and Course](images/09-resolve-many-to-many.png)
 
 ## Mapping to Tables in Practice
 

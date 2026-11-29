@@ -8,9 +8,9 @@ The comparison comes from a 1972 paper by the computer scientist David Parnas, w
 
 ## Three Related Ideas
 
-![Modularity, abstraction and information hiding solve different design problems](images/54_three_design_ideas.png)
-
 Three ideas work together here, and they are often confused.
+
+![Modularity, abstraction and information hiding solve different design problems](images/54_three_design_ideas.png)
 
 **Modularity** is dividing a system into parts, called modules, that can be understood, built and changed separately. Without it, one person must keep the whole system in their head, which fails once the system is larger than a few thousand lines.
 

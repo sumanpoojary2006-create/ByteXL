@@ -45,8 +45,6 @@ In object-oriented textbooks, the pattern is often described with subclasses: a 
 
 ## A Walk Through a Factory Call
 
-![A creator selects a concrete class and returns it through a common product interface](images/69_factory_call_flow.png)
-
 Follow three requests through the payment factory, step by step.
 
 | Step | Request | What the factory does | Result |
@@ -58,9 +56,9 @@ Follow three requests through the payment factory, step by step.
 
 The caller in steps 2 and 4 never saw the class names. If a cheque class is written later, step 4 changes in the factory alone.
 
-## Abstract Factory: Families That Match
+![A creator selects a concrete class and returns it through a common product interface](images/69_factory_call_flow.png)
 
-![An abstract factory creates matching interface components from one product family](images/69_abstract_factory_family.png)
+## Abstract Factory: Families That Match
 
 Sometimes the thing to create is not one object but a *set* of objects that must go together. A user interface toolkit might offer buttons, windows and menus in a light theme and a dark theme. A light button in a dark window would look wrong. The **Abstract Factory** pattern provides one place that creates a whole family of related products, so that they always match.
 
@@ -79,6 +77,8 @@ A second example: a college that runs on two payment gateways, each requiring it
 | Gateway B | B's payment request | B's refund request | B's receipt parser |
 
 Mixing A's payment request with B's receipt parser would fail in confusing ways. One abstract factory per gateway guarantees consistency.
+
+![An abstract factory creates matching interface components from one product family](images/69_abstract_factory_family.png)
 
 ## Factory Method or Abstract Factory?
 

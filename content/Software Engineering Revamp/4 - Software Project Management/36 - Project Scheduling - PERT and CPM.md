@@ -68,9 +68,9 @@ In the forward pass, testing can start only when both logic (finishing at day 13
 
 ## Resources Change the Picture
 
-![Resource leveling resolves overload by rescheduling work within capacity](images/36_resource_leveling.png)
-
 The network assumes that people are available whenever a task is ready. In practice resources are limited. Two parallel tasks that each need the same specialist cannot both run at once, so the schedule stretches. **Resource levelling** adjusts the plan to avoid overloading anyone, usually by delaying tasks that have slack. A schedule that looks fine on the network can be impossible once the real people are assigned, and the critical path may change. A sound plan therefore checks the network against the team's actual availability, including holidays, part-time staff and competing work.
+
+![Resource leveling resolves overload by rescheduling work within capacity](images/36_resource_leveling.png)
 
 ## Crashing and Fast-Tracking: Buying Time
 
@@ -89,9 +89,9 @@ A second technique, **fast-tracking**, shortens the schedule by doing in paralle
 
 ## PERT: When Durations Are Uncertain
 
-![Optimistic, most-likely and pessimistic estimates combine into a PERT duration range](images/36_pert_three_estimates.png)
-
 CPM treats each duration as a known number. PERT gives each task three estimates, optimistic, most likely and pessimistic, and computes an expected duration as (optimistic + 4 × most likely + pessimistic) / 6. The expected values are then run through the same network calculation. An important result follows: because many paths run in parallel, the chance of finishing by the date computed from expected values is often well under 50 per cent. A near-critical path with high uncertainty can easily become the real critical path.
+
+![Optimistic, most-likely and pessimistic estimates combine into a PERT duration range](images/36_pert_three_estimates.png)
 
 Hence the practice of adding a **buffer** at the end of the project, and not padding every task. Padding each task invites people to use all the time they were given. A single shared buffer, sized to the uncertainty, protects the milestone and shows how much of it has been used.
 

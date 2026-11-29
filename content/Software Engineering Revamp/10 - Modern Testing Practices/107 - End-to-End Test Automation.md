@@ -60,8 +60,6 @@ The page's behaviour did not change: you can still pay. Only the position-based 
 
 ## Waiting: The Other Source of Flakiness
 
-![Condition-based waits continue when the interface is ready instead of guessing with fixed sleeps](images/107_waiting_conditions.png)
-
 A page does not appear instantly, and a test that acts too early fails. Two ways of waiting give very different results.
 
 | Style | What the test does | Result |
@@ -70,6 +68,8 @@ A page does not appear instantly, and a test that acts too early fails. Two ways
 | **Wait for a condition** | Waits until the Pay button is visible and enabled, up to 20 seconds, then clicks | Moves on the moment the page is ready; tolerates slow days |
 
 A suite with 200 tests that each use three fixed pauses of 3 seconds spends 30 minutes just waiting. Waiting for conditions removes most of that and most of the flakiness too.
+
+![Condition-based waits continue when the interface is ready instead of guessing with fixed sleeps](images/107_waiting_conditions.png)
 
 ## Making E2E Tests Worth Having
 
@@ -109,8 +109,6 @@ Five tests may cover most of the business risk; five hundred rarely cover much m
 
 ## The Page Object Idea
 
-![A page object contains selectors and browser details behind business-level test actions](images/107_page_object_boundary.png)
-
 A suite with hundreds of tests that each describe how to find the Pay button will need hundreds of edits when the page changes. A **page object** collects that knowledge in one place: a class that represents a page and offers meaningful actions such as "log in as a student" or "pay the full amount".
 
 | Without page objects | With page objects |
@@ -121,3 +119,5 @@ A suite with hundreds of tests that each describe how to find the Pay button wil
 | Mistakes in finding elements repeat | Mistakes are fixed once |
 
 The tests then describe behaviour in the user's terms, and the details of the page live in a single, maintainable file. This is the same principle of hiding what is likely to change that applies to ordinary code.
+
+![A page object contains selectors and browser details behind business-level test actions](images/107_page_object_boundary.png)

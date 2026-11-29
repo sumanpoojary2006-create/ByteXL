@@ -103,9 +103,9 @@ Probability multiplied by impact gives a score from 1 to 25. Risks scoring above
 
 ## Triggers and Review
 
-![A risk bow-tie connects causes and prevention to consequences and recovery](images/37_risk_bow_tie.png)
-
 A risk entry is more useful with a **trigger**: an observable sign that the risk is becoming real. For the gateway approval, the trigger might be "no response to the application by the end of week three". When the trigger fires, the pre-agreed response begins at once, without waiting for a meeting. Triggers turn watching into action.
+
+![A risk bow-tie connects causes and prevention to consequences and recovery](images/37_risk_bow_tie.png)
 
 Review is the last piece. Every week or fortnight the team looks at the register. Which risks have gone away? Which have become problems? Which new ones have appeared? A register that is written once and filed is a document and not a tool.
 
@@ -123,9 +123,9 @@ A risk matrix places each risk on a grid of probability against impact. The risk
 
 ## Reserves: Paying for Risks in Advance
 
-![Managed risk exposure falls as risks are identified, mitigated and reviewed](images/37_risk_exposure_over_time.png)
-
 Some risks will happen despite everything, and the project should have resources to absorb them. A **contingency reserve** is time or money set aside for identified risks, sized from their exposure. In the register above the total exposure is 21 days, so a reserve of about that size, held as a visible buffer, is a defensible figure. A **management reserve** is a further amount held by the sponsor for unidentified risks, released only on request. Keeping reserves visible and separate stops them from being quietly absorbed into task estimates, and lets the sponsor see how much has been used.
+
+![Managed risk exposure falls as risks are identified, mitigated and reviewed](images/37_risk_exposure_over_time.png)
 
 ## Risk in Agile and Iterative Projects
 

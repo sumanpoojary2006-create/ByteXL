@@ -41,9 +41,9 @@ Six or seven short pages that answer these are worth far more than a hundred-pag
 
 ## Architecture Decision Records
 
-![An architecture decision record preserves context, drivers, options, the decision and its consequences](images/65_adr_anatomy.png)
-
 A good ADR is short, perhaps half a page, and has a fixed shape.
+
+![An architecture decision record preserves context, drivers, options, the decision and its consequences](images/65_adr_anatomy.png)
 
 | Section | What it contains | Example |
 | --- | --- | --- |

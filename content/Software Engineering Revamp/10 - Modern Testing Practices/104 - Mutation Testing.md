@@ -32,8 +32,6 @@ A surviving mutant points to a specific missing test. It says: change this opera
 
 ## The Common Mutation Operators
 
-![Boundary, Boolean, arithmetic and return-value mutations test whether the suite detects changed behaviour](images/104_mutation_operators.png)
-
 Tools apply a standard set of small changes, each imitating a typical programming slip.
 
 | Operator | Change | Imitates |
@@ -45,6 +43,8 @@ Tools apply a standard set of small changes, each imitating a typical programmin
 | **Return value** | Return `0`, `None` or the opposite boolean | Missing or wrong result |
 | **Statement removal** | Delete a call or an assignment | Forgotten step |
 | **Conditional removal** | Replace a condition with `true` or `false` | Checks that do nothing |
+
+![Boundary, Boolean, arithmetic and return-value mutations test whether the suite detects changed behaviour](images/104_mutation_operators.png)
 
 ## Mutating by Hand
 
@@ -91,8 +91,6 @@ A surviving mutant is a question to answer. There are usually three answers.
 
 ## A Survivor Report, Read Line by Line
 
-![A mutation scorecard separates killed, surviving, equivalent and uncovered mutants](images/104_mutant_scorecard.png)
-
 A tool run on a late-fine function might report these survivors.
 
 | Line | Mutant | Verdict |
@@ -103,6 +101,8 @@ A tool run on a late-fine function might report these survivors.
 | "record that the fine was computed" | Statement removed | Survived: logging; acceptable |
 
 One of four needs a new test, one is equivalent, one is harmless, and one was caught. The work of reading is a few minutes, and the missing test for the rate is exactly the kind of gap a coverage report would have hidden.
+
+![A mutation scorecard separates killed, surviving, equivalent and uncovered mutants](images/104_mutant_scorecard.png)
 
 ## Using It in a Team
 

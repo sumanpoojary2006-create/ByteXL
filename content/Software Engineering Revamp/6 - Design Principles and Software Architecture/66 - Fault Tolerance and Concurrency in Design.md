@@ -95,8 +95,6 @@ A function or class is **thread-safe** if it behaves correctly when used by seve
 
 ## Deadlock: Two Tasks Waiting for Each Other
 
-![A circular wait causes deadlock while a consistent lock order prevents it](images/66_deadlock_wait_graph.png)
-
 Deadlock needs four conditions at once: a resource can be held by only one task, tasks hold one resource while waiting for another, nobody can take a resource by force, and the waiting forms a circle. Remove any one and deadlock cannot occur.
 
 | Step | Task A | Task B |
@@ -106,6 +104,8 @@ Deadlock needs four conditions at once: a resource can be held by only one task,
 | Result | Both wait for ever | |
 
 The usual cure is to make every task take locks in the same fixed order, always Accounts then Receipts. Then the circle cannot form. Timeouts on lock requests are a second line of defence.
+
+![A circular wait causes deadlock while a consistent lock order prevents it](images/66_deadlock_wait_graph.png)
 
 ## Design Habits That Help
 

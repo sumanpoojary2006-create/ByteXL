@@ -20,8 +20,6 @@ The metaphor also explains something that is easy to miss: debt compounds. A sho
 
 ## Kinds of Debt
 
-![Technical debt classified by deliberate or accidental and prudent or reckless choices](images/42_debt_quadrants.png)
-
 Not all debt is equal. Martin Fowler sorted it by two questions: was it chosen deliberately or by accident, and was it prudent or reckless?
 
 | | Prudent | Reckless |
@@ -30,6 +28,8 @@ Not all debt is equal. Martin Fowler sorted it by two questions: was it chosen d
 | **Inadvertent** | "Now we know how we should have built it" | "What is layering?" |
 
 A deliberate, prudent debt is a legitimate business decision, like a loan taken to seize an opportunity, as long as it is recorded and there is a plan to repay. Reckless debt comes from carelessness or ignorance. Inadvertent but prudent debt is a natural result of learning, and every successful system has plenty.
+
+![Technical debt classified by deliberate or accidental and prudent or reckless choices](images/42_debt_quadrants.png)
 
 ## Where Debt Lives
 
@@ -61,8 +61,6 @@ Debt has causes, and knowing them helps prevent it.
 
 ## Spotting Debt
 
-![A code hotspot emerges where frequent changes and defects converge](images/42_code_hotspots.png)
-
 Debt is found by looking, and a few reliable signals show where.
 
 | Signal | What it suggests |
@@ -76,6 +74,8 @@ Debt is found by looking, and a few reliable signals show where.
 | Warnings from tools are ignored for months | Accumulating code-quality debt |
 
 Combining two kinds of data is especially effective. Tools can measure how complex or tangled each file is, and the version-control history shows how often each file changes. The files that are both complex and frequently changed are the **hotspots**, where interest is highest and clean-up pays best. A complicated file that has not changed in three years can safely be left alone.
+
+![A code hotspot emerges where frequent changes and defects converge](images/42_code_hotspots.png)
 
 ## Making Debt Visible
 
@@ -129,8 +129,6 @@ The fee rules come first: large interest, cheap to repay. The old payment librar
 
 ## Ways to Pay Debt Down
 
-![Three practical patterns for repaying technical debt](images/42_repayment_patterns.png)
-
 Different debts call for different repayment strategies.
 
 | Strategy | How it works | Best for |
@@ -144,6 +142,8 @@ Different debts call for different repayment strategies.
 | **Write it down** | Add missing documentation and records of decisions | Knowledge debt |
 
 Large rewrites are the most tempting strategy and the least reliable. They take longer than planned, they deliver no value until finished, and they often reproduce the old problems because the old system contained knowledge nobody wrote down. Replacing piece by piece, while the system keeps working, is slower to start and much safer.
+
+![Three practical patterns for repaying technical debt](images/42_repayment_patterns.png)
 
 ## Negotiating Time for Repayment
 

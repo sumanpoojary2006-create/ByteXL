@@ -75,8 +75,6 @@ The figures come from a simple queueing relation and are illustrative, but the s
 
 ## Where the Bottleneck Is
 
-![A widening review band in cumulative flow exposes a review bottleneck](images/15_cumulative_flow_bottleneck.png)
-
 In any flow, one stage is the slowest, and it sets the pace of the whole. This is the **bottleneck** or constraint. Improving a stage that is not the bottleneck changes nothing about the output: making developers faster does not help if reviews take longer than coding. Kanban boards find the bottleneck by showing where work piles up. The usual cycle of improvement is simple.
 
 1. Find the stage where work waits (the pile).
@@ -86,6 +84,8 @@ In any flow, one stage is the slowest, and it sets the pace of the whole. This i
 5. Look for the next bottleneck, because there always is one.
 
 A **cumulative flow diagram** shows this over time. It plots, for each stage, how many items have reached it by each day. Bands that stay parallel mean smooth flow; a band that widens means a growing pile in that stage. Teams read it as a weather chart for their process.
+
+![A widening review band in cumulative flow exposes a review bottleneck](images/15_cumulative_flow_bottleneck.png)
 
 ## Measuring Flow
 

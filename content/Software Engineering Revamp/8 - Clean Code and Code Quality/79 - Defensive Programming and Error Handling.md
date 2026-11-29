@@ -46,9 +46,9 @@ The opposite habit, covering up errors, is the dangerous one. An empty `catch` b
 
 ## Exceptions or Results?
 
-![Exceptions carry unexpected failures to a handler while result values make expected alternatives explicit](images/79_exception_vs_result.png)
-
 Languages offer two main ways to report a failure.
+
+![Exceptions carry unexpected failures to a handler while result values make expected alternatives explicit](images/79_exception_vs_result.png)
 
 **Exceptions** are raised when something goes wrong and travel up the call stack until some code handles them. They keep the normal path clean, and an unhandled one stops the program loudly. The risk is that they can be forgotten: a caller may not know that a function can fail.
 

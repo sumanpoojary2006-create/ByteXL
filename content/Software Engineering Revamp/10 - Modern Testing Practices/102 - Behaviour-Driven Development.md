@@ -144,6 +144,6 @@ A good rule is that a scenario should be understandable by a business person and
 
 ## Living Documentation
 
-![BDD conversations become concrete examples, automated checks and current living documentation](images/102_living_specs_loop.png)
-
 Because scenarios are run on every build, they cannot silently go out of date: if the behaviour changes, a scenario fails until someone updates it. A readable report of the passing scenarios is therefore documentation that is known to be true. New joiners can read it to learn what the system does, and business people can check it against their expectations.
+
+![BDD conversations become concrete examples, automated checks and current living documentation](images/102_living_specs_loop.png)

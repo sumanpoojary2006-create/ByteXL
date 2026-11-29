@@ -19,7 +19,7 @@ The diagram is a table in disguise. It lists who can do what. Its strength is th
 
 <!-- Visual: a use case diagram of a library: Member on the left, Librarian and Payment gateway on the right, a boundary rectangle named Library System, seven ovals, an include arrow from Borrow book to Check member account, and an extend arrow from Charge fine to Return book. -->
 
-![A UML use case diagram of a library system: stick-figure actors outside a boundary box, ovals inside, with include and extend arrows](images/uml_45_library_use_case.png)
+![A library member and librarian connect to search borrow return add-book and fine-payment services](images/02-library-use-cases.png)
 
 ## Reading the Library Diagram
 
@@ -58,6 +58,10 @@ Beginners often stare at a blank page. A few questions find most actors and goal
 
 The last test is useful. A good use case ends with the actor having achieved something of value. "Log in" is rarely a goal by itself, since nobody visits a library system for the pleasure of logging in, but "Renew book" is. Small mechanical steps belong inside a use case; goals belong on the diagram.
 
+<!-- Visual: actors and external systems discovered around an online booking system boundary. -->
+
+![Customers administrators support staff and external services reveal the actors and goals around a system boundary](images/45_actor_boundary_discovery.png)
+
 ## The Data Behind the Diagram
 
 A use case diagram is a drawing of a relationship between two sets: actors and goals. The same relationship can be held as a table and checked. Take a library system.
@@ -93,9 +97,11 @@ A quick test: if removing the second use case would leave the first one incomple
 
 A third relationship, **generalisation** between actors, lets one actor inherit another's goals. A "Senior librarian" can be drawn as a kind of "Librarian" who can do everything a librarian can and also approve write-offs. It avoids drawing the same lines twice.
 
-## From Oval to Written Use Case
+<!-- Visual: include and extend compared as required and optional behaviour. -->
 
-![A diagram oval expands into the full written structure of a use case](images/45_oval_to_written_use_case.png)
+![Include represents a required shared step while extend adds behaviour only under a condition](images/02-include-vs-extend.png)
+
+## From Oval to Written Use Case
 
 The oval is only a title. The substance sits in a short written description that every serious use case has, and the diagram serves as its index.
 
@@ -110,11 +116,17 @@ The oval is only a title. The substance sits in a short written description that
 
 Writing the alternatives is where the value lies. The main flow is what everyone already imagines. The alternatives are the cases a developer would otherwise meet for the first time in testing or, worse, in production.
 
+![A diagram oval expands into the full written structure of a use case](images/45_oval_to_written_use_case.png)
+
 ## Getting the Boundary Right
 
 Most mistakes in use case diagrams are about the boundary. If the boundary is drawn too wide, the diagram promises features the team does not intend to build. If it is too narrow, important actors and goals fall outside and are missed. A good test is to ask of every element: does the team build and own this? If so, it is inside. If another team, a vendor or a person controls it, it is an actor, and the line to it is an interface that needs a clear agreement about what is sent, in what form and what happens if it fails.
 
 In the library diagram, the lines that cross the boundary are the ones to agree on: the one to the Payment gateway is an interface to another system, and it needs an agreement about what is sent, what comes back and what happens when the gateway does not answer. Naming also matters. A use case should describe a goal that has value to the actor ("Pay fee") and not a feature of the system ("Show payment screen"). Goal names stay valid when the interface changes.
+
+<!-- Visual: a library system boundary with interfaces to members, staff and an external payment gateway. -->
+
+![The library boundary separates owned capabilities from member librarian and payment-gateway interfaces](images/45_boundary_interfaces.png)
 
 ## Where Use Case Diagrams Help, and Where They Do Not
 

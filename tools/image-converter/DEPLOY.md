@@ -24,15 +24,11 @@ If `BYTEXL_CONTENT_TOKEN` is not set, the app uses `BYTEXL_UPLOAD_TOKEN` for bot
 
 ## Architecture
 
-Vercel is a static frontend host only. It must never run `server.py` or receive
-image, assessment, OneCompiler, preview, or product-update requests. The browser
-sends those requests directly to the external API configured in `config.js`.
+Vercel serves the frontend, product listing, ByteXL proxy, and resumable topic publishing through `api/course-upload.js`. The browser sends a small signed manifest, one topic per request, and signed save receipts for the final course structure update. Topic requests stay below 4 MB; the entire course body never passes through one request. Successful topics are retained in the active tab and skipped on retry. New pages use preallocated IDs, so an interrupted response can be replayed without duplicate topics. The final structure is saved only after all topics have verified receipts and the starting structure is still current.
 
-The FastAPI service runs on Render (or another non-Vercel host), where the ByteXL
-tokens remain server-side. This removes image payloads and update traffic from
-Vercel Fast Origin Transfer.
+Render continues to handle images, OneCompiler, assessments, and topic matching. The Vercel publishing function uses `BYTEXL_CONTENT_TOKEN` or `BYTEXL_UPLOAD_TOKEN` from server-side environment configuration, like the existing product-list function. Credentials are never returned to the browser. The active upload is held in the tab; refreshing requires starting a new upload.
 
-## Vercel (static frontend only)
+## Vercel (frontend and small publishing requests)
 
 Current production deployment:
 
@@ -44,14 +40,14 @@ https://image-converter-pi-rouge.vercel.app
 2. In Vercel, import the connected repository.
 3. Set the project Root Directory to `image-converter`.
 4. Leave Framework Preset as Vercel-detected/Other. Do not add a Python build or function.
-5. Do not add ByteXL tokens to Vercel.
+5. Configure the server-side ByteXL content token for the product-list and publishing functions.
 6. Set the external API origin in `config.js`.
 7. Deploy.
 8. Open `/convert` on the Vercel deployment URL.
 9. Convert a small ZIP with Code Editors checked and confirm the output Markdown
    contains `https://onecompiler.com/embed/python/` links for Python blocks.
 
-`vercel.json` contains only static rewrites. There is no Vercel Function entrypoint.
+`vercel.json` configures static rewrites and duration limits for the ByteXL proxy and publishing function. Render is not replaced as the image or OneCompiler API.
 
 ## Render
 

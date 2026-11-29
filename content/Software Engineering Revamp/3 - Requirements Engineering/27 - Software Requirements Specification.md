@@ -51,8 +51,6 @@ Some words should raise suspicion whenever they appear in a requirement.
 
 ## Attributes of a Requirement
 
-![A managed requirement card and its trace links to delivery artifacts](images/27_requirement_trace_card.png)
-
 A requirement is more useful with a little information attached. A table of attributes lets a team sort, search and manage the list.
 
 | Attribute | What it records | Why it helps |
@@ -66,6 +64,8 @@ A requirement is more useful with a little information attached. A table of attr
 | **Verification method** | Test, inspection, demonstration or analysis | Planning how it will be checked |
 
 The rationale is the attribute most often omitted and most often missed. "The report shall be exportable as a spreadsheet" is a puzzling instruction a year later. "The accounts office reconciles it with the bank's file in a spreadsheet" explains it, and reveals that exporting a bank-compatible layout is part of what is really required.
+
+![A managed requirement card and its trace links to delivery artifacts](images/27_requirement_trace_card.png)
 
 ## Qualities of a Good SRS
 

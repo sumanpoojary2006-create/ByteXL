@@ -29,8 +29,6 @@ Intuition is unreliable here. A programmer may spend a week speeding up a loop, 
 
 ## What to Measure
 
-![A request latency budget divides the total target across browser, network, application and database work](images/86_latency_budget.png)
-
 "Performance" covers several different things, and each has its own measure.
 
 | Quality | Measure | Example target |
@@ -48,6 +46,8 @@ Averages hide pain. If most requests take 100 ms but one in twenty takes 5 secon
 | 19 requests at 100 and 1 at 5,000 | 345 | 100 (the 99th percentile would be 5,000: the slowest user waits 50 times longer than the typical one) |
 
 The practical lesson is to look at the slow tail, because that is what users complain about.
+
+![A request latency budget divides the total target across browser, network, application and database work](images/86_latency_budget.png)
 
 ## Algorithms Beat Micro-tuning
 
@@ -83,8 +83,6 @@ Each is found by measurement. Each is fixed by doing less: fewer calls, less dat
 
 ## The N+1 Problem Counted
 
-![An N-plus-one query makes repeated database trips while a batched query returns the same data once](images/86_n_plus_one_queries.png)
-
 A results page shows 50 students and, for each, their department name. A naive approach fetches the list of students (one query) and then fetches the department for each student separately (fifty more).
 
 | Approach | Queries | Time if each takes 5 ms |
@@ -94,6 +92,8 @@ A results page shows 50 students and, for each, their department name. A naive a
 | Two queries: students, then all needed departments together | 2 | 10 ms |
 
 With 5,000 students the first approach makes 5,001 queries and takes 25 seconds. The structure of the work, not the speed of the machine, is the problem.
+
+![An N-plus-one query makes repeated database trips while a batched query returns the same data once](images/86_n_plus_one_queries.png)
 
 ## Caching and Its Trade-offs
 

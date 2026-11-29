@@ -22,13 +22,13 @@ The values matter because the practices can be misapplied. A team that pairs onl
 
 ## Pair Programming
 
-![Driver and navigator repeatedly explain code review and swap roles](images/16_pair_programming_loop.png)
-
 In **pair programming**, two programmers work at one computer on the same task. One, the *driver*, types. The other, the *navigator*, reads what is being written, thinks ahead, spots mistakes and keeps the goal in view. They swap roles often, every few minutes or every half hour.
 
 It sounds like half the output for twice the cost. The claim for the practice is different. Mistakes are caught as they are typed, which is the cheapest moment, and the design gets argued about before it is written. Knowledge spreads, because every piece of the system is understood by at least two people. New team members learn faster. And a pair is harder to distract than a single person. Studies on whether pairing pays have given mixed results: it tends to help most on hard, unfamiliar or risky work and least on routine tasks.
 
 Pairing also changes behaviour. A person who knows a colleague is watching is less likely to take a shortcut they would be embarrassed to explain. The conversation forces ideas to be put into words, which often exposes a weakness in them. Teams commonly rotate pairs, so that over a few weeks everyone has worked with everyone, and no knowledge is trapped in one head.
+
+![Driver and navigator repeatedly explain code review and swap roles](images/16_pair_programming_loop.png)
 
 ## Test-Driven Development
 
@@ -56,13 +56,13 @@ TDD does three jobs at once. It is a *design* tool, because writing the test fir
 
 ## Continuous Integration
 
-![Continuous integration returns test feedback within minutes and keeps the main branch releasable](images/16_continuous_integration_feedback.png)
-
 In **continuous integration**, every programmer merges their work into the shared codebase several times a day, and each merge triggers an automatic build and test run. If it fails, fixing it is the team's first priority. The alternative is for each person to work alone for weeks and merge at the end, which leads to the dreaded "integration week": hundreds of conflicts, hidden clashes, and nobody sure whose change broke what.
 
 The practice relies on the others. Without tests, a build that passes proves little. Without small changes, a failed build is hard to diagnose. And without a team habit of keeping the main line healthy, the signal means nothing.
 
 The arithmetic of integration explains why frequency matters. If two people each change many parts of the system over three weeks, the number of places where their changes might clash is large and the clash is hard to understand. If each integrates every few hours, the changes are small, the clash is in a few lines, and the cause is obvious because only a little has changed. The pain of integration shrinks as its frequency rises, which is why XP says to do it more often precisely when it hurts.
+
+![Continuous integration returns test feedback within minutes and keeps the main branch releasable](images/16_continuous_integration_feedback.png)
 
 ## Small Releases
 
@@ -105,8 +105,6 @@ The sustainable pace deserves a note. XP holds that tired people make more mista
 
 ## How the Practices Hold Each Other Up
 
-![Extreme Programming practices reinforce one another through fast feedback](images/16_xp_practice_network.png)
-
 The practices are not independent options. Each covers a weakness in another, which is why adopting one alone often disappoints.
 
 | Practice | What it needs from the others | What it gives to the others |
@@ -119,6 +117,8 @@ The practices are not independent options. Each covers a weakness in another, wh
 | **Sustainable pace** | Small steps and a realistic plan | Alert people who make fewer errors |
 
 Take away tests and refactoring becomes dangerous, ownership becomes reckless and releases become frightening. Add them back and the rest fall into place. This is the reason many teams begin with test-driven development and continuous integration, which form the base on which the other practices stand.
+
+![Extreme Programming practices reinforce one another through fast feedback](images/16_xp_practice_network.png)
 
 ## Feedback Loops at Every Scale
 

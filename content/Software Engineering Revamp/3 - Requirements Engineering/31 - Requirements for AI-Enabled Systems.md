@@ -41,8 +41,6 @@ For ordinary software a requirement can be exact. "The system shall refuse a wit
 
 ## Which Kind of Error Matters
 
-![False-positive and false-negative costs in a threshold decision](images/31_error_cost_matrix.png)
-
 Accuracy alone is a blunt number. For a system that sorts cases into two groups, say risky and not risky, there are four outcomes, and two of them are mistakes.
 
 | | Model says "risky" | Model says "not risky" |
@@ -60,6 +58,8 @@ Two measures capture the mistakes. *Recall* is the share of truly risky cases th
 | Exam proctoring | Wrongly accusing a student | Very high precision and a human check before any action |
 
 Writing these into the requirement turns a vague hope of "accuracy" into a statement that can be tested and argued about, and forces the question of who bears the cost of each mistake.
+
+![False-positive and false-negative costs in a threshold decision](images/31_error_cost_matrix.png)
 
 ## Requirements About Data
 

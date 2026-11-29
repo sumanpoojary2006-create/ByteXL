@@ -22,9 +22,9 @@ Every dependency carries costs: you must keep it updated, watch for security pro
 
 ## Before You Adopt: A Health Check
 
-![A dependency health check examines maintenance, security, licence, releases, community and exit cost](images/85_dependency_health_check.png)
-
 A few facts, all available from the package's page or repository, say more than the number of downloads.
+
+![A dependency health check examines maintenance, security, licence, releases, community and exit cost](images/85_dependency_health_check.png)
 
 | Question | A healthy sign | A warning |
 | --- | --- | --- |

@@ -99,9 +99,9 @@ Several other weaknesses follow from the same root.
 
 ## Change Control Makes It Slow, On Purpose
 
-![A formal change-control loop analyses impact before updating the project baseline](images/08_change_control_loop.png)
-
 Waterfall projects do accept changes, but through a formal route. A change request is written, its impact on every document is assessed, a committee approves or refuses it, and the affected phases are revised. That is not bureaucracy for its own sake. When each phase depends on documents from the last, an uncontrolled change in one place can quietly invalidate work in several others.
+
+![A formal change-control loop analyses impact before updating the project baseline](images/08_change_control_loop.png)
 
 The result, however, is a model that treats change as an exception. If the business world changes every month, the process is fighting its environment. That mismatch is the reason that iterative and agile approaches exist: they treat change as normal and build a way to absorb it.
 

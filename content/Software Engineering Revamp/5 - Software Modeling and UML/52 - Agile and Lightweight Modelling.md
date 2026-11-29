@@ -70,19 +70,19 @@ Here are the first three levels drawn for the portal. The context diagram comes 
 
 <!-- Visual: a C4 system context diagram of a college results portal with Student, Examiner and Registrar people and Identity Provider and SMS Service external systems. -->
 
-![C4 level 1: the College Results Portal as one box with its three users and two external systems](images/uml_52_results_portal_context.png)
+![C4 modelling moves from system context through containers and components to code](images/11-c4-zoom-levels.png)
 
 Zooming in one level opens the portal box and shows the separately running parts inside it. Each box names its technology, so a developer can see what is a browser app, what is a service and what is a database.
 
 <!-- Visual: a C4 container diagram of the results portal with Web App, API Server, Results Database and Report Job inside a boundary, and the Identity Provider and SMS Service outside it. -->
 
-![C4 level 2: the four containers inside the portal and the outside systems they use](images/uml_52_results_portal_containers.png)
+![A system context is opened to reveal its deployable containers and their responsibilities](images/11-c4-zoom.png)
 
 Zooming in once more opens a single container, the API server, and shows its main building blocks.
 
 <!-- Visual: a C4 component diagram of the API server with Sign-in Handler, Results Lookup, Publishing and Notifications, and the Database container. -->
 
-![C4 level 3: the four components inside the API server](images/uml_52_results_portal_components.png)
+![Three increasing levels of architectural detail reveal system containers and internal components](images/11-shop-three-levels.png)
 
 A new joiner can understand the first diagram in a minute, the second in five, and the third when they start work on the API. They never need to wade through detail meant for someone else.
 
@@ -101,7 +101,7 @@ Drawn by a tool from those four rows, the picture looks like this.
 
 <!-- Visual: a diagram generated from four connections: Student uses Web app, Web app calls API server, API server reads and writes Database, and API server charges via Payment gateway. -->
 
-![A diagram generated from the four connections in the table](images/uml_52_diagram_from_four_lines.png)
+![The same system can be explored through progressively more detailed architectural views](images/11-shop-three-levels.png)
 
 Each row becomes one line of text in the tool's notation: a name, a labelled arrow and another name. Pasted into a page that supports the tool, the four lines display as a picture of the student using the web app, which calls the API server, which reads and writes the database and charges through the payment gateway. A change to the system is a change to a line of text. In a review, the reviewer sees a new line such as "API server sends email through Mail service" as a plain addition, and can comment on it. That is what makes the diagram easy to keep honest.
 
@@ -143,11 +143,11 @@ A few questions help choose.
 
 ## Keeping Diagrams Honest
 
-![Updating a stale diagram closes the gap between the model and current code](images/52_diagram_drift_loop.png)
-
 Even light diagrams rot. A few habits prevent it.
 
 - **Date and own every long-lived diagram.** A line saying who maintains it and when it was last checked makes staleness visible.
 - **Update in the same change.** If a pull request alters the structure, the diagram changes with it, and the reviewer checks both.
 - **Delete without guilt.** A diagram nobody has opened in a year is a candidate for removal. A missing diagram misleads nobody; a wrong one misleads everyone.
 - **Prefer fewer diagrams.** Each one is a promise to keep it true.
+
+![Updating a stale diagram closes the gap between the model and current code](images/52_diagram_drift_loop.png)

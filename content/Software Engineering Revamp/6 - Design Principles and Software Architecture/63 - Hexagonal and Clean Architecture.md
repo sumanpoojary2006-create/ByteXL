@@ -39,8 +39,6 @@ The business result is identical in both runs; the audit line appears only with 
 
 ## A Request Through the Hexagon
 
-![A request crosses input and output ports while the application core stays independent of adapters](images/63_request_through_hexagon.png)
-
 Follow one real request to see how the pieces cooperate.
 
 1. A student presses "Pay fee" in a web page. The **web adapter** (driving side) receives the HTTP request and converts it into a plain call on the core: pay this amount for this student.
@@ -51,6 +49,8 @@ Follow one real request to see how the pieces cooperate.
 6. The core returns a result to the web adapter, which turns it into a page.
 
 At no point does the core mention HTTP, SQL or the provider's wire format. A test replaces steps 1, 4 and 5 with simple stand-ins, and the same core runs unchanged.
+
+![A request crosses input and output ports while the application core stays independent of adapters](images/63_request_through_hexagon.png)
 
 ## What the Style Buys
 
@@ -68,8 +68,6 @@ At no point does the core mention HTTP, SQL or the provider's wire format. A tes
 
 ## The Clean Architecture Circles
 
-![Clean Architecture dependencies point inward toward application and enterprise rules](images/63_clean_dependency_rule.png)
-
 Robert Martin's version draws four concentric circles, with the dependencies pointing inward only. At the centre are **entities**, the most general business rules, which would exist even without any software. Around them are **use cases**, the application-specific rules for particular tasks. Next come **interface adapters**, which convert data between the form the use cases like and the form the outside likes. The outermost circle holds **frameworks and drivers**: the web framework, the database, the devices. Nothing in an inner circle may mention anything in an outer one. When an inner circle needs to call outward, it does so through an interface that it defines, and the outer circle supplies the implementation.
 
 | Circle | Contains | Changes when | Rate of change |
@@ -80,6 +78,8 @@ Robert Martin's version draws four concentric circles, with the dependencies poi
 | Frameworks and drivers | Web framework, database product | Technology fashions change | Often |
 
 The arrangement puts the slowest-changing things in the middle and the fastest-changing at the edge, and makes the fast-changing depend on the slow, so that frequent change does not disturb the stable core.
+
+![Clean Architecture dependencies point inward toward application and enterprise rules](images/63_clean_dependency_rule.png)
 
 ## Costs and Judgement
 

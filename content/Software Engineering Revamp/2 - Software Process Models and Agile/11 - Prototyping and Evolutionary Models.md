@@ -25,8 +25,6 @@ They sit along a scale from cheap and rough to expensive and realistic: a drawin
 
 ## Kinds of Prototype by Fidelity and Purpose
 
-![Different questions call for paper clickable technical or production-ready prototypes](images/11_prototype_purpose_matrix.png)
-
 Prototypes are described by two features: how closely they resemble the final product (their *fidelity*) and what question they serve.
 
 | Kind | Fidelity | What it is | Best for |
@@ -39,6 +37,8 @@ Prototypes are described by two features: how closely they resemble the final pr
 | **Working prototype** | High | A functioning version of some real features | Testing performance, integration and realistic use |
 
 The Wizard of Oz is worth a note because it shows the point of prototyping so clearly. A team wondering whether students will use an automatic answer service can set up a chat window and have a staff member type the replies. If students use it eagerly, the idea is worth the large expense of automation. If they ignore it, the team has saved months. The point is to learn about the user's behaviour, not to build the technology.
+
+![Different questions call for paper clickable technical or production-ready prototypes](images/11_prototype_purpose_matrix.png)
 
 ## Throwaway or Evolutionary
 

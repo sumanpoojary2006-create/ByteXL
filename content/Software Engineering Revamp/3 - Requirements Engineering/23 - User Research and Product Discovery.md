@@ -83,8 +83,6 @@ The student actively works for only about an hour and a half; almost all the tim
 
 ## Testing Assumptions Before Building
 
-![A ladder for testing risky product assumptions before building](images/23_assumption_ladder.png)
-
 Every product idea rests on assumptions: that the problem is real, that users will notice it, that they will adopt a new way, that the team can build it, that it will pay for itself. Discovery makes these explicit and tests the riskiest first.
 
 | Assumption | How risky? | A cheap way to test it |
@@ -95,6 +93,8 @@ Every product idea rests on assumptions: that the problem is real, that users wi
 | Students will use it if it exists | Medium | Offer a manual version through email for two weeks and count requests |
 
 A useful question for each assumption is: if this is false, does the idea still make sense? Those that would sink the idea if wrong are tested first, and in the cheapest way available. This is the same logic as risk-driven development, applied to the question of what to build.
+
+![A ladder for testing risky product assumptions before building](images/23_assumption_ladder.png)
 
 ## Learning Before Building
 

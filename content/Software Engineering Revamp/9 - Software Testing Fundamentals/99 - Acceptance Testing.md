@@ -78,8 +78,6 @@ Hesitation is a result. A clerk who finds the answer but takes four minutes wher
 
 ## Releasing in Stages
 
-![A progressive release widens its audience only after measurable safety gates pass](images/99_progressive_release_safety.png)
-
 Beta testing can be done gradually, as a staged rollout: release to a few, check, and widen only if all is well. The check is a measurable acceptance criterion, such as an error rate below a limit. Suppose the criterion is fewer than two errors per hundred sessions, agreed before the rollout.
 
 | Stage | Sessions | Errors | Rate per 100 sessions | Decision |
@@ -89,6 +87,8 @@ Beta testing can be done gradually, as a staged rollout: release to a few, check
 | 50% of users | 10,000 | 310 | 3.10 | Over the limit: stop and fix |
 
 The earlier stages did not show the problem because it needed a larger, more varied population to appear. At 50 per cent the rate is above the limit and the rollout stops. The remaining half of the users were never exposed to the problem. Agreeing the criterion before the rollout is what turns the decision into a check and not an argument. This is the value of a staged beta: real users find what a lab does not, and the damage is limited to a fraction of them.
+
+![A progressive release widens its audience only after measurable safety gates pass](images/99_progressive_release_safety.png)
 
 ## Who Decides, and What Happens on Failure
 

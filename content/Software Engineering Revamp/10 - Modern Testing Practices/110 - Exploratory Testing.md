@@ -110,8 +110,6 @@ Exploration produces information as well as bugs. A good session record includes
 
 ## When to Explore and When to Script
 
-![Knowledge and repeatability guide the choice between scripted and exploratory testing](images/110_explore_script_choice.png)
-
 The choice is a practical one, guided by the stage of the feature and the risk.
 
 | Situation | Better approach | Reason |
@@ -123,3 +121,5 @@ The choice is a practical one, guided by the stage of the feature and the risk.
 | Before a major release | A bug bash plus scripts | Many perspectives, plus repeatable checks |
 
 The two work as a cycle. Exploration finds new problems and ideas, and the valuable ones are turned into scripts, so that the next session can move on to unexplored ground.
+
+![Knowledge and repeatability guide the choice between scripted and exploratory testing](images/110_explore_script_choice.png)

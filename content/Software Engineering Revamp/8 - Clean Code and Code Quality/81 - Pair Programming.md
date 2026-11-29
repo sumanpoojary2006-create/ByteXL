@@ -21,8 +21,6 @@ The conversation is the essence. A pair constantly explains, questions and decid
 
 ## A Session, Step by Step
 
-![A pair agrees the goal, codes, reviews direction and swaps roles in a continuous loop](images/81_pairing_session_loop.png)
-
 A pairing session has a recognisable shape. Take a pair adding a late-fine rule.
 
 | Time | Driver | Navigator | What happens |
@@ -36,9 +34,9 @@ A pairing session has a recognisable shape. Take a pair adding a late-fine rule.
 
 Notice what the navigator contributed: the extra test cases, the missed cap and the challenge to an assumption. Each would otherwise have been found later and at greater cost.
 
-## Styles of Pairing
+![A pair agrees the goal, codes, reviews direction and swaps roles in a continuous loop](images/81_pairing_session_loop.png)
 
-![Driver and navigator, ping-pong and strong-style pairing organise collaboration differently](images/81_pairing_styles.png)
+## Styles of Pairing
 
 | Style | How it works | Best for |
 | --- | --- | --- |
@@ -46,6 +44,8 @@ Notice what the navigator contributed: the extra test cases, the missed cap and 
 | **Ping-pong** | One writes a failing test, the other makes it pass, then they swap | Test-driven work |
 | **Strong-style** | The driver may only type what the navigator says | Teaching a newcomer: the idea passes through the navigator's words |
 | **Unstructured** | Two people sit together and talk as needed | Light collaboration |
+
+![Driver and navigator, ping-pong and strong-style pairing organise collaboration differently](images/81_pairing_styles.png)
 
 ## The Arithmetic of the Trade
 

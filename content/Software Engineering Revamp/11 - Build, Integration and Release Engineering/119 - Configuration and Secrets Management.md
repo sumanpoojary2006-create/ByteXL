@@ -87,8 +87,6 @@ Short-lived credentials are especially valuable. A password that is valid for an
 
 ## Catching Mistakes Before They Spread
 
-![Secret scanners block exposed credentials before they enter repositories, builds or logs](images/119_secret_detection_pipeline.png)
-
 People make mistakes, so teams add automatic guards. **Secret scanning** tools look through code and history for things that look like credentials: strings in known formats, such as the beginning of an AWS access key, and assignments like a password written into a file. They run in the editor, as a pre-commit check and in the CI pipeline, and some hosting services scan public repositories for known key formats and tell the provider, who may revoke the key at once. A tiny version of such a scanner, run on three files, reports:
 
 | File | Line | Finding |
@@ -99,9 +97,9 @@ People make mistakes, so teams add automatic guards. **Secret scanning** tools l
 
 Two possible secrets are found, and the report shows only the start of each line so that the scanner's own output does not leak the secret. If this ran in CI, the build would fail until they were removed. And because anything already committed must be treated as exposed, the next step would be to revoke and replace those credentials, not just to delete the lines.
 
-## What to Do When a Secret Leaks
+![Secret scanners block exposed credentials before they enter repositories, builds or logs](images/119_secret_detection_pipeline.png)
 
-![A leaked credential is revoked, rotated, redistributed, audited and prevented from recurring](images/119_secret_rotation_response.png)
+## What to Do When a Secret Leaks
 
 Speed matters. First, **revoke or rotate** the secret so it no longer works. This is the main step, and deleting the commit is not a substitute. Then find out what it gave access to and whether it was used, from the logs. Remove it from the code and the history if possible, and fix the process that let it in. Finally, tell the people who need to know. In Uber's case, the company paid the attackers to delete the data and did not disclose the breach for a year; when it came out, the concealment turned a serious incident into a scandal, with large fines and criminal charges against a senior executive.
 
@@ -113,6 +111,8 @@ Speed matters. First, **revoke or rotate** the secret so it no longer works. Thi
 | 4 | Find and fix the cause | A missing scanner, a habit, a shared file |
 | 5 | Notify as the law and policy require | Customers and regulators may need to be told |
 | 6 | Record a short post-incident review | So the lesson is kept |
+
+![A leaked credential is revoked, rotated, redistributed, audited and prevented from recurring](images/119_secret_rotation_response.png)
 
 ## Configuration Across Environments
 

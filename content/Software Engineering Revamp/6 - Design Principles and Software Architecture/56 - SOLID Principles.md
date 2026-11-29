@@ -33,9 +33,9 @@ Splitting has a cost: more classes, more connections. The aim is not the smalles
 
 ## O: Open for Extension, Closed for Modification
 
-![A stable core accepts a new extension without being opened and rewired](images/56_ocp_extension_seam.png)
-
 *Add new behaviour by adding new code, not by editing old code.*
+
+![A stable core accepts a new extension without being opened and rewired](images/56_ocp_extension_seam.png)
 
 Every edit to working code risks a bug. A design that lets you add features without touching what already works is safer. The usual way is to put the part that varies behind a common interface and add new variants as new entries. Take discounts. The price calculation never changes: it looks up the named discount and applies it.
 
@@ -105,9 +105,9 @@ With the fat interface, two of the three devices contain methods that exist only
 
 ## D: Dependency Inversion
 
-![Business policy and replaceable adapters depend inward on the same abstraction](images/56_dependency_inversion_boundary.png)
-
 *High-level code should not depend on low-level details. Both should depend on abstractions.*
+
+![Business policy and replaceable adapters depend inward on the same abstraction](images/56_dependency_inversion_boundary.png)
 
 A fee service that creates a particular database connection inside itself is welded to that database. Testing it requires the database, and changing the database means changing the service. If the service instead receives something that offers `save`, from outside, it depends only on that abstraction. Production code hands it the real database, and a test hands it a simple in-memory stand-in. The dependency has been "inverted": the detail now depends on the interface that the high-level code defines.
 

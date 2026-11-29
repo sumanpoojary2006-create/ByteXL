@@ -16,7 +16,7 @@ The idea is that components talk only through interfaces. Because the Orders ser
 
 <!-- Visual: a component diagram: WebApp, Orders, Catalogue, Payments and Database drawn as component boxes, joined by lollipop and socket symbols labelled IOrders, ICatalogue, IPayments and IStorage. -->
 
-![A UML component diagram of an online shop with WebApp, Orders, Catalogue, Payments and Database joined by sockets and balls](images/uml_50_shop_component_diagram.png)
+![Web App Order Service Payment Service and Database communicate through named interfaces](images/08-component-interfaces.png)
 
 Read each connection from the socket to the ball. WebApp has two sockets: it needs an orders service, offered by Orders as `IOrders`, and a catalogue service, offered by Catalogue as `ICatalogue`. Orders in turn needs payments, offered by Payments as `IPayments`, and it needs storage, which the Database offers as `IStorage`. Catalogue needs the same storage interface. Nothing connects WebApp straight to Payments or to the Database: the diagram says that the web application may not reach past Orders and Catalogue, and that the payment provider could be swapped for another one that offers `IPayments` without WebApp noticing.
 
@@ -50,7 +50,7 @@ The same table drawn as a diagram makes the direction of each dependency visible
 
 <!-- Visual: a component dependency diagram with Web app, Auth service, Orders service, Report job, Database and Payment gateway, drawn with dashed dependency arrows. -->
 
-![Dashed dependency arrows between Web app, Auth service, Orders service, Report job, Payment gateway and Database](images/uml_50_dependency_diagram.png)
+![Logical Web App Order Service and Database responsibilities are mapped onto their physical runtime nodes](images/08-logical-to-physical.png)
 
 Following the arrows shows what each failure affects.
 
@@ -82,7 +82,7 @@ This view answers different questions. How many copies of a component run, and o
 
 <!-- Visual: a deployment diagram with four three-dimensional node boxes, Browser, Server A, Server B and Database server, with the artefacts Page, Web app, Auth service, Orders service, Report job and Database inside them, joined by lines labelled HTTPS and SQL. -->
 
-![A UML deployment diagram with Browser, Server A, Server B and Database server nodes holding artefacts and joined by communication paths](images/uml_50_shop_deployment_diagram.png)
+![A browser connects over HTTPS to application services which connect to a database server](images/08-deployment-nodes.png)
 
 Each three-dimensional box is a **node**, a place where software runs. The small folded-corner rectangles inside are **artefacts**, the deployable items, and the stereotype at the top of each node says what kind of node it is. Lines between nodes are communication paths, labelled with the protocol. The diagram shows that the Web app and the Auth service share Server A, that the Orders service and the Report job share Server B, and that only Server B talks to the database server. It is the same set of components as the dependency diagram above, now placed on machines.
 
@@ -125,7 +125,7 @@ If the data access layer needed to call back into the screens, the one-way struc
 
 <!-- Visual: a package diagram of three layered packages, Screens, Business logic and Data access, with dashed dependency arrows pointing down and a red arrow pointing up marked as not allowed. -->
 
-![A UML package diagram of Screens, Business logic and Data access with downward dependencies and a forbidden upward arrow](images/uml_50_package_layers.png)
+![Screens depend downward on Business logic and Data access while an upward dependency is blocked](images/50_package_layers.png)
 
 ## Common Faults
 

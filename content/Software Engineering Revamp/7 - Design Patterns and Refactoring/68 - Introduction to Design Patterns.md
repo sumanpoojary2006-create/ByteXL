@@ -75,8 +75,6 @@ The patterns most worth learning first are Factory, Builder, Adapter, Decorator,
 
 ## Choosing a Pattern from the Problem
 
-![Problem forces guide the choice of Factory, Adapter, Strategy or Observer](images/68_pattern_selection_funnel.png)
-
 Beginners often ask which pattern to use. The better question is what problem is present. A short guide:
 
 | If the problem is... | Consider |
@@ -90,6 +88,8 @@ Beginners often ask which pattern to use. The better question is what problem is
 | An object behaves differently in different conditions | State |
 | Many parts must react when one changes | Observer |
 | Requests must be queued, logged or undone | Command |
+
+![Problem forces guide the choice of Factory, Adapter, Strategy or Observer](images/68_pattern_selection_funnel.png)
 
 ## A Short Survey of Six More
 

@@ -91,8 +91,6 @@ Look at what would have gone wrong if one role were missing. Without the product
 
 ## How Teams Are Organised
 
-![Functional cross-functional and platform-enabled teams create different flows of work](images/06_team_structures.png)
-
 Roles describe what people do. Team structure describes how people are grouped, and the grouping shapes how work flows.
 
 | Structure | How it groups people | Strength | Weakness |
@@ -103,6 +101,8 @@ Roles describe what people do. Team structure describes how people are grouped, 
 | **Platform team** | A team builds tools and services other teams use | Frees other teams from repeated work | Can lose touch with what users of the platform need |
 
 There is no universally best structure. Many organisations use a mix: feature teams for the product, a platform team for shared tooling, and a communities of practice for skills such as testing and security. The important observation, noticed decades ago, is that the structure of the software tends to mirror the structure of the organisation that builds it. If four teams build a system, it tends to have four main parts. A company that wants a different architecture often has to change its team structure first.
+
+![Functional cross-functional and platform-enabled teams create different flows of work](images/06_team_structures.png)
 
 ## Roles Are Hats
 
@@ -116,8 +116,6 @@ A clear way to keep this honest is to ask, for each important activity, who is *
 
 ## What Happens When Knowledge Sits With One Person
 
-![Sharing knowledge through documentation pairing reviews and guides lowers bus-factor risk](images/06_bus_factor.png)
-
 Roles also decide where knowledge lives. A team in which one person understands the payment module is a team with a risk. People get ill, change jobs and take holidays. The informal measure of this is called the **bus factor**: the number of people who would have to disappear, in the grim traditional phrasing "get hit by a bus", before a part of the project could no longer be maintained.
 
 A simple way to check is to list, for each part of the system, who has worked on it in the last year.
@@ -130,6 +128,8 @@ A simple way to check is to list, for each part of the system, who has worked on
 | Notifications | Asha | 1, at risk |
 
 Payments and notifications are flagged because only one person has touched them. Payments is the worrying one, because it is also a module where a mistake costs money. The fix is a people fix more than a technical one: pair on the module, rotate who reviews it, and write down how it works. Role boundaries that are too sharp are one cause of this problem.
+
+![Sharing knowledge through documentation pairing reviews and guides lowers bus-factor risk](images/06_bus_factor.png)
 
 ## Working Well Across Roles
 

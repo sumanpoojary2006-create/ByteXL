@@ -6,8 +6,6 @@ Engineers spend much of their working life waiting: for a build, for tests, for 
 
 ## The Inner Loop and the Outer Loop
 
-![Fast inner and outer feedback loops shorten the time between a change and useful learning](images/121_inner_outer_loops.png)
-
 Engineers work in two loops.
 
 The **inner loop** is the small cycle on a developer's own machine: edit code, build, run the tests, see the result, repeat. It happens dozens of times an hour. A good inner loop gives an answer in seconds. If it takes a minute, people lose focus. If it takes ten, they start something else and lose the thread.
@@ -20,6 +18,8 @@ The speed of both is a big part of productivity, because they set how many times
 | --- | --- | --- | --- |
 | **Inner** | Edit, build, test, see | Seconds | People lose focus; fewer experiments |
 | **Outer** | Push, CI, review, merge, deploy | Minutes to hours | Work queues up; bigger, riskier changes |
+
+![Fast inner and outer feedback loops shorten the time between a change and useful learning](images/121_inner_outer_loops.png)
 
 ## The Hidden Cost of Waiting
 

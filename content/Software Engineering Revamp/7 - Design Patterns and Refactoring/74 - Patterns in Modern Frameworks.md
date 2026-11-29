@@ -43,8 +43,6 @@ The fee calculation does not know how fines are computed. It receives a rule and
 
 ## Lifetimes: How Long Does an Injected Thing Live?
 
-![Transient, scoped and singleton lifetimes reuse service instances at different boundaries](images/74_dependency_lifetimes.png)
-
 When a container supplies objects, it also decides how long each lives. This is a frequent source of confusion.
 
 | Lifetime | Meaning | Suits | Danger |
@@ -54,6 +52,8 @@ When a container supplies objects, it also decides how long each lives. This is 
 | **Transient** | A new object every time it is asked for | Small helpers with no state | Cost if expensive to create |
 
 A common bug is to inject a per-request thing into something that lives for the whole program. The long-lived object holds on to the first request's object for ever, and later requests see another user's data. The lifetimes must nest correctly: a long-lived object should not depend on a shorter-lived one.
+
+![Transient, scoped and singleton lifetimes reuse service instances at different boundaries](images/74_dependency_lifetimes.png)
 
 ## Repository: A Collection That Hides the Database
 

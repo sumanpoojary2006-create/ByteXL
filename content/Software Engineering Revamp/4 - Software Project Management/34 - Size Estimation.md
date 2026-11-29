@@ -61,8 +61,6 @@ The count is then adjusted for how demanding the environment is. Fourteen **gene
 
 ## Rating Simple, Average and Complex
 
-![Function-point elements weighted by simple, average and complex classifications](images/34_function_point_weighting.png)
-
 The rating depends on how many data elements and how many file types a component touches. A pay-fee input that reads a handful of fields and updates one file is simple; one that reads many fields and updates several files is complex. The standard weights rise with complexity.
 
 | Component | Simple | Average | Complex |
@@ -74,6 +72,8 @@ The rating depends on how many data elements and how many file types a component
 | External interface file | 5 | 7 | 10 |
 
 The skill in counting is in deciding what one "input" or one "file" is, consistently. Practitioners therefore follow published counting rules, and organisations that rely on function points train their counters and check each other's work.
+
+![Function-point elements weighted by simple, average and complex classifications](images/34_function_point_weighting.png)
 
 ## A Worked Count
 
@@ -107,9 +107,9 @@ Story points deserve a note because they differ in kind. They are not a standard
 
 ## From Size to Effort
 
-![Software size becoming an effort range through assumptions and uncertainty](images/34_size_effort_uncertainty.png)
-
 Size alone is not a forecast. A team converts it using its own **productivity**, measured from past projects: for example, 8 function points per person-month. At that rate, 136 points would take about 17 person-months. The number belongs to a team and a type of work, so borrowing another organisation's rate is risky. The more data a team keeps, the better its conversion becomes.
+
+![Software size becoming an effort range through assumptions and uncertainty](images/34_size_effort_uncertainty.png)
 
 Size, effort and calendar time are three different things. A 17 person-month job does not take 17 months for one person. With four people it might take about five months, though communication costs mean it will be a bit more than 17 divided by 4.
 

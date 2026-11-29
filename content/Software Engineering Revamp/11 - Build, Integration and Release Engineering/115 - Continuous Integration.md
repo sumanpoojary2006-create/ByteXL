@@ -73,8 +73,6 @@ The pipeline stops at the failure and tells the developer at once. If every stag
 
 ## Speeding Up the Pipeline
 
-![Caching and parallel test stages shorten a continuous-integration pipeline without removing quality gates](images/115_pipeline_parallel_cache.png)
-
 A slow pipeline changes behaviour, so teams work to shorten it.
 
 | Technique | How it helps | Typical saving |
@@ -86,6 +84,8 @@ A slow pipeline changes behaviour, so teams work to shorten it.
 | **Fast pipeline on every change; slower one afterwards** | Blocking checks stay short | Keeps merges quick |
 
 For example, if lint (1 minute), unit tests (3), and a security scan (4) run in parallel, the stage takes 4 minutes instead of 8.
+
+![Caching and parallel test stages shorten a continuous-integration pipeline without removing quality gates](images/115_pipeline_parallel_cache.png)
 
 ## Quality Gates
 

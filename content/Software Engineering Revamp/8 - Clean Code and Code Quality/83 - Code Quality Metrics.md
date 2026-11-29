@@ -80,8 +80,6 @@ Static analysis platforms such as SonarQube gather these into a dashboard and ad
 
 ## Combining Measures: Churn and Complexity
 
-![Modules with both high change frequency and high complexity become priority hotspots](images/83_churn_complexity_hotspots.png)
-
 Individually, the numbers are weak guides. Together they point to the places that matter most. A very complex file that nobody ever changes is a sleeping risk. A simple file that changes daily is no problem. A file that is both complex and busy is where most defects and delays live.
 
 | File | Complexity | Changes in 6 months | Reading |
@@ -92,6 +90,8 @@ Individually, the numbers are weak guides. Together they point to the places tha
 | `utils.py` | 9 | 3 | Calm |
 
 Teams that find their hotspots this way concentrate effort where it pays, instead of tidying the files that look worst.
+
+![Modules with both high change frequency and high complexity become priority hotspots](images/83_churn_complexity_hotspots.png)
 
 ## Metrics Can Lie
 

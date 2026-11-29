@@ -102,19 +102,19 @@ The container for the application is often combined with a **development contain
 | Two projects need different Python versions: juggle them | Each project runs in its own container |
 | CI uses a different setup from your laptop | CI uses the same image |
 
-## What Containers Do Not Solve
-
-![Containers package runtimes and dependencies but do not remove persistence, network or orchestration concerns](images/118_container_boundaries.png)
-
-Containers are not magic, and some of the claims made for them need correcting.
-
 <!-- Visual: a laptop running three containers started from three images, an application, a database and a cache, joined by a network, with a single "compose" file driving all three. Save as images/118_compose_three_containers.png. -->
 
 ![One compose file starts application database and cache containers on a shared network](images/118_compose_three_containers.png)
 
+## What Containers Do Not Solve
+
+Containers are not magic, and some of the claims made for them need correcting.
+
 - **They do not make code correct or portable across processor types.** An image built for one kind of processor may not run on another without a rebuild.
 - **They share the host's kernel.** That makes them less isolated than VMs, so a flaw in the kernel can affect them all. Security needs attention: run as a non-root user, keep images small and updated, scan them for known vulnerabilities, and do not put secrets in them.
 - **They do not remove the need to understand the application.** A badly written application in a container is still badly written.
+![Containers package runtimes and dependencies but do not remove persistence, network or orchestration concerns](images/118_container_boundaries.png)
+
 - **Data needs care.** The files inside a container vanish when it is removed. Databases and uploads need storage that lives outside, called a volume.
 - **Images can grow large and stale.** Without discipline, they accumulate unused tools and outdated libraries. Small base images and regular rebuilds help.
 - **Running many containers needs an orchestrator.** Tools like Kubernetes manage starting, stopping, scaling and networking containers across machines. That is a large topic with its own complexity, and many teams do not need it.

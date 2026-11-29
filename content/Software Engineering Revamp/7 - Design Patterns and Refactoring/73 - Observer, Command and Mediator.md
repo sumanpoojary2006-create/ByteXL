@@ -118,8 +118,6 @@ They can look alike, since both involve a central point. The difference is in th
 
 ## Comparing the Three
 
-![Observer, Command and Mediator solve different communication problems](images/73_communication_pattern_choice.png)
-
 | Pattern | What it solves | The coupling it removes | Typical sign you need it |
 | --- | --- | --- | --- |
 | **Observer** | Telling many parties about a change | The subject need not know who is listening | Code that calls several unrelated things after one event |
@@ -127,3 +125,5 @@ They can look alike, since both involve a central point. The difference is in th
 | **Mediator** | Many objects coordinating with each other | Objects need not know each other | A web of objects that all reference one another |
 
 They also combine. A button (the sender) creates a command and hands it to a queue. A subject notifies observers, and one of them is a mediator that coordinates the reaction.
+
+![Observer, Command and Mediator solve different communication problems](images/73_communication_pattern_choice.png)

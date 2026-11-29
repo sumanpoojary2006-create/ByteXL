@@ -47,8 +47,6 @@ The automated path from a committed change to a running service is called a **pi
 
 ## The Three Ways of Working
 
-![DevOps improves flow strengthens feedback and turns learning into system-wide improvement](images/19_three_ways.png)
-
 A popular description of the practices behind DevOps names three principles.
 
 | Principle | The idea | What it looks like in practice |
@@ -58,6 +56,8 @@ A popular description of the practices behind DevOps names three principles.
 | **Continual learning** | Treat failure as information and improve constantly | Blameless reviews, experiments, time set aside to fix problems and share knowledge |
 
 Notice how closely these echo lean and Kanban. DevOps applies the same thinking to the whole path to the user, including the part that happens after the code is written.
+
+![DevOps improves flow strengthens feedback and turns learning into system-wide improvement](images/19_three_ways.png)
 
 ## Culture First, Tools Second
 

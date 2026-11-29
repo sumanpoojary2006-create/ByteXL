@@ -71,8 +71,6 @@ When the server is idle, the response time is just the service time. Look at the
 
 ## Planning a Load Test
 
-![A realistic load test combines journeys, traffic mix, ramp pattern, environment and success thresholds](images/97_load_test_model.png)
-
 A load test needs a realistic model of use, not just a large number of requests.
 
 | Decision | Question | Example |
@@ -85,6 +83,8 @@ A load test needs a realistic model of use, not just a large number of requests.
 | **Ramp** | How quickly does load build? | From zero to peak in 5 minutes, then sustain for 30 |
 
 From the figures: 8,000 users with 80% arriving in 10 minutes is 6,400 users in 600 seconds, about 11 new users a second. If each does about one request every 40 seconds, a few hundred requests a second reach the system at peak, and the test must show it can serve that with the target response time.
+
+![A realistic load test combines journeys, traffic mix, ramp pattern, environment and success thresholds](images/97_load_test_model.png)
 
 ## Testing Beyond the Happy Path
 

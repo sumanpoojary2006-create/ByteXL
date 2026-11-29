@@ -69,8 +69,6 @@ The services add five thousand times as much overhead. Thirty milliseconds is no
 
 ## The Data Problem
 
-![Splitting a local transaction across services introduces delay, retries, partial failure and eventual consistency](images/64_distributed_data_cost.png)
-
 The hardest consequence of splitting is what happens to data. In a monolith, one transaction can charge a payment, reduce stock and create an order, and if anything fails everything is undone. When each service owns its data, no single transaction spans them.
 
 | Step in placing an order | Service | If the next step fails |
@@ -80,6 +78,8 @@ The hardest consequence of splitting is what happens to data. In a monolith, one
 | 3. Create order | Orders | Order missing, so the first two must be reversed |
 
 Teams cope with a pattern in which each step has a compensating action that undoes it, and a coordinator ensures the compensations run if a later step fails. It works, but it is far more complex than one transaction, and for a period the system is in an in-between state. This is the best single reason to hesitate before splitting a part of a system that must change several things at once.
+
+![Splitting a local transaction across services introduces delay, retries, partial failure and eventual consistency](images/64_distributed_data_cost.png)
 
 ## Where to Draw the Boundaries
 

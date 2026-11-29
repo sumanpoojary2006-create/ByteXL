@@ -65,9 +65,9 @@ Good models use all three together to keep a picture small enough to take in at 
 
 ## Many Views of One System
 
-![Users, developers, operators and the business see different concerns in the same system](images/43_stakeholder_views.png)
-
 No single model can show everything. A building has a floor plan, an electrical plan, a plumbing plan and a view of its structure, each drawn for a different person and a different question. Software is the same. One view shows the parts and how they are connected. Another shows the order of messages in one interaction. Another shows what a user can do. Another shows how the system is placed on servers. Each leaves out the rest.
+
+![Users, developers, operators and the business see different concerns in the same system](images/43_stakeholder_views.png)
 
 This is why the notation used for software offers many kinds of diagram and not one grand diagram. The choice of view should follow the question. To ask "how do the parts connect?" draw the structure. To ask "what happens when a customer pays?" draw the sequence.
 

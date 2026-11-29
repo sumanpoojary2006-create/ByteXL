@@ -50,8 +50,6 @@ Moving down the table, each form is easier to understand and change. A function 
 
 ## Coupling That Does Not Appear in Code
 
-![Separate modules can remain coupled through shared data, formats, timing and configuration](images/55_hidden_coupling.png)
-
 Coupling is not only about one module calling another. Several quieter forms cause the same pain.
 
 | Form | What it looks like | Why it hurts |
@@ -63,6 +61,8 @@ Coupling is not only about one module calling another. Several quieter forms cau
 | **Shared database** | Two programs read and write the same table | Either can break the other by changing the table |
 
 The last is the most common in practice. Two services may have clean code and separate repositories, and yet be tightly coupled because both depend on the exact layout of one table.
+
+![Separate modules can remain coupled through shared data, formats, timing and configuration](images/55_hidden_coupling.png)
 
 ## Measuring It
 

@@ -59,11 +59,11 @@ The detail is worth knowing for one reason: when a customer says "it is not good
 
 ## Quality of the Product and Quality in Use
 
-![Product quality enables but does not guarantee quality in use within a real context](images/03_product_quality_in_use.png)
-
 The standard separates two views of quality. *Product quality* is a property of the software itself: the structure, the speed, the code. *Quality in use* is what happens when real people use it for real tasks in real conditions: did they achieve their goal (effectiveness), at what cost in time and effort (efficiency), and were they satisfied and safe? The two are linked but not identical. A product with excellent internal quality can still give a poor experience if it was built for the wrong task. A product with ordinary internal quality may serve its users well in a narrow setting.
 
 This matters because the people who judge quality differ. Developers see the internal quality. Testers see the external behaviour. Users see only the quality in use. A project that satisfies the first two and ignores the third has not delivered quality, only correctness against its own specification. This is why user feedback and real-world monitoring remain part of quality work long after the testing is done.
+
+![Product quality enables but does not guarantee quality in use within a real context](images/03_product_quality_in_use.png)
 
 ## From "Fast" to a Number a Test Can Check
 

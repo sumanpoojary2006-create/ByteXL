@@ -8,9 +8,9 @@ The idea was popularised by a tool called QuickCheck, written for the language H
 
 ## Examples Versus Properties
 
-![Generated inputs are evaluated by reusable properties that act as test oracles](images/103_property_oracle.png)
-
 An **example-based test** checks one case that the author thought of: sorting the list 3, 1, 2 should give 1, 2, 3. It is clear and easy to read. It also tests only what the author imagined, and a developer who has misunderstood a rule will write the example that agrees with their misunderstanding.
+
+![Generated inputs are evaluated by reusable properties that act as test oracles](images/103_property_oracle.png)
 
 A **property** is a general statement about the behaviour. For a sort function:
 
@@ -87,8 +87,6 @@ A handful of hand-written examples would probably have used plain names. The gen
 
 ## Testing Sequences of Actions
 
-![Generated action sequences run against a model and the real system to reveal stateful failures](images/103_stateful_sequence_model.png)
-
 Properties can also describe how a system behaves under a sequence of operations, not just one call. The tool generates random sequences, such as add, remove, add, clear, add, and checks that a model agrees with the real thing after each step.
 
 | Sequence generated | Real shopping cart total | Simple model's total | Agree? |
@@ -100,6 +98,8 @@ Properties can also describe how a system behaves under a sequence of operations
 | remove A | 150 (bug: removed only one) or 50 | 50 | If the real cart disagrees, the sequence is a counterexample, and shrinking reduces it to the shortest |
 
 Sequences like this reach states no human tester would think to build, and have found real faults in databases and distributed systems.
+
+![Generated action sequences run against a model and the real system to reveal stateful failures](images/103_stateful_sequence_model.png)
 
 ## Where It Pays
 

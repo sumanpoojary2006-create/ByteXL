@@ -56,9 +56,9 @@ A project manager's skill set is mostly non-technical. They need to clarify goal
 
 ## The Project Life Cycle and the Management Cycle
 
-![The five-stage management cycle with monitoring feeding adjustments back into the work](images/32_management_cycle.png)
-
 A project passes through phases that depend on its type, and the management work cuts across them. A software project may move through concept, planning, development, testing, release and closure. Within each phase the same management activities appear, which are often grouped in five.
+
+![The five-stage management cycle with monitoring feeding adjustments back into the work](images/32_management_cycle.png)
 
 ## Five Groups of Activity
 

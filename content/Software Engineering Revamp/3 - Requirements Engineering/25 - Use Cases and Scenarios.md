@@ -8,9 +8,9 @@ A use case looks at a system from the outside. It does not say how the software 
 
 ## The Parts of a Use Case
 
-![The six essential parts of a complete written use case](images/25_use_case_anatomy.png)
-
 A use case has a small, fixed set of parts.
+
+![The six essential parts of a complete written use case](images/25_use_case_anatomy.png)
 
 | Part | What it says | Example: Renew a library book |
 | --- | --- | --- |
@@ -117,8 +117,6 @@ A use case diagram draws the actors and the goals they pursue within a system bo
 
 ## Use Cases and User Stories Compared
 
-![Use cases and user stories compared by purpose, scope and detail](images/25_use_case_vs_user_story.png)
-
 Teams sometimes ask which to use. Both aim to describe what users need, and they differ in emphasis.
 
 | | User story | Use case |
@@ -130,3 +128,5 @@ Teams sometimes ask which to use. Both aim to describe what users need, and they
 | **Weakness** | Easy to lose the overall picture | Easy to become heavy and out of date |
 
 They combine well: a story can name a feature, and a use case can describe the complicated flow behind it. Many teams use stories for the backlog and a short use case where a feature has many branches.
+
+![Use cases and user stories compared by purpose, scope and detail](images/25_use_case_vs_user_story.png)
