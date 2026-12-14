@@ -43,7 +43,7 @@ def jpeg(raw):
     return out.getvalue()
 
 
-def main(course_dir, target=None):
+def main(course_dir, target=None, allow_missing=False):
     folder = Path(course_dir)
     if not folder.is_absolute():
         folder = ROOT / folder
@@ -61,7 +61,7 @@ def main(course_dir, target=None):
     for row in (("courseTitle", course), ("testPrefix", course), ("buildCourse", "FALSE")):
         book["Setup"].append(row)
 
-    outline, files, lessons = book["Course outline"], {}, 0
+    outline, files, lessons, missing = book["Course outline"], {}, 0, []
     for unit_dir in sorted(p for p in folder.iterdir() if p.is_dir()):
         unit = f"Unit {unit_dir.name}" if re.match(r"^\d+\s*-", unit_dir.name) else unit_dir.name
         for chapter_dir in sorted(p for p in unit_dir.iterdir() if p.is_dir()):
@@ -75,7 +75,8 @@ def main(course_dir, target=None):
                         return m.group(0)
                     src = chapter_dir / urllib.parse.unquote(ref)
                     if not src.exists():
-                        raise SystemExit(f"{key}: image {ref} is missing")
+                        missing.append(f"{key}: {ref}")
+                        return ""      # only used with --allow-missing; otherwise the run stops below
                     if src.suffix.lower() == ".svg":      # small; the platform converts SVG itself
                         files["reading/" + tidy(src.relative_to(folder).as_posix())] = src.read_bytes()
                         return m.group(0)
@@ -86,6 +87,11 @@ def main(course_dir, target=None):
                 outline.append([unit, label(chapter_dir.name), unit, titles.get(key) or label(md.stem), "reading/" + tidy(key), None])
                 lessons += 1
 
+    if missing and not allow_missing:
+        print(f"{len(missing)} image(s) are referenced but not in the folder yet. Nothing was written.\n")
+        print("\n".join(missing[:15]) + ("\n..." if len(missing) > 15 else ""))
+        print("\nAdd the images, or run again with --allow-missing to build the ZIP without those pictures.")
+        raise SystemExit(1)
     out_path = Path(target) if target else ROOT / "output" / f"{course.replace(' ', '-')}-Template.zip"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     buf = io.BytesIO()
@@ -94,8 +100,13 @@ def main(course_dir, target=None):
         z.writestr("course.xlsx", buf.getvalue())
         for name, data in files.items():
             z.writestr(name, jpeg(data.read_bytes()) if isinstance(data, Path) else data)
+    if missing:
+        report = out_path.with_name(out_path.stem + "-missing-images.txt")
+        report.write_text("\n".join(missing) + "\n")
+        print(f"{len(missing)} missing image(s) left out; the list is in {report}")
     print(out_path, lessons, "lessons,", sum(isinstance(v, Path) for v in files.values()), "images,", out_path.stat().st_size // 1_000_000, "MB")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    main(args[0], args[1] if len(args) > 1 else None, "--allow-missing" in sys.argv)
