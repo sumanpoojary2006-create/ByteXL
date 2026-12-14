@@ -160,6 +160,7 @@ def test_review_events_notify_the_right_person(monkeypatch):
     import review_notify
     monkeypatch.setenv("REVIEW_TEAM_JSON", json.dumps({"manager": {"name": "Boss", "email": "boss@x.test"},
                                                         "contentLeads": [{"name": "Lead", "email": "lead@x.test"}]}))
+    pr.configure(None)   # other test files import server.py, which wires a real push
     sent = []
     monkeypatch.setattr(review_notify, "deliver", lambda to, subject, text: sent.append((to, subject, text)))
     monkeypatch.setattr(review_notify.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
