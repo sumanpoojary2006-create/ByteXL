@@ -6,6 +6,8 @@ main{max-width:880px;margin:0 auto;padding:0 24px 56px}h1{font-size:32px;letter-
 .n{flex:0 0 30px;height:30px;border-radius:50%;background:#176faf;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}.step b{display:block}
 .chip{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:600;margin-right:6px}.a{background:#dff3ea;color:#21735a}.u{background:#dfeefb;color:#1f69a3}.s{background:#eceff2;color:#697b88}.w{background:#fff0d9;color:#97601f}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:9px 8px;border-top:1px solid #edf2f6;vertical-align:top}th{border:0;color:#7a8d99;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.dl{display:inline-block;background:#176fae;color:#fff;border:0;border-radius:10px;padding:8px 16px;font:600 14px -apple-system,sans-serif;text-decoration:none;cursor:pointer;margin-right:8px}.dl:hover{background:#135f96}
+pre{white-space:pre-wrap;background:#f4f8fb;border-radius:12px;padding:16px;font:12.5px/1.55 ui-monospace,Menlo,monospace;max-height:420px;overflow:auto;margin:0}
 code{background:#eef3f7;border-radius:6px;padding:1px 6px;font-size:13px}
 </style><header><b>byte<span>XL</span></b><a href="/workflow">← Back to Content Studio</a></header><main>
 <h1>How Content Studio works</h1><p>One ZIP, uploaded as often as you like. Each upload publishes only the difference.</p>
@@ -30,14 +32,65 @@ code{background:#eef3f7;border-radius:6px;padding:1px 6px;font-size:13px}
 <tr><th>Topic</th><th>How it works</th></tr>
 <tr><td><b>What it is</b></td><td>Switch to Question bank at the top. It uploads MCQs and coding questions on their own, not linked to any course. Add them to tests or courses later.</td></tr>
 <tr><td><b>Templates</b></td><td>Download the MCQ template or the Coding template. Each is the same sheet the course workbook uses, so the columns are identical.</td></tr>
-<tr><td><b>One workbook</b></td><td>Upload one .xlsx. A sheet named <code>MCQs</code>, a sheet named <code>Coding</code>, or both can be in it. The ZIP is no longer used.</td></tr>
+<tr><td><b>One workbook</b></td><td>Upload one .xlsx, or a ZIP holding one .xlsx and an <code>images</code> folder. A sheet named <code>MCQs</code>, a sheet named <code>Coding</code>, or both can be in it.</td></tr>
 <tr><td><b>Taxonomy</b></td><td>Fill <code>subjects</code>, <code>topics</code> and <code>subTopics</code> by picking from the drop-downs, which come from the ByteXL taxonomy (the Platform taxonomy sheet lists every valid combination). Anything not on ByteXL is flagged and nothing uploads until it is fixed.</td></tr>
-<tr><td><b>MCQ columns</b></td><td><code>answer</code> is 1, 2, 3, 4 or the exact option text. Write images as links to pictures already hosted on ByteXL, using Markdown image syntax.</td></tr>
+<tr><td><b>MCQ columns</b></td><td><code>answer</code> is 1, 2, 3, 4 or the exact option text. Write images as <code>![alt](images/name.png)</code> and put the file in the ZIP's images folder. SVG is converted to PNG.</td></tr>
 <tr><td><b>Coding columns</b></td><td>Test cases are <code>testcase1_input</code>, <code>testcase1_output</code> and so on. The first two cases are public, the rest are private. Add <code>solution_</code> and <code>preloadCode_</code> columns per language.</td></tr>
 <tr><td><b>Check first</b></td><td>As soon as the file is chosen, every row is checked and marked New, On ByteXL or Problem, with the row number and the reason.</td></tr>
 <tr><td><b>Existing questions</b></td><td>A title already on ByteXL is skipped. Tick Update existing to overwrite it.</td></tr>
 <tr><td><b>Progress</b></td><td>Four steps run in order: Read, Taxonomy, Compare, Upload. The question meter shows how many are done.</td></tr>
 <tr><td><b>Analytics</b></td><td>The top of the page counts the whole question bank: total, MCQs, coding, descriptive, archived, difficulty, top subjects and questions added per month. The first load can take about a minute; Refresh reloads it.</td></tr></table></div>
+<h2>Prompt for your own LLM</h2><div class="card"><p style="margin-top:0">Your questions may be in Word, PDF, plain text or another spreadsheet. Copy this prompt into your LLM or agent, attach your questions and the sample ZIP, and it returns a ZIP that Content Studio accepts as it is. Put the ZIP (or just <code>questions.xlsx</code> when there are no images) into Question bank.</p>
+<p><a class="dl" href="/sample-question-bank.zip" download>↓ Sample ZIP</a> <button class="dl" id="copyPrompt" type="button">Copy prompt</button></p>
+<pre id="promptText">You are preparing a question bank for upload to ByteXL Content Studio. Convert the questions I give you into ONE ZIP file with exactly this layout, then check it against the rules below.
+
+OUTPUT
+question-bank.zip
+  questions.xlsx        (exactly one workbook)
+  images/               (only if any question uses a picture; PNG, JPG, GIF, WEBP or SVG)
+
+A sample ZIP with this exact layout is attached. Copy its sheet names, column names and column order. Do not rename or reorder columns.
+
+THE WORKBOOK
+Sheet "MCQs" (omit the sheet if I gave no MCQs). One row per question. Columns, in this order:
+title, description, explanation, score, status, difficulty, bloomTaxonomy, tags, subjects, topics, subTopics, companies, option1, option2, option3, option4, answer
+
+Sheet "Coding" (omit the sheet if I gave no coding questions). One row per question. Columns, in this order:
+title, description, explanation, score, status, difficulty, bloomTaxonomy, tags, subjects, topics, subTopics, companies, codingType, language, supportAllLanguages, enablePartialScore, ignoreCase, testcase1_input, testcase1_output, ... up to testcase7_input, testcase7_output, preloadCode_python, solution_python, hints
+
+RULES FOR EVERY QUESTION
+- title: unique across the whole workbook, plain text, no line breaks.
+- description: Markdown. Put the problem statement first. For coding, add "**Input Format:**" and "**Output Format:**" paragraphs.
+- explanation: one or two sentences on why the answer is right (for coding, the idea of the solution).
+- score: a number (1 for MCQ, 5 for coding unless I say otherwise). status: published.
+- difficulty: easy, medium or hard (lowercase). bloomTaxonomy: remember, understand, apply, analyze, evaluate or create (lowercase).
+- tags and companies: comma separated, may be empty.
+- subjects, topics, subTopics: use ONLY values from the ByteXL taxonomy that I paste below (or from the "Platform taxonomy" sheet of the template I attach). Each cell holds a slug exactly as written there. Never invent one. If a question does not fit any value, leave the cell empty and list that question in your final message.
+- Enter values only, never Excel formulas.
+
+MCQ RULES
+- Exactly four options in option1 to option4, plain text or Markdown.
+- answer: 1, 2, 3 or 4 (the position of the correct option). Spread correct answers across all four positions, and do not make the correct option always the longest or the shortest.
+
+CODING RULES
+- codingType: programming. language: python (or c, cpp, java, javascript). supportAllLanguages: FALSE. enablePartialScore: TRUE. ignoreCase: TRUE.
+- testcase1 and testcase2 are shown to students. Add at least three more hidden cases, including edge cases. Each input is exactly what the program reads from standard input, one value per line or as the problem states. Each output is exactly what it must print.
+- solution_python: a complete working solution. Run it mentally or with a tool against every test case before finalising, and fix any case that does not match.
+- preloadCode_python: starter code shown to the student, may be empty. hints: optional, comma separated.
+
+IMAGES
+- If a question needs a picture, save it inside the images folder and refer to it in description, explanation or an option as ![short description](images/file-name.png). Use short lowercase file names without spaces. Every referenced file must exist in the folder, and every file in the folder should be used.
+- Never use a link to a picture hosted elsewhere unless I gave you that link.
+
+BEFORE YOU REPLY
+1. Confirm every title is unique and every taxonomy value comes from the list.
+2. Confirm every MCQ has four options and a valid answer, and every coding question has at least five test cases that its solution passes.
+3. Confirm every image reference points at a file in images/.
+4. Deliver question-bank.zip. Then give me a short list: how many MCQs, how many coding questions, how many images, and any question you could not place or had to change.
+
+THE QUESTIONS (and taxonomy) FOLLOW BELOW
+[Paste or attach your questions here, in whatever format you have them. Then paste the ByteXL taxonomy: the subject, topic and sub-topic slugs you want to use.]</pre></div>
+<script>document.getElementById('copyPrompt').onclick=async e=>{await navigator.clipboard.writeText(document.getElementById('promptText').textContent);e.target.textContent='Copied';setTimeout(()=>e.target.textContent='Copy prompt',1800)}</script>
 <h2>Good to know</h2><div class="card"><table>
 <tr><td><b>Change a reading later</b></td><td>Edit the file and upload the ZIP again. Only that reading is updated and lesson order is kept.</td></tr>
 <tr><td><b>Force everything</b></td><td>The gear on the sync card has Re-upload everything, which ignores the unchanged check.</td></tr>

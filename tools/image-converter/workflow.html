@@ -248,7 +248,7 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
   <div class="qa" id="qa"><div class="qtiles" id="qaTiles"></div><div class="qpanels" id="qaPanels"></div></div>
   <div class="qup">
    <div class="qtpl"><button class="ghost" id="tplMcq">↓ MCQ template</button><button class="ghost" id="tplCoding">↓ Coding template</button></div>
-   <label class="drop" id="qbDrop"><span class="ic">⇪</span><span><b id="qbDropTitle">Drop an .xlsx here</b><span id="qbDropMeta">or click to choose one</span></span><input id="qbFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+   <label class="drop" id="qbDrop"><span class="ic">⇪</span><span><b id="qbDropTitle">Drop an .xlsx or .zip here</b><span id="qbDropMeta">or click to choose one</span></span><input id="qbFile" type="file" accept=".xlsx,.zip"></label>
    <div id="qbResult" hidden></div>
    <div class="actions"><button class="go" id="qbRun" disabled>Upload</button><label class="opt"><input type="checkbox" id="qbUpdate"> Update existing</label></div>
   </div>
@@ -572,7 +572,7 @@ async function qaLoad(force){
 }
 el('qaRefresh').onclick=()=>qaLoad(true);
 /* ---------- upload ---------- */
-function qbReset(){qbChecked=null;qbRev++;el('qbResult').hidden=true;el('qbResult').replaceChildren();el('qbFile').value='';el('qbDropTitle').textContent='Drop an .xlsx here';el('qbDropMeta').textContent='or click to choose one';qbSync()}
+function qbReset(){qbChecked=null;qbRev++;el('qbResult').hidden=true;el('qbResult').replaceChildren();el('qbFile').value='';el('qbDropTitle').textContent='Drop an .xlsx or .zip here';el('qbDropMeta').textContent='or click to choose one';qbSync()}
 function qbSync(){
  const bad=qbChecked&&qbChecked.invalid>0,n=qbChecked?(el('qbUpdate').checked?qbChecked.valid:qbChecked.newQuestions):0;
  el('qbRun').disabled=qbBusy||!qbChecked||bad||!qbChecked.valid||(!n);
@@ -609,9 +609,10 @@ function qbRenderCheck(d){
 }
 el('qbRun').onclick=async()=>{
  if(qbBusy||!qbChecked)return;qbBusy=true;qbSync();const box=el('qbResult');
- box.innerHTML=qbStepper()+'<div class="meters"><div class="meter" id="qbMeter"><div class="t"><span>Questions</span><b>0 / 0</b></div><div class="b"><i></i></div></div></div><div class="step" id="qbStep">&nbsp;</div>';
- let total=0,done=0,result=null,failure='';
- const draw=()=>{const m=el('qbMeter');m.querySelector('.t b').textContent=done+' / '+total+(total?' · '+Math.round(done/total*100)+'%':'');m.querySelector('i').style.width=(total?Math.min(100,done/total*100):0)+'%'};
+ box.innerHTML=qbStepper()+'<div class="meters"></div><div class="step" id="qbStep">&nbsp;</div>';
+ const M={};let result=null,failure='';
+ const meter=r=>M[r]||(()=>{const d=document.createElement('div');d.className='meter';d.innerHTML='<div class="t"><span>'+(r==='images'?'Images':'Questions')+'</span><b>0 / 0</b></div><div class="b"><i></i></div>';box.querySelector('.meters').append(d);return M[r]={d,total:0,done:0}})();
+ const draw=m=>{m.d.querySelector('.t b').textContent=m.done+' / '+m.total+(m.total?' · '+Math.round(m.done/m.total*100)+'%':'');m.d.querySelector('i').style.width=(m.total?Math.min(100,m.done/m.total*100):0)+'%'};
  try{
   const res=await fetch(base+'/studio/api/qbank/upload',{method:'POST',body:qbForm(),headers:await auth()});
   if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(typeof d.detail==='string'?d.detail:'Upload failed')}
@@ -619,8 +620,8 @@ el('qbRun').onclick=async()=>{
   for(;;){const{value,done:end}=await reader.read();if(end)break;buf+=dec.decode(value,{stream:true});let nl;
    while((nl=buf.indexOf('\n'))>=0){const line=buf.slice(0,nl).trim();buf=buf.slice(nl+1);if(!line)continue;const ev=JSON.parse(line);
     if(ev.kind==='stage')qbStage(ev.id,ev.state);
-    else if(ev.kind==='tally'){total+=ev.total;draw()}
-    else if(ev.kind==='tick'){if(ev.state==='done')done++;draw();el('qbStep').textContent=ev.label}
+    else if(ev.kind==='tally'){const m=meter(ev.resource);m.total+=ev.total;draw(m)}
+    else if(ev.kind==='tick'){const m=meter(ev.resource);if(ev.state==='done')m.done++;draw(m);el('qbStep').textContent=ev.label}else if(ev.kind==='step')el('qbStep').textContent=ev.message
     else if(ev.kind==='error')failure=ev.reason;else if(ev.kind==='result')result=ev}}
  }catch(e){failure=e.message}
  qbBusy=false;
@@ -628,7 +629,7 @@ el('qbRun').onclick=async()=>{
   const parts=[];if(result.created)parts.push(result.created+' added');if(result.updated)parts.push(result.updated+' updated');if(result.skipped)parts.push(result.skipped+' unchanged');
   let h=qbStepperDone(result)+'<div class="'+(result.failed?'err-box':'ok-box')+'">'+(result.failed?result.failed+' failed. ':'')+esc(parts.join(' · '))+'</div>';
   if(result.problems.length)h+='<div class="list">'+result.problems.map(p=>'<div class="row err"><b>'+esc(p.title)+'</b><span class="tag t-err">Failed</span><div class="why">'+esc(p.reason)+'</div></div>').join('')+'</div>';
-  box.innerHTML=h;qbChecked=null;el('qbFile').value='';el('qbDropTitle').textContent='Drop an .xlsx here';el('qbDropMeta').textContent='or click to choose one';
+  box.innerHTML=h;qbChecked=null;el('qbFile').value='';el('qbDropTitle').textContent='Drop an .xlsx or .zip here';el('qbDropMeta').textContent='or click to choose one';
   qaLoad(true);
  }else{box.insertAdjacentHTML('beforeend','<div class="err-box">'+esc(failure||'The upload stopped.')+'</div>');const cur=document.querySelector('#qbSteps .active');if(cur)qbStage(cur.dataset.s,'fail')}
  qbSync();

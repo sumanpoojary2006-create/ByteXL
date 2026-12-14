@@ -6,7 +6,10 @@ sub-topic are checked against the ByteXL taxonomy before anything is written.
 """
 import io
 import json
+import posixpath
 import re
+import zipfile
+from pathlib import PurePosixPath
 import threading
 import time
 from collections import Counter
@@ -21,7 +24,9 @@ import course_workbook
 import studio
 
 SHEETS = (("MCQs", "multipleChoice", "mcq"), ("Coding", "coding", "coding"))
-MAX_BYTES = 25_000_000
+MAX_BYTES = 100_000_000
+IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
+IMAGE_REF = re.compile(r"(!\[[^\]]*\]\()([^)\s]+)(\))")
 router = APIRouter(prefix="/studio/api/qbank")
 _api = {"m": None}
 
@@ -93,10 +98,60 @@ def sheet_rows(book, name):
             yield number, {k: v for k, v in zip(headers, cells) if k}
 
 
-def parse_workbook(raw, tree):
-    """(questions, report). Nothing here touches ByteXL."""
+def unpack(raw):
+    """A plain .xlsx, or a ZIP holding one .xlsx plus the pictures it refers to. Returns (xlsx bytes, {path: bytes})."""
     if len(raw) > MAX_BYTES:
-        raise ValueError("That workbook is larger than 25 MB.")
+        raise ValueError("That file is larger than 100 MB.")
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(raw))
+    except zipfile.BadZipFile as exc:
+        raise ValueError("That file cannot be opened. Upload an .xlsx workbook or a ZIP with one.") from exc
+    names = archive.namelist()
+    if "[Content_Types].xml" in names:
+        return raw, {}
+    files = [i for i in archive.infolist() if not i.is_dir() and not i.filename.startswith("__MACOSX/")
+             and not PurePosixPath(i.filename).name.startswith(("._", "~$"))]
+    if sum(i.file_size for i in archive.infolist()) > 300_000_000:
+        raise ValueError("The ZIP expands to more than 300 MB.")
+    books = [i for i in files if i.filename.lower().endswith(".xlsx")]
+    if len(books) != 1:
+        raise ValueError("The ZIP needs exactly one .xlsx workbook." if books else "No .xlsx workbook found in the ZIP.")
+    images = {i.filename: archive.read(i) for i in files if PurePosixPath(i.filename).suffix.lower() in IMAGE_TYPES}
+    return archive.read(books[0]), images
+
+
+def find_image(name, images):
+    """Match a Markdown image path to a file in the ZIP: exact, then ending with it, then by file name."""
+    target = posixpath.normpath(name.strip().split("?")[0]).lstrip("./").lower()
+    for key in images:
+        if key.lower() == target:
+            return key
+    for key in images:
+        if key.lower().endswith("/" + target):
+            return key
+    hits = [k for k in images if PurePosixPath(k).name.lower() == PurePosixPath(target).name]
+    return hits[0] if len(hits) == 1 else None
+
+
+def texts(q):
+    out = [q.get("description", ""), q.get("explanation", "")]
+    out += (q.get("multipleChoiceOptions") or {}).get("options", [])
+    return out
+
+
+def attach_images(questions, url_for):
+    def swap(text):
+        return IMAGE_REF.sub(lambda m: m.group(0) if re.match(r"https?://", m.group(2)) else m.group(1) + url_for(m.group(2)) + m.group(3), text or "")
+    for q in questions:
+        q["description"], q["explanation"] = swap(q.get("description")), swap(q.get("explanation"))
+        if q.get("multipleChoiceOptions"):
+            q["multipleChoiceOptions"]["options"] = [swap(o) for o in q["multipleChoiceOptions"]["options"]]
+
+
+def parse_workbook(raw, tree):
+    """(questions, report, images the questions use). Nothing here touches ByteXL."""
+    raw, images = unpack(raw)
+    needed = {}
     try:
         book = load_workbook(io.BytesIO(raw), read_only=True, data_only=False)
     except Exception as exc:
@@ -117,12 +172,21 @@ def parse_workbook(raw, tree):
                 if q["title"] in seen:
                     item["problems"].append(f"The title is already used in {seen[q['title']]}.")
                 seen.setdefault(q["title"], f"{name} row {number}")
+                for text in texts(q):
+                    for _, ref, _ in IMAGE_REF.findall(text or ""):
+                        if re.match(r"https?://", ref):
+                            continue
+                        found = find_image(ref, images)
+                        if found:
+                            needed[found] = images[found]
+                        else:
+                            item["problems"].append(f"Image not found in the ZIP: {ref}")
                 if not item["problems"]:
                     questions.append(q)
             except (ValueError, TypeError) as exc:
                 item["problems"].append(str(exc))
             report.append(item)
-    return questions, report
+    return questions, report, needed
 
 
 def summarise(questions, report, existing):
@@ -270,7 +334,7 @@ def analytics(refresh: bool = False, user=Depends(studio.who)):
 def check(file: UploadFile = File(...), user=Depends(studio.who)):
     raw = file.file.read()
     try:
-        questions, report = parse_workbook(raw, taxonomy_tree())
+        questions, report, _ = parse_workbook(raw, taxonomy_tree())
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     try:
@@ -294,7 +358,7 @@ async def upload(file: UploadFile = File(...), update: bool = Form(False), user=
             tree = taxonomy_tree()
             put(dict(kind="stage", id="read", state="done"))
             put(dict(kind="stage", id="taxonomy", state="active"))
-            questions, report = parse_workbook(raw, tree)
+            questions, report, images = parse_workbook(raw, tree)
             bad = [r for r in report if r["problems"]]
             if bad:
                 put(dict(kind="error", reason=f"{len(bad)} question(s) have problems. Fix them and check the workbook again."))
@@ -309,6 +373,27 @@ async def upload(file: UploadFile = File(...), update: bool = Form(False), user=
             skipped = len(questions) - len(todo)
             put(dict(kind="stage", id="compare", state="done"))
             put(dict(kind="stage", id="upload", state="active"))
+            if images:
+                import course_package
+                from pathlib import PurePosixPath as P
+                put(dict(kind="tally", resource="images", total=len(images)))
+                lookup = {}
+
+                def send(item):
+                    path, data = item
+                    name = P(path).name
+                    if name.lower().endswith(".svg"):
+                        png = api.svg_to_png(data)
+                        if png:
+                            data, name = png, name[:-4] + "-svg.png"
+                    put(dict(kind="step", message=name))
+                    url = api.upload_to_s3(name, data, "question-bank")
+                    put(dict(kind="tick", resource="images", label=name, state="done"))
+                    return path, url
+
+                lookup.update(course_package.pmap(send, list(images.items())))
+                attach_images(questions, lambda ref: lookup[find_image(ref, lookup)])
+                todo = [q for q in questions if update or q["title"] not in existing]
             put(dict(kind="tally", resource="questions", total=len(questions)))
             for q in questions:
                 if q not in todo:

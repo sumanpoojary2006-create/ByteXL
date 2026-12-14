@@ -61,3 +61,5 @@ You keep one ZIP per course. Drop it in, check the plan, press Sync. The studio 
 4. Drop the `.xlsx`. Every row is checked and marked New, On ByteXL or Problem, with the row number and reason.
 5. Press **Upload**. Four steps (Read, Taxonomy, Compare, Upload) light up and a meter counts the questions.
 6. A title already on ByteXL is skipped unless **Update existing** is ticked.
+
+If a content lead's questions are in another format, the guide page has a ready-made prompt and a sample ZIP. They paste the prompt into their own LLM, attach their questions and the sample, and get back a ZIP (`questions.xlsx` plus an `images` folder) that the Question bank accepts as it is.

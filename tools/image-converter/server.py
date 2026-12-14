@@ -1950,6 +1950,11 @@ async def workflow_page():
     return read_workflow()
 
 
+@app.get("/sample-question-bank.zip")
+def sample_question_bank():
+    return FileResponse(Path(__file__).parent / "studio-deploy" / "sample-question-bank.zip", filename="sample-question-bank.zip")
+
+
 @app.get("/workflow/guide", response_class=HTMLResponse)
 async def workflow_guide_page():
     return (Path(__file__).parent / "workflow-guide.html").read_text(encoding="utf-8")

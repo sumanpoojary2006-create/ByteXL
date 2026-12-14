@@ -53,7 +53,7 @@ GOOD_CODE = ["Print one", "Print 1", "easy", "tactical", "os", "basics", "python
 
 def test_workbook_parses_both_sheets_and_flags_taxonomy():
     bad = list(GOOD_MCQ); bad[5] = "nope"
-    questions, report = qb.parse_workbook(book([GOOD_MCQ, bad], [GOOD_CODE]), {"tactical": {"os": ["basics"]}})
+    questions, report, _ = qb.parse_workbook(book([GOOD_MCQ, bad], [GOOD_CODE]), {"tactical": {"os": ["basics"]}})
     assert len(questions) == 2 and len(report) == 3
     assert "Topic 'nope'" in report[1]["problems"][0]
     assert [r["kind"] for r in report] == ["mcq", "mcq", "coding"]
@@ -61,7 +61,7 @@ def test_workbook_parses_both_sheets_and_flags_taxonomy():
 
 def test_duplicate_titles_and_missing_sheets():
     tree = {"tactical": {"os": ["basics"]}}
-    _, report = qb.parse_workbook(book([GOOD_MCQ, GOOD_MCQ]), tree)
+    _, report, _ = qb.parse_workbook(book([GOOD_MCQ, GOOD_MCQ]), tree)
     assert "already used" in report[1]["problems"][0]
     try:
         qb.parse_workbook(book(None), tree)
@@ -95,3 +95,21 @@ def test_check_upload_and_analytics_shape():
             "counts": {"archived": 1}}
     a = qb.analytics_summary(snap)
     assert (a["total"], a["mcq"], a["coding"], a["archived"], a["explained"]) == (2, 1, 1, 1, 1)
+
+
+def test_zip_with_images():
+    import zipfile
+    tree = {"tactical": {"os": ["basics"]}}
+    row = list(GOOD_MCQ); row[1] = "See ![fig](images/a.png) and ![gone](images/b.png)"
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("pack/questions.xlsx", book([row])); z.writestr("pack/images/a.png", b"png")
+    questions, report, images = qb.parse_workbook(out.getvalue(), tree)
+    assert list(images) == ["pack/images/a.png"] and "images/b.png" in report[0]["problems"][0]
+    row[1] = "![fig](images/a.png)"
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("questions.xlsx", book([row])); z.writestr("images/a.png", b"png")
+    questions, report, images = qb.parse_workbook(out.getvalue(), tree)
+    qb.attach_images(questions, lambda ref: "https://cdn/" + ref)
+    assert "https://cdn/images/a.png" in questions[0]["description"] and not report[0]["problems"]
