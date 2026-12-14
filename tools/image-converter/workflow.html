@@ -132,18 +132,13 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
 .qb .seg{display:inline-flex;background:#eef4f9;border-radius:14px;padding:4px;gap:4px;width:max-content}
 .qb .seg button{background:transparent;box-shadow:none;color:#5f7686;padding:9px 18px}
 .qb .seg button.on{background:#fff;color:#176fae;box-shadow:0 2px 8px #2a60841f}
-.qb .fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.qb .fields label{display:grid;gap:5px;font-size:12px;font-weight:600;color:#46606f}
-.qb .fields select,.qb .fields input{padding:11px 12px;border:1px solid #cfe0ec;border-radius:12px;font:14px -apple-system,sans-serif;outline:none;background:#fbfdff}
-.qb .fields input:focus{border-color:#159bd6;box-shadow:0 0 0 3px #159bd622}
-.qb .fields small{font-weight:400;color:#7d92a1}
 .qb .drop{position:relative;border:2px dashed #9ccbe8;border-radius:18px;background:linear-gradient(135deg,#eaf6ff,#f4efff 60%,#fff6ec);display:flex;align-items:center;gap:16px;padding:20px 24px;cursor:pointer;transition:.2s}
 .qb .drop.over,.qb .drop:focus-within{border-color:#169bd6;background:linear-gradient(135deg,#dcf0ff,#ebe3ff 60%,#ffeedd)}
 .qb .drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .qb .drop .ic{width:52px;height:52px;border-radius:16px;background:#fff;display:grid;place-items:center;font-size:24px;color:#176fae;box-shadow:0 2px 8px #2a60841f}
 .qb .drop b{display:block;font-size:16px}
 .qb .drop span{color:#6f8594;font-size:13px}
-.qb .hint{font-size:13px;color:#5f7686;background:#f4f8fb;border-radius:12px;padding:10px 14px}
+.qb .hintx{font-size:13px;color:#5f7686;background:#f4f8fb;border-radius:12px;padding:10px 14px}
 .qb .hint code{background:#e7eff6;border-radius:6px;padding:1px 6px;font-size:12px}
 .qb .sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .qb .stat{border-radius:16px;padding:12px 14px;background:#f4f8fb}
@@ -175,10 +170,48 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
 .qb .err-box{color:#a2402b;background:#ffe6dd;border-radius:12px;padding:12px 14px;font-size:13px}
 .qb .ok-box{color:#1d6b4f;background:#e1f5ec;border-radius:12px;padding:12px 14px;font-size:14px}
 .qb .go{background:linear-gradient(100deg,#169bd6,#8b5fd6);color:#fff;padding:14px;font-size:15px;border-radius:14px}
+.qb .qbh{display:flex;align-items:center;justify-content:space-between}
+.qb .ghost{background:#fff;border:1px solid #cfe0ec;color:#176fae;box-shadow:none;padding:8px 14px;border-radius:12px;font-weight:600}
+.qb .ghost:hover{background:#eef6fc}
+.qtiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.qtile{border-radius:16px;padding:14px 16px;background:#f4f8fb;position:relative;overflow:hidden}
+.qtile:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,#169bd6)}
+.qtile b{display:block;font-size:28px;letter-spacing:-1px}.qtile span{font-size:12px;color:#5f7686;font-weight:600}
+.qtile i{display:block;font-style:normal;font-size:11px;color:#7d92a1;margin-top:2px}
+.qpanels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.qpanel{background:#fff;border:1px solid #e3edf4;border-radius:16px;padding:14px 16px}
+.qpanel h4{margin:0 0 10px;font-size:13px;color:#46606f}
+.qbar{display:grid;grid-template-columns:96px 1fr 52px;gap:8px;align-items:center;font-size:12px;margin:6px 0}
+.qbar em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#46606f}
+.qbar u{display:block;height:9px;border-radius:99px;background:#e8f0f6;overflow:hidden}.qbar u i{display:block;height:100%;border-radius:99px;background:var(--c,#169bd6);transition:width .5s}
+.qbar b{text-align:right;font-weight:700}
+.qcols{display:flex;align-items:flex-end;gap:6px;height:132px}
+.qcols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;font-size:10px;color:#7d92a1}
+.qcols i{display:block;width:100%;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#169bd6,#8b5fd6);min-height:3px;transition:height .5s}
+.qload{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center;background:#f4f8fb;border-radius:16px;padding:18px 20px}
+.qload b{display:block;font-size:15px}.qload span{font-size:13px;color:#5f7686}
+.qring{width:34px;height:34px;border-radius:50%;border:4px solid #dbe9f3;border-top-color:#169bd6;animation:qr 1s linear infinite;grid-row:1/3}
+.qtrack{grid-column:1/-1;height:6px;border-radius:99px;background:#dde9f2;overflow:hidden}.qtrack i{display:block;height:100%;width:35%;border-radius:99px;background:linear-gradient(90deg,#169bd6,#8b5fd6);animation:qt 1.4s ease-in-out infinite}
+@keyframes qr{to{transform:rotate(360deg)}}@keyframes qt{0%{margin-left:-35%}100%{margin-left:100%}}
+.qb .ghost.spin{animation:qr 1s linear infinite}
+.qshim{height:84px;border-radius:16px;background:linear-gradient(90deg,#eef4f9 25%,#f8fbfd 50%,#eef4f9 75%);background-size:200% 100%;animation:qs 1.2s infinite}
+@keyframes qs{to{background-position:-200% 0}}
+.qup{display:flex;flex-direction:column;gap:12px}
+.qtpl{display:flex;gap:10px;flex-wrap:wrap}
+.qsteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.qs{display:flex;align-items:center;gap:10px;background:#f4f8fb;border-radius:14px;padding:12px 14px;font-size:13px;font-weight:600;color:#7d92a1;border:1px solid transparent}
+.qs .dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#dde9f2;color:#fff;font-size:13px;flex:none}
+.qs.active{color:#176fae;background:#eaf6ff;border-color:#9ccbe8}.qs.active .dot{background:#169bd6;animation:qp 1s infinite}
+.qs.done{color:#1d7a58;background:#e4f6ee}.qs.done .dot{background:#2bb583}
+.qs.fail{color:#a2402b;background:#fde9e3}.qs.fail .dot{background:#d9573b}
+@keyframes qp{50%{box-shadow:0 0 0 6px #169bd62e}}
+.qb .meter .t b{color:#176fae}
+@media(max-width:900px){.qtiles{grid-template-columns:repeat(2,1fr)}.qpanels{grid-template-columns:1fr}.qsteps{grid-template-columns:repeat(2,1fr)}}
 .qb .opt{display:flex;align-items:center;gap:8px;font-size:13px;color:#46606f}
 .qb .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .qb .actions .go{flex:1;min-width:220px}
 .qb .drop{flex:none;height:auto;flex-direction:row}.qb .drop svg{display:none}
+.main.bank{grid-template-columns:minmax(0,1fr)}.main.bank .right{display:none}
 .qbmode{display:inline-flex;background:#fff;border-radius:14px;padding:4px;gap:4px;box-shadow:0 2px 8px #2a60840f}.qbmode button{box-shadow:none;background:transparent;color:#5f7686;padding:8px 16px}.qbmode button.on{background:linear-gradient(100deg,#169bd6,#8b5fd6);color:#fff}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
@@ -211,17 +244,14 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
    <div class="foot"><button class="go" id="run" disabled>Sync</button></div>
   </section>
   <section class="card qb" id="qbank" hidden aria-label="Question bank">
-  <div><h1 class="t">Question bank</h1><p class="sub">Upload questions in bulk. They are not linked to any course. Add them to tests or courses later.</p></div>
-  <div class="seg" role="tablist"><button id="qbCoding" class="on" role="tab">Coding questions</button><button id="qbMcq" role="tab">MCQs</button></div>
-  <div class="hint" id="qbHint"></div>
-  <div class="fields">
-   <label>Subject<select id="qbSubject"><option value="">Loading…</option></select><small>From the ByteXL taxonomy</small></label>
-   <label>Topic<select id="qbTopic" disabled><option value="">Choose a subject first</option></select><small>Only topics under that subject</small></label>
-   <label id="qbSubWrap">Sub-topic<select id="qbSubtopic" disabled><option value="">Choose a topic first</option></select><small id="qbSubHint"></small></label>
+  <div class="qbh"><h1 class="t">Question bank</h1><button id="qaRefresh" class="ghost" title="Refresh">↻</button></div>
+  <div class="qa" id="qa"><div class="qtiles" id="qaTiles"></div><div class="qpanels" id="qaPanels"></div></div>
+  <div class="qup">
+   <div class="qtpl"><button class="ghost" id="tplMcq">↓ MCQ template</button><button class="ghost" id="tplCoding">↓ Coding template</button></div>
+   <label class="drop" id="qbDrop"><span class="ic">⇪</span><span><b id="qbDropTitle">Drop an .xlsx here</b><span id="qbDropMeta">or click to choose one</span></span><input id="qbFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+   <div id="qbResult" hidden></div>
+   <div class="actions"><button class="go" id="qbRun" disabled>Upload</button><label class="opt"><input type="checkbox" id="qbUpdate"> Update existing</label></div>
   </div>
-  <label class="drop" id="qbDrop"><span class="ic">⇪</span><span><b id="qbDropTitle">Drop a ZIP here</b><span id="qbDropMeta">or click to choose one</span></span><input id="qbFile" type="file" accept=".zip,application/zip"></label>
-  <div id="qbResult" hidden></div>
-  <div class="actions"><button class="go" id="qbRun" disabled>Upload</button><label class="opt"><input type="checkbox" id="qbUpdate"> Also update questions already on ByteXL</label><a id="qbTpl" href="#" hidden>↓ MCQ template</a></div>
  </section>
   <div class="right">
    <div class="tiles" id="tiles">
@@ -506,95 +536,106 @@ function showCompletion(data){
 }
 el('celebrationDone').onclick=()=>el('celebration').close();
 el('celebration').querySelector('.celebration-close').onclick=()=>el('celebration').close();
-view('drop');update();let qbKind='coding',qbChecked=null,qbBusy=false,qbRev=0;
-const QHINTS={coding:'ZIP of folders, one <code>.md</code> file per question: title, <code>- pattern:</code>, <code>- difficulty:</code>, Description, Input Format, Output Format, Test Cases (<code>### Test Case N</code>) and a Solution with Python and C. Each folder becomes a sub-topic.',
- mcq:'ZIP with one Excel workbook (sheet <code>MCQs</code>) plus the pictures it uses. In the sheet write images as <code>![alt](images/name.png)</code>. PNG and SVG both work (SVG is converted to PNG).'};
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function qbSetKind(k){
- qbKind=k;if(qbTax&&el('qbTopic').value)qbPickTopicKeep();el('qbCoding').classList.toggle('on',k==='coding');el('qbMcq').classList.toggle('on',k==='mcq');el('qbHint').innerHTML=QHINTS[k];
- el('qbSubHint').textContent=k==='coding'?'Folders that match a sub-topic use it; the rest use this one':'Used when the sheet leaves subTopics empty';
- el('qbTpl').hidden=k!=='mcq';qbReset();
+view('drop');update();let qbChecked=null,qbBusy=false,qbRev=0,qaLoaded=false;
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const QSTEPS=[['read','Read'],['taxonomy','Taxonomy'],['compare','Compare'],['upload','Upload']];
+const downloadBlob=async(path,name)=>{const r=await fetch(base+path,{headers:await auth()});if(!r.ok)throw Error('Download failed');const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()};
+el('tplMcq').onclick=()=>downloadBlob('/studio/api/qbank/template/mcq','mcq-questions-template.xlsx').catch(e=>alert(e.message));
+el('tplCoding').onclick=()=>downloadBlob('/studio/api/qbank/template/coding','coding-questions-template.xlsx').catch(e=>alert(e.message));
+/* ---------- analytics ---------- */
+const QC=['#169bd6','#8b5fd6','#2bb583','#f0a93b','#d9573b'];
+function qaBars(rows,color){const m=Math.max(1,...rows.map(r=>r.value));return rows.map(r=>'<div class="qbar" style="--c:'+color(r)+'"><em title="'+esc(r.label)+'">'+esc(r.label)+'</em><u><i style="width:'+(r.value/m*100)+'%"></i></u><b>'+fmt(r.value)+'</b></div>').join('')}
+function qaRender(d){
+ const pct=d.total?Math.round(d.explained/d.total*100):0;
+ const tiles=[['Total questions',d.total,'#169bd6',fmt(d.archived)+' archived'],['MCQs',d.mcq,'#8b5fd6',d.total?Math.round(d.mcq/d.total*100)+'%':'0%'],['Coding',d.coding,'#2bb583',d.total?Math.round(d.coding/d.total*100)+'%':'0%'],['Descriptive',d.descriptive,'#f0a93b',d.total?Math.round(d.descriptive/d.total*100)+'%':'0%'],['With explanation',d.explained,'#d9573b',pct+'%']];
+ el('qaTiles').innerHTML=tiles.map(t=>'<div class="qtile" style="--c:'+t[2]+'"><span>'+t[0]+'</span><b>'+fmt(t[1])+'</b><i>'+t[3]+'</i></div>').join('');
+ const dc={easy:'#2bb583',medium:'#f0a93b',hard:'#d9573b',unspecified:'#9fb2c0'};
+ const mm=Math.max(1,...d.months.map(m=>m.value));
+ el('qaPanels').innerHTML='<div class="qpanel"><h4>Difficulty</h4>'+qaBars(d.difficulty,r=>dc[r.label])+'</div>'+
+  '<div class="qpanel"><h4>Top subjects <small>('+fmt(d.subjectCount)+' total)</small></h4>'+qaBars(d.subjects,()=>'#169bd6')+'</div>'+
+  '<div class="qpanel"><h4>Added per month</h4><div class="qcols">'+d.months.map(m=>'<div title="'+esc(m.label)+': '+m.value+'"><span>'+fmt(m.value)+'</span><i style="height:'+Math.max(3,m.value/mm*92)+'px"></i><span>'+esc(m.label.slice(5))+'</span></div>').join('')+'</div></div>';
 }
-function qbReset(){qbChecked=null;qbRev++;el('qbResult').hidden=true;el('qbResult').replaceChildren();el('qbFile').value='';el('qbDropTitle').textContent='Drop a ZIP here';el('qbDropMeta').textContent='or click to choose one';qbSync()}
-el('qbCoding').onclick=()=>qbSetKind('coding');el('qbMcq').onclick=()=>qbSetKind('mcq');
-el('qbTpl').onclick=async e=>{e.pqbReventDefault();const r=await fetch(base+'/studio/api/qbank/template/mcq',{headers:await auth()});const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mcq-template.xlsx';a.click()};
+let qaTimer=null;
+function qaBuilding(d){
+ const sec=d.elapsed||0;
+ el('qaTiles').innerHTML='<div class="qload"><div class="qring"></div><div><b>Reading the question bank</b><span>'+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+'</span></div><div class="qtrack"><i></i></div></div>';
+ el('qaPanels').replaceChildren();
+}
+async function qaLoad(force){
+ clearTimeout(qaTimer);
+ try{
+  const d=await api('/studio/api/qbank/analytics'+(force?'?refresh=true':''));
+  if(d.error&&!d.ready){el('qaTiles').innerHTML='<div class="err-box" style="grid-column:1/-1">'+esc(d.error)+'</div>';return}
+  if(d.ready){qaRender(d);qaLoaded=true;el('qaRefresh').classList.toggle('spin',!!d.building)}else qaBuilding(d);
+  if(d.building)qaTimer=setTimeout(()=>{if(!el('qbank').hidden)qaLoad(false)},3000);
+ }catch(e){el('qaTiles').innerHTML='<div class="err-box" style="grid-column:1/-1">'+esc(e.message)+'</div>'}
+}
+el('qaRefresh').onclick=()=>qaLoad(true);
+/* ---------- upload ---------- */
+function qbReset(){qbChecked=null;qbRev++;el('qbResult').hidden=true;el('qbResult').replaceChildren();el('qbFile').value='';el('qbDropTitle').textContent='Drop an .xlsx here';el('qbDropMeta').textContent='or click to choose one';qbSync()}
 function qbSync(){
  const bad=qbChecked&&qbChecked.invalid>0,n=qbChecked?(el('qbUpdate').checked?qbChecked.valid:qbChecked.newQuestions):0;
  el('qbRun').disabled=qbBusy||!qbChecked||bad||!qbChecked.valid||(!n);
  el('qbRun').textContent=qbBusy?'Uploading…':!qbChecked?'Upload':bad?'Fix the problems first':n?'Upload '+n+(n===1?' question':' questions'):'Nothing new to upload';
 }
-let qbTax=null,qbTaxLoading=false;
-const qbOpts=(sel,items,blank)=>{sel.replaceChildren();const b=document.createElement('option');b.value='';b.textContent=blank;sel.append(b);for(const t of items){const o=document.createElement('option');o.value=t;o.textContent=t;sel.append(o)}};
-async function qbLoadTax(){
- if(qbTax||qbTaxLoading)return;qbTaxLoading=true;
- try{qbTax=(await api('/studio/api/qbank/taxonomy')).subjects;qbOpts(el('qbSubject'),qbTax.map(s=>s.title),'Choose a subject');const last=localStorage.getItem('qbSubject');if(last&&qbTax.some(s=>s.title===last)){el('qbSubject').value=last;qbPickSubject()}}
- catch(e){el('qbSubject').innerHTML='<option value="">Could not load the taxonomy. Reload the page.</option>'}
- qbTaxLoading=false;
-}
-function qbPickSubject(){const s=qbTax&&qbTax.find(x=>x.title===el('qbSubject').value);el('qbTopic').disabled=!s;qbOpts(el('qbTopic'),s?s.topics.map(t=>t.title):[],s?'Choose a topic':'Choose a subject first');el('qbSubtopic').disabled=true;qbOpts(el('qbSubtopic'),[],'Choose a topic first')}
-function qbPickTopicKeep(){const keep=el('qbSubtopic').value;qbPickTopic();el('qbSubtopic').value=keep}
-function qbPickTopic(){const s=qbTax&&qbTax.find(x=>x.title===el('qbSubject').value),t=s&&s.topics.find(x=>x.title===el('qbTopic').value);el('qbSubtopic').disabled=!t;qbOpts(el('qbSubtopic'),t?t.subTopics:[],t?(qbKind==='coding'?'Match each folder name':'Use the sheet'):'Choose a topic first')}
-el('qbSubject').onchange=()=>{localStorage.setItem('qbSubject',el('qbSubject').value);qbPickSubject();qbReCheck()};
-el('qbTopic').onchange=()=>{qbPickTopic();qbReCheck()};
-el('qbSubtopic').onchange=qbReCheck;
-function qbReCheck(){if(el('qbFile').files[0]&&el('qbSubject').value&&el('qbTopic').value)qbCheck();else qbSync()}
 el('qbUpdate').onchange=qbSync;
-['dragover','dragenter'].forEach(t=>el('qbDrop').addEventListener(t,e=>{e.pqbReventDefault();el('qbDrop').classList.add('over')}));
-['dragleave','drop'].forEach(t=>el('qbDrop').addEventListener(t,e=>{e.pqbReventDefault();el('qbDrop').classList.remove('over')}));
+['dragover','dragenter'].forEach(t=>el('qbDrop').addEventListener(t,e=>{e.preventDefault();el('qbDrop').classList.add('over')}));
+['dragleave','drop'].forEach(t=>el('qbDrop').addEventListener(t,e=>{e.preventDefault();el('qbDrop').classList.remove('over')}));
 el('qbDrop').addEventListener('drop',e=>{if(e.dataTransfer.files[0]){el('qbFile').files=e.dataTransfer.files;qbCheck()}});
 el('qbFile').onchange=qbCheck;
-function qbForm(){const f=new FormData();f.append('file',el('qbFile').files[0]);f.append('subject',el('qbSubject').value);f.append('topic',el('qbTopic').value);f.append('subtopic',el('qbSubtopic').value);f.append('update',el('qbUpdate').checked?'true':'false');return f}
+function qbForm(){const f=new FormData();f.append('file',el('qbFile').files[0]);f.append('update',el('qbUpdate').checked?'true':'false');return f}
+function qbStepper(){return '<div class="qsteps" id="qbSteps">'+QSTEPS.map((s,i)=>'<div class="qs" data-s="'+s[0]+'"><span class="dot">'+(i+1)+'</span>'+s[1]+'</div>').join('')+'</div>'}
+function qbStage(id,state){const n=document.querySelector('#qbSteps [data-s="'+id+'"]');if(!n)return;n.className='qs '+state;n.querySelector('.dot').textContent=state==='done'?'✓':state==='fail'?'!':QSTEPS.findIndex(s=>s[0]===id)+1}
 async function qbCheck(){
  const file=el('qbFile').files[0];if(!file)return;const id=++qbRev;qbChecked=null;qbSync();
- if(!el('qbSubject').value||!el('qbTopic').value){el('qbDropTitle').textContent=file.name;el('qbDropMeta').textContent='choose a subject and topic to check it';const b=el('qbResult');b.hidden=false;b.innerHTML='<div class="hint">Choose a subject and a topic above. The ZIP is checked as soon as both are set.</div>';return}
- el('qbDropTitle').textContent=file.name;el('qbDropMeta').textContent=(file.size/1048576).toFixed(1)+' MB · checking…';
- const box=el('qbResult');box.hidden=false;box.innerHTML='<div class="step">Checking the ZIP against ByteXL. The first check can take up to a minute…</div>';
+ el('qbDropTitle').textContent=file.name;el('qbDropMeta').textContent=(file.size/1024).toFixed(0)+' KB';
+ const box=el('qbResult');box.hidden=false;box.innerHTML=qbStepper().replace('class="qs"','class="qs active"')+'<div class="qshim"></div>';
  try{
-  const res=await fetch(base+'/studio/api/qbank/'+qbKind+'/check',{method:'POST',body:qbForm(),headers:await auth()});
-  const d=await res.json().catch(()=>({}));if(!res.ok)throw Error(typeof d.detail==='string'?d.detail:'The ZIP could not be qbChecked');
-  if(id!==qbRev)return;qbChecked=d;el('qbDropMeta').textContent=d.files+' questions found';qbRenderCheck(d);
+  const res=await fetch(base+'/studio/api/qbank/check',{method:'POST',body:qbForm(),headers:await auth()});
+  const d=await res.json().catch(()=>({}));if(!res.ok)throw Error(typeof d.detail==='string'?d.detail:'The workbook could not be checked');
+  if(id!==qbRev)return;qbChecked=d;el('qbDropMeta').textContent=d.files+' questions · '+d.mcq+' MCQ · '+d.coding+' coding';qbRenderCheck(d);
  }catch(e){if(id!==qbRev)return;el('qbDropMeta').textContent='could not check';box.innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}
  qbSync();
 }
 function qbRenderCheck(d){
  const box=el('qbResult');
  let h='<div class="sum"><div class="stat"><b>'+d.files+'</b><span>Questions found</span></div><div class="stat new"><b>'+d.newQuestions+'</b><span>New</span></div><div class="stat ex"><b>'+d.existing+'</b><span>Already on ByteXL</span></div><div class="stat '+(d.invalid?'bad':'')+'"><b>'+d.invalid+'</b><span>With problems</span></div></div>';
- if(d.note)h+='<div class="hint">'+esc(d.note)+'</div>';
+ if(d.note)h+='<div class="hintx">'+esc(d.note)+'</div>';
  h+='<div class="list">';let last=null;
  for(const i of d.items){const g=i.folder||'';if(g!==last){last=g;if(g)h+='<div class="grp">'+esc(g)+'</div>'}
   const tag=i.status==='error'?'<span class="tag t-err">Problem</span>':i.status==='exists'?'<span class="tag t-ex">On ByteXL</span>':'<span class="tag t-new">New</span>';
-  h+='<div class="row '+(i.status==='error'?'err':'')+'"><b title="'+esc(i.title||i.file)+'">'+esc(i.title||i.file)+'</b>'+(i.difficulty?'<span class="tag t-dif">'+esc(i.difficulty)+'</span>':'')+tag+(i.problems&&i.problems.length?'<div class="why">'+i.problems.map(esc).join('<br>')+'</div>':'')+'</div>'}
+  h+='<div class="row '+(i.status==='error'?'err':'')+'"><b title="'+esc(i.title)+'">'+esc(i.title)+'</b><span class="tag t-dif">row '+i.row+'</span>'+(i.difficulty?'<span class="tag t-dif">'+esc(i.difficulty)+'</span>':'')+tag+(i.problems&&i.problems.length?'<div class="why">'+i.problems.map(esc).join('<br>')+'</div>':'')+'</div>'}
  box.innerHTML=h+'</div>';
 }
 el('qbRun').onclick=async()=>{
  if(qbBusy||!qbChecked)return;qbBusy=true;qbSync();const box=el('qbResult');
- box.innerHTML='<div class="meters" id="qbMeters"></div><div class="step" id="qbStep">Starting…</div>';
- const meters={};
- const meter=r=>meters[r]||(()=>{const d=document.createElement('div');d.className='meter';d.innerHTML='<div class="t"><span>'+(r==='images'?'Images':'Questions')+'</span><span>0 / 0</span></div><div class="b"><i></i></div>';el('qbMeters').append(d);return meters[r]={d,total:0,done:0}})();
- const draw=m=>{m.d.querySelectorAll('.t span')[1].textContent=m.done+' / '+m.total;m.d.querySelector('i').style.width=(m.total?Math.min(100,m.done/m.total*100):0)+'%'};
- let result=null,failure='';
+ box.innerHTML=qbStepper()+'<div class="meters"><div class="meter" id="qbMeter"><div class="t"><span>Questions</span><b>0 / 0</b></div><div class="b"><i></i></div></div></div><div class="step" id="qbStep">&nbsp;</div>';
+ let total=0,done=0,result=null,failure='';
+ const draw=()=>{const m=el('qbMeter');m.querySelector('.t b').textContent=done+' / '+total+(total?' · '+Math.round(done/total*100)+'%':'');m.querySelector('i').style.width=(total?Math.min(100,done/total*100):0)+'%'};
  try{
-  const res=await fetch(base+'/studio/api/qbank/'+qbKind+'/upload',{method:'POST',body:qbForm(),headers:await auth()});
+  const res=await fetch(base+'/studio/api/qbank/upload',{method:'POST',body:qbForm(),headers:await auth()});
   if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(typeof d.detail==='string'?d.detail:'Upload failed')}
   const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
-  for(;;){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});let nl;
+  for(;;){const{value,done:end}=await reader.read();if(end)break;buf+=dec.decode(value,{stream:true});let nl;
    while((nl=buf.indexOf('\n'))>=0){const line=buf.slice(0,nl).trim();buf=buf.slice(nl+1);if(!line)continue;const ev=JSON.parse(line);
-    if(ev.kind==='step')el('qbStep').textContent=ev.message;
-    else if(ev.kind==='tally'){const m=meter(ev.resource);m.total+=ev.total;draw(m)}
-    else if(ev.kind==='tick'&&ev.state!=='start'){const m=meter(ev.resource);if(ev.state==='done')m.done++;draw(m);el('qbStep').textContent=ev.label}
+    if(ev.kind==='stage')qbStage(ev.id,ev.state);
+    else if(ev.kind==='tally'){total+=ev.total;draw()}
+    else if(ev.kind==='tick'){if(ev.state==='done')done++;draw();el('qbStep').textContent=ev.label}
     else if(ev.kind==='error')failure=ev.reason;else if(ev.kind==='result')result=ev}}
  }catch(e){failure=e.message}
  qbBusy=false;
  if(result){
-  const parts=[];if(result.created)parts.push(result.created+' added');if(result.updated)parts.push(result.updated+' updated');if(result.skipped)parts.push(result.skipped+' already on ByteXL, left as they were');
-  let h='<div class="'+(result.failed?'err-box':'ok-box')+'">'+(result.failed?result.failed+' could not be uploaded. ':'Done. ')+esc(parts.join(', '))+'.</div>';
+  const parts=[];if(result.created)parts.push(result.created+' added');if(result.updated)parts.push(result.updated+' updated');if(result.skipped)parts.push(result.skipped+' unchanged');
+  let h=qbStepperDone(result)+'<div class="'+(result.failed?'err-box':'ok-box')+'">'+(result.failed?result.failed+' failed. ':'')+esc(parts.join(' · '))+'</div>';
   if(result.problems.length)h+='<div class="list">'+result.problems.map(p=>'<div class="row err"><b>'+esc(p.title)+'</b><span class="tag t-err">Failed</span><div class="why">'+esc(p.reason)+'</div></div>').join('')+'</div>';
-  box.innerHTML=h;qbChecked=null;el('qbFile').value='';el('qbDropTitle').textContent='Drop a ZIP here';el('qbDropMeta').textContent='or click to choose one';
- }else box.insertAdjacentHTML('beforeend','<div class="err-box">'+esc(failure||'The upload stopped. Check the ZIP again, then retry. Finished questions are not repeated.')+'</div>');
+  box.innerHTML=h;qbChecked=null;el('qbFile').value='';el('qbDropTitle').textContent='Drop an .xlsx here';el('qbDropMeta').textContent='or click to choose one';
+  qaLoad(true);
+ }else{box.insertAdjacentHTML('beforeend','<div class="err-box">'+esc(failure||'The upload stopped.')+'</div>');const cur=document.querySelector('#qbSteps .active');if(cur)qbStage(cur.dataset.s,'fail')}
  qbSync();
 };
+function qbStepperDone(r){return '<div class="qsteps">'+QSTEPS.map(s=>'<div class="qs '+(s[0]==='upload'&&r.failed?'fail':'done')+'"><span class="dot">'+(s[0]==='upload'&&r.failed?'!':'✓')+'</span>'+s[1]+'</div>').join('')+'</div>'}
 
-function setMode(m){const bank=m==="bank";el("qbank").hidden=!bank;document.querySelector(".card.sync").hidden=bank;if(bank)qbLoadTax();el("modeSync").classList.toggle("on",!bank);el("modeBank").classList.toggle("on",bank)}
+function setMode(m){const bank=m==="bank";el("qbank").hidden=!bank;document.querySelector(".card.sync").hidden=bank;document.querySelector(".main").classList.toggle("bank",bank);if(bank&&!qaLoaded)qaLoad();el("modeSync").classList.toggle("on",!bank);el("modeBank").classList.toggle("on",bank)}
 el("modeSync").onclick=()=>setMode("sync");el("modeBank").onclick=()=>setMode("bank");
-qbSetKind('coding');boot();
+boot();
 </script></html>

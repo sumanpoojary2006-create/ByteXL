@@ -52,3 +52,12 @@ You keep one ZIP per course. Drop it in, check the plan, press Sync. The studio 
 - **Failed to fetch:** the server was waking up or restarting; refresh and try again.
 - **Sync stopped part-way:** press Sync again.
 - Send Suman a screenshot of the red message.
+
+## Question bank (no course needed)
+
+1. Click **Question bank** at the top. The numbers across the whole bank (total, MCQs, coding, descriptive, difficulty, subjects, per month) show first. The first load can take about a minute.
+2. Download the **MCQ template** or the **Coding template**. They use the same columns as the course workbook.
+3. Fill the rows. Pick `subjects`, `topics` and `subTopics` from the drop-downs; they come from the ByteXL taxonomy.
+4. Drop the `.xlsx`. Every row is checked and marked New, On ByteXL or Problem, with the row number and reason.
+5. Press **Upload**. Four steps (Read, Taxonomy, Compare, Upload) light up and a meter counts the questions.
+6. A title already on ByteXL is skipped unless **Update existing** is ticked.

@@ -26,6 +26,18 @@ code{background:#eef3f7;border-radius:6px;padding:1px 6px;font-size:13px}
 <tr><td><code>courseTitle</code></td><td>Identifies the course and its reading series. Keep it the same on every upload.</td></tr>
 <tr><td><code>testPrefix</code></td><td>Starts the names of Set 1 tests: <code>Prefix - Quiz - Topic</code> or <code>Prefix - Lab - Topic</code>.</td></tr>
 <tr><td><code>buildCourse</code></td><td>TRUE builds or updates the course page. Leave FALSE while readings or tests are unfinished.</td></tr></table></div>
+<h2>Question bank</h2><div class="card"><table>
+<tr><th>Topic</th><th>How it works</th></tr>
+<tr><td><b>What it is</b></td><td>Switch to Question bank at the top. It uploads MCQs and coding questions on their own, not linked to any course. Add them to tests or courses later.</td></tr>
+<tr><td><b>Templates</b></td><td>Download the MCQ template or the Coding template. Each is the same sheet the course workbook uses, so the columns are identical.</td></tr>
+<tr><td><b>One workbook</b></td><td>Upload one .xlsx. A sheet named <code>MCQs</code>, a sheet named <code>Coding</code>, or both can be in it. The ZIP is no longer used.</td></tr>
+<tr><td><b>Taxonomy</b></td><td>Fill <code>subjects</code>, <code>topics</code> and <code>subTopics</code> by picking from the drop-downs, which come from the ByteXL taxonomy (the Platform taxonomy sheet lists every valid combination). Anything not on ByteXL is flagged and nothing uploads until it is fixed.</td></tr>
+<tr><td><b>MCQ columns</b></td><td><code>answer</code> is 1, 2, 3, 4 or the exact option text. Write images as links to pictures already hosted on ByteXL, using Markdown image syntax.</td></tr>
+<tr><td><b>Coding columns</b></td><td>Test cases are <code>testcase1_input</code>, <code>testcase1_output</code> and so on. The first two cases are public, the rest are private. Add <code>solution_</code> and <code>preloadCode_</code> columns per language.</td></tr>
+<tr><td><b>Check first</b></td><td>As soon as the file is chosen, every row is checked and marked New, On ByteXL or Problem, with the row number and the reason.</td></tr>
+<tr><td><b>Existing questions</b></td><td>A title already on ByteXL is skipped. Tick Update existing to overwrite it.</td></tr>
+<tr><td><b>Progress</b></td><td>Four steps run in order: Read, Taxonomy, Compare, Upload. The question meter shows how many are done.</td></tr>
+<tr><td><b>Analytics</b></td><td>The top of the page counts the whole question bank: total, MCQs, coding, descriptive, archived, difficulty, top subjects and questions added per month. The first load can take about a minute; Refresh reloads it.</td></tr></table></div>
 <h2>Good to know</h2><div class="card"><table>
 <tr><td><b>Change a reading later</b></td><td>Edit the file and upload the ZIP again. Only that reading is updated and lesson order is kept.</td></tr>
 <tr><td><b>Force everything</b></td><td>The gear on the sync card has Re-upload everything, which ignores the unchanged check.</td></tr>
