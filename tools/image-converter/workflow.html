@@ -242,7 +242,14 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
 .pnav a i{font-style:normal;background:#f0a93b;color:#fff;border-radius:99px;padding:0 7px;font-size:11px;font-weight:700}
 .pview{background:#fff;border:1px solid #e3edf4;border-radius:16px;padding:18px 22px;line-height:1.65;overflow-wrap:anywhere}.pview h1,.pview h2,.pview h3{margin:.9em 0 .4em}.pview pre{background:#f4f8fb;border-radius:10px;padding:12px;overflow:auto;font-size:12.5px}.pview code{background:#eef3f7;border-radius:5px;padding:1px 5px}.pview pre code{background:none;padding:0}.pview img{max-width:100%;border-radius:10px}
 .popt{border:1px solid #e3edf4;border-radius:10px;padding:8px 12px;margin:6px 0}.popt.good{background:#e4f6ee;border-color:#9fd9c0}
-.pcm{margin-top:14px;display:grid;gap:8px}.pc{border:1px solid #e3edf4;border-radius:12px;padding:10px 12px;font-size:13px;background:#fbfdff}.pc.done{opacity:.6}.pc.rep{margin-left:22px;background:#f7fafc}.pc .q{border-left:3px solid #f0a93b;padding-left:8px;color:#6f8594;margin:4px 0;font-style:italic}.pc small{color:#7d92a1}
+.pcm{margin-top:14px;display:grid;gap:8px}.pc{border:1px solid #e3edf4;border-radius:12px;padding:10px 12px;font-size:13px;background:#fbfdff}.pc.done{opacity:.6}.pc.rep{margin-left:22px;background:#f7fafc}.pc .q{border-left:3px solid #f0a93b;padding-left:8px;color:#6f8594;margin:4px 0;font-style:italic}.pc small{color:#7d92a1}.pc[data-cid]{cursor:default}.pc.focus{border-color:#f0a93b;box-shadow:0 0 0 3px #fdeccb}
+.pwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}.pwrap .pcm{margin-top:0;position:sticky;top:8px}
+@media(max-width:1180px){.pwrap{grid-template-columns:minmax(0,1fr)}.pwrap .pcm{position:static;margin-top:14px}}
+mark.pcmark{background:#ffe9a8;border-radius:4px;padding:1px 0;cursor:pointer;color:inherit}mark.pcmark.done{background:#e8eef3}mark.pcmark.focus{background:#ffd25e}
+#prSelBtn{position:fixed;z-index:60;border:0;border-radius:999px;padding:8px 14px;background:#2f7fc4;color:#fff;font:600 13px inherit;box-shadow:0 6px 18px rgba(40,80,120,.3);cursor:pointer}
+#prPop{position:fixed;z-index:61;width:330px;background:#fff;border:1px solid #d6e3ee;border-radius:16px;padding:12px;box-shadow:0 12px 32px rgba(40,80,120,.25);display:grid;gap:8px}
+#prPop .pq{border-left:3px solid #f0a93b;padding-left:8px;color:#6f8594;font-style:italic;font-size:12.5px;max-height:60px;overflow:hidden}
+#prPop textarea{border:1px solid #d6e3ee;border-radius:10px;padding:8px;font:inherit;resize:vertical}#prPop .pa{display:flex;gap:8px;justify-content:flex-end}#prPop .pe{color:#b3402a;font-size:12px}
 .pcm form{display:flex;gap:8px}.pcm input{flex:1;border:1px solid #cfe0ec;border-radius:10px;padding:8px 10px;font:13px -apple-system,sans-serif}
 .phist{font-size:12px;color:#7d92a1;display:grid;gap:3px;margin-top:6px}
 @media(max-width:900px){.prgrid,.pbody{grid-template-columns:1fr}}
@@ -788,13 +795,13 @@ function prRender(){
   else if(it.type==='coding')view+='<small>'+esc(it.taxonomy||'')+' · '+esc(it.difficulty||'')+' · '+esc(it.languages.join(', '))+'</small>'+mdHtml(it.markdown)+'<p><b>Test cases</b></p>'+it.cases.map((c,n)=>'<div class="popt"><small>Case '+(n+1)+' · '+c.visibility+'</small><pre><code>'+esc(c.input)+'</code></pre><pre><code>'+esc(c.output)+'</code></pre></div>').join('')+Object.entries(it.solutions).map(([l,c])=>'<p><b>Solution ('+esc(l)+')</b></p><pre><code>'+esc(c)+'</code></pre>').join('')+(it.explanation?'<p><b>Explanation</b></p>'+mdHtml(it.explanation):'');
   else view+='<p>'+esc(it.destination)+' test · '+(it.minutes||'')+' min</p><ol>'+it.questions.map(q=>'<li>'+esc(q)+'</li>').join('')+'</ol>'}
  const key=prSel==='_overall'?'':prSel,mine=r.comments.filter(c=>c.item===key&&c.version===prVer),tops=mine.filter(c=>!c.parent);
- const cm=tops.map(c=>{const reps=mine.filter(x=>x.parent===c.id);return '<div class="pc'+(c.done?' done':'')+'"><b>'+esc(c.by)+'</b> <small>'+(c.role==='reviewer'?'Manager':'Lead')+' · '+new Date(c.at).toLocaleString()+'</small>'+(c.quote?'<div class="q">'+esc(c.quote)+'</div>':'')+'<div>'+esc(c.text)+'</div><div><button class="ghost" data-done="'+c.id+'" data-v="'+(c.done?0:1)+'">'+(c.done?'Reopen':mgr?'Resolve':'Mark done')+'</button> <button class="ghost" data-reply="'+c.id+'">Reply</button></div></div>'+reps.map(x=>'<div class="pc rep"><b>'+esc(x.by)+'</b> <small>'+new Date(x.at).toLocaleString()+'</small><div>'+esc(x.text)+'</div></div>').join('')}).join('');
+ const cm=tops.map(c=>{const reps=mine.filter(x=>x.parent===c.id);return '<div class="pc'+(c.done?' done':'')+'" data-cid="'+c.id+'"><b>'+esc(c.by)+'</b> <small>'+(c.role==='reviewer'?'Manager':'Lead')+' · '+new Date(c.at).toLocaleString()+'</small>'+(c.quote?'<div class="q">'+esc(c.quote)+'</div>':'')+'<div>'+esc(c.text)+'</div><div><button class="ghost" data-done="'+c.id+'" data-v="'+(c.done?0:1)+'">'+(c.done?'Reopen':mgr?'Resolve':'Mark done')+'</button> <button class="ghost" data-reply="'+c.id+'">Reply</button></div></div>'+reps.map(x=>'<div class="pc rep"><b>'+esc(x.by)+'</b> <small>'+new Date(x.at).toLocaleString()+'</small><div>'+esc(x.text)+'</div></div>').join('')}).join('');
  const live=r.status!=='Published'&&prVer===r.version;
  let bar='';
  if(mgr&&r.status==='Under Review')bar='<div class="pbar"><textarea id="prNote" rows="2" placeholder="Note to the content lead"></textarea><button class="warn" id="prChg">Request changes</button><button class="ok" id="prOk">Approve v'+r.version+'</button></div>';
  else if(!mgr&&r.status!=='Published')bar='<div class="pbar">'+((r.status==='Open'||r.status==='Changes Requested')?'<button class="ok" id="prSendNow">'+(r.status==='Open'?'Send for review':'Send back for review')+'</button>':'')+'<label class="ghost">Send new version<input id="prNew" type="file" accept=".zip,.xlsx" hidden></label>'+(r.status==='Approved'?'<button class="ok" id="prPub">Publish approved v'+r.approvedVersion+'</button>':'')+'</div>';
  el('prMain').innerHTML='<button class="pback" id="prBk">← Reviews</button><div class="phead"><h2>'+esc(r.title)+'</h2><div class="pctl"><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span>'+waitChip(rw)+'<input type="date" id="prDue" value="'+esc(r.due||'')+'" title="Due date"'+(r.status==='Published'?' disabled':'')+'> <select id="prV">'+r.versions.map(v=>'<option value="'+v.number+'"'+(v.number===prVer?' selected':'')+'>Version '+v.number+'</option>').join('')+'</select><button class="ghost" id="prDl" title="Download this version">↓</button></div></div>'+bar+
-  '<div class="pbody"><div class="pnav">'+nav+'</div><div><div class="pview" id="prView">'+view+'</div><div class="pcm">'+cm+(live?'<form id="prForm"><input id="prText" placeholder="'+(it&&prSel!=='_overall'?'Comment on this '+(it.type==='mcq'||it.type==='coding'?'question':it.type):'Comment on the whole package')+'" maxlength="4000"><button class="btn" id="prAdd">Comment</button></form>':'')+'<div id="prErr"></div></div></div></div>';
+  '<div class="pbody"><div class="pnav">'+nav+'</div><div class="pwrap"><div class="pview" id="prView">'+view+'</div><div class="pcm">'+cm+(live?'<form id="prForm"><input id="prText" placeholder="'+(it&&prSel!=='_overall'?'Comment on this '+(it.type==='mcq'||it.type==='coding'?'question':it.type):'Comment on the whole package')+'" maxlength="4000"><button class="btn" id="prAdd">Comment</button></form>':'')+'<div id="prErr"></div></div></div></div>';
  const M=el('prMain');M.querySelectorAll('.pnav a').forEach(a=>a.onclick=()=>{prSel=a.dataset.k;prRender()});
  el('prBk').onclick=prClose;
  el('prV').onchange=async()=>{prVer=+el('prV').value;prItems=null;await prDetail(true)};
@@ -811,6 +818,39 @@ function prRender(){
  if(el('prNew'))el('prNew').onchange=async()=>{const f=new FormData();f.append('file',el('prNew').files[0]);try{await post('/studio/api/packages/'+prCur+'/versions',null,f);prVer=0;prItems=null;await prDetail(true)}catch(x){fail(x)}};
  if(el('prPub'))el('prPub').onclick=prPublish;
  prLoadAssets(el('prView'));
+ prMarks(el('prView'),tops);prSelect(live,key);
+ M.querySelectorAll('.pc[data-cid]').forEach(c=>c.onclick=e=>{if(e.target.closest('button'))return;const m=el('prView').querySelector('mark[data-c="'+c.dataset.cid+'"]');if(m){m.scrollIntoView({block:'center',behavior:'smooth'});prFocus(c.dataset.cid)}});
+}
+function prFocus(id){const M=el('prMain');M.querySelectorAll('.focus').forEach(n=>n.classList.remove('focus'));M.querySelectorAll('[data-c="'+id+'"],.pc[data-cid="'+id+'"]').forEach(n=>n.classList.add('focus'))}
+function prMarks(root,comments){
+ for(const c of comments){
+  if(!c.quote)continue;
+  const want=c.quote.replace(/\s+/g,'');if(!want)continue;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];let flat='',map=[];
+  for(let n=w.nextNode();n;n=w.nextNode()){const t=n.nodeValue;for(let i=0;i<t.length;i++)if(!/\s/.test(t[i])){flat+=t[i];map.push([n,i])}nodes.push(n)}
+  const at=flat.indexOf(want);if(at<0)continue;
+  const seg=new Map();
+  for(let k=at;k<at+want.length;k++){const [n,i]=map[k],e=seg.get(n);if(e)e[1]=i+1;else seg.set(n,[i,i+1])}
+  for(const [n,[a,b]] of seg){const r=document.createRange();r.setStart(n,a);r.setEnd(n,b);const m=document.createElement('mark');m.className='pcmark'+(c.done?' done':'');m.dataset.c=c.id;m.onclick=()=>{prFocus(c.id);const card=el('prMain').querySelector('.pc[data-cid="'+c.id+'"]');if(card)card.scrollIntoView({block:'nearest',behavior:'smooth'})};try{r.surroundContents(m)}catch(x){}}
+ }
+}
+function prSelect(live,key){
+ let btn=el('prSelBtn');if(!btn){btn=document.createElement('button');btn.id='prSelBtn';btn.type='button';btn.textContent='💬 Comment';btn.hidden=true;document.body.appendChild(btn);
+  const pop=document.createElement('form');pop.id='prPop';pop.hidden=true;pop.innerHTML='<div class="pq"></div><textarea rows="3" maxlength="4000" placeholder="Comment"></textarea><div class="pa"><button type="button" class="ghost" id="prPopX">Cancel</button><button class="btn">Comment</button></div><div class="pe"></div>';document.body.appendChild(pop);
+  document.addEventListener('mousedown',e=>{if(!e.target.closest('#prSelBtn,#prPop'))btn.hidden=true;if(!e.target.closest('#prPop,#prSelBtn')&&!pop.hidden&&!pop.querySelector('textarea').value)pop.hidden=true});
+  pop.querySelector('#prPopX').onclick=()=>{pop.hidden=true};
+ }
+ const pop=el('prPop');btn.hidden=true;pop.hidden=true;
+ const view=el('prView');if(!live||!view)return;
+ view.onmouseup=view.onkeyup=()=>setTimeout(()=>{
+  const sel=getSelection();if(!sel||sel.isCollapsed||!sel.rangeCount){return}
+  const r=sel.getRangeAt(0);if(!view.contains(r.commonAncestorContainer))return;
+  const text=sel.toString().replace(/\s+/g,' ').trim();if(text.length<2)return;
+  const b=r.getBoundingClientRect();btn.style.top=Math.min(window.innerHeight-44,b.bottom+8)+'px';btn.style.left=Math.max(8,Math.min(window.innerWidth-120,b.left+b.width/2-50))+'px';btn.hidden=false;
+  btn.onmousedown=e=>e.preventDefault();
+  btn.onclick=()=>{btn.hidden=true;pop.querySelector('.pq').textContent=text.length>160?text.slice(0,157)+'...':text;const ta=pop.querySelector('textarea');ta.value='';pop.querySelector('.pe').textContent='';pop.style.top=Math.min(window.innerHeight-230,b.bottom+8)+'px';pop.style.left=Math.max(8,Math.min(window.innerWidth-340,b.left))+'px';pop.hidden=false;ta.focus();
+   pop.onsubmit=async e=>{e.preventDefault();const t=ta.value.trim();if(!t)return;try{await post('/studio/api/packages/'+prCur+'/comments',{text:t,item:key,version:prVer,quote:text.slice(0,600)});pop.hidden=true;getSelection().removeAllRanges();await prDetail(false)}catch(x){pop.querySelector('.pe').textContent=x.message}}};
+ },0);
 }
 async function prPublish(){
  try{
