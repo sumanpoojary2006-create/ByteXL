@@ -192,9 +192,13 @@ def same_title(a, b):
     return " ".join(str(a or "").split()).casefold() == " ".join(str(b or "").split()).casefold()
 
 
-async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=False, force=False, report=None, actor=""):
-    """Sync the ZIP to ByteXL. With dry=True nothing is written and `report` lists what would happen."""
+async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=False, force=False, report=None, actor="", editors=True):
+    """Sync the ZIP to ByteXL. With dry=True nothing is written and `report` lists what would happen.
+    editors=False leaves code blocks as plain code instead of turning them into OneCompiler editors."""
     manifest, files, taxonomy, questions, tests, unpacked = load(raw, selected)
+    if not editors:
+        for f in files:  # a different fingerprint, so switching the option re-syncs the lessons
+            f["hash"] += "|plain"
     stages = manifest["stages"]
     sections = manifest.get("sections", [])
     title = manifest["title"]
@@ -214,6 +218,24 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
     if "course" in stages:
         total += len(sections) + 1
     activity("ZIP checked", total=total)
+    if hasattr(api, "published_tests_cached") and ("questions" in stages or tests or "course" in stages):
+        # The three big ByteXL lists download side by side instead of one after another.
+        titles = {q["title"] for q in questions} | {n for t in tests for n in t["questions"]}
+        loaders = []
+        if "questions" in stages or tests:
+            loaders.append(lambda: api.published_questions_named(titles))
+        if tests or "course" in stages:
+            loaders.append(lambda: api.published_tests_cached())
+        if "course" in stages:
+            loaders.append(lambda: api.courses_cached())
+        activity("Reading your questions, tests and courses from ByteXL at the same time")
+
+        def warm(loader):
+            try:
+                loader()
+            except Exception:
+                pass  # the real step below reports the error with context
+        await asyncio.get_running_loop().run_in_executor(None, contextvars.copy_context().run, lambda: pmap(warm, loaders, len(loaders)))
     for lesson in manifest.get("pendingLessons", []):
         note("reading", lesson["title"], "pending", (f"No file at {lesson['path']!r} in the ZIP yet. Add it (check the path for typos) and it will be picked up." if lesson["path"] else "No markdownPath given yet."), advance=0)
 
@@ -281,7 +303,7 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                 with zipfile.ZipFile(io.BytesIO(converted_bytes)) as archive:
                     for file in todo:
                         file["markdown"] = archive.read(file["path"]).decode()
-                        for match in re.finditer(r"(?m)^\x60{3}(python|java|javascript|cpp|c|sql)\s*\n([\s\S]*?)^\x60{3}[ \t]*$", file["markdown"]):
+                        for match in (re.finditer(r"(?m)^\x60{3}(python|java|javascript|cpp|c|sql)\s*\n([\s\S]*?)^\x60{3}[ \t]*$", file["markdown"]) if editors else []):
                             lang, code = match.groups()
                             jobs.append(dict(file=file, start=match.start(), end=match.end(), lang=lang,
                                              label=f"{PurePosixPath(file['path']).stem} · line {file['markdown'].count(chr(10), 0, match.start()) + 1}",
@@ -320,8 +342,10 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
 
         # ------------------------------------------------------------ taxonomy and questions
         known = {}
+        wanted_titles = {q["title"] for q in questions} | {n for t in tests for n in t["questions"]}
         if "questions" in stages:
-            for q in api.published_question_items():
+            activity("Looking up your questions on ByteXL (the biggest step, up to a minute the first time)")
+            for q in api.published_questions_named(wanted_titles):
                 name = q.get("title")
                 known[name] = None if name in known else q
             ledger_questions = ledger.get("questions", {})
@@ -383,12 +407,12 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
         existing = []
         if tests and not known and not dry:
             activity("Finding published questions for your tests")
-            for q in api.published_question_items():
+            for q in api.published_questions_named(wanted_titles):
                 name = q.get("title")
                 known[name] = None if name in known else q
         if tests or "course" in stages:
             activity("Loading published tests")
-            existing = api.published_test_items()
+            existing = api.published_tests_cached()
         ledger_tests = ledger.get("tests", {})
         prefix = str(manifest.get("testPrefix") or manifest["title"]).strip()
         qtype = {**{k: v.get("type") for k, v in known.items() if v}, **{q["title"]: q["type"] for q in questions}}
@@ -445,7 +469,8 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
             def node(name, **fields):
                 return {"_id": api.get_bytexl_id(), "title": name, **fields}
             course_hash = digest([title, sections])
-            courses = api.bytexl_get("/api/courses")
+            activity("Looking up your course on ByteXL")
+            courses = api.courses_cached()
             courses = courses if isinstance(courses, list) else listing(courses)
             current_course = None
             if ledger.get("courseId"):
@@ -528,4 +553,6 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
             for item in report:
                 counts[item["action"]] = counts.get(item["action"], 0) + 1
             sync_ledger.save(title, ledger, counts, by=actor)
+            if hasattr(api, "clear_list_cache"):
+                api.clear_list_cache()  # what was just written must be visible to the next check
     return report

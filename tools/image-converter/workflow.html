@@ -68,6 +68,7 @@ button:disabled{opacity:.5;cursor:default}
 .results{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:40;background:#fff;border-radius:14px;box-shadow:0 16px 44px #17364c33;padding:6px;max-height:270px;overflow:auto}
 .opt{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:9px;cursor:pointer;font-size:13px}.opt:hover,.opt.on{background:#e8f5ff}.opt b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.opt small{color:#7a8d99}.opt.none{color:#7a8d99;cursor:default}
 .mine{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:84px;gap:10px;align-content:start}
+.sw{display:flex;align-items:center;gap:10px;font-size:13px;color:#46606f;cursor:pointer;user-select:none;padding:0 4px}.sw input{position:absolute;opacity:0;pointer-events:none}.sw i{width:36px;height:20px;border-radius:99px;background:#c9d6df;position:relative;transition:.2s;flex:none}.sw i:after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:.2s}.sw input:checked+i{background:linear-gradient(100deg,#169bd6,#8b5fd6)}.sw input:checked+i:after{left:18px}.sw input:focus-visible+i{outline:2px solid #176faf;outline-offset:2px}.sw input:disabled+i{opacity:.5}
 .more{grid-column:1/-1;text-align:center;color:#6a8090;font-size:12.5px;padding:2px 0}
 .ct{border-radius:14px;padding:12px 14px;color:#fff;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;position:relative;border:3px solid transparent;overflow:hidden}
 .ct b{font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ct small{font-size:12px;opacity:.92}.ct .ck{position:absolute;right:10px;top:10px;width:22px;height:22px;border-radius:50%;background:#fff;color:#176faf;display:none;place-items:center;font-weight:800;font-size:13px}
@@ -132,6 +133,7 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
    <div class="find" id="find"><span class="mag">⌕</span><input id="search" type="search" placeholder="Search your courses" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="results"><button id="scope" type="button" title="Your courses or all courses">Mine</button><button id="clearTarget" type="button" hidden aria-label="Clear selection">×</button><div class="results" id="results" role="listbox" hidden></div></div>
    <div class="zone" id="zone">
     <label class="drop" id="drop"><svg viewBox="0 0 80 80" fill="none"><defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#169bd6"/><stop offset="1" stop-color="#8b5fd6"/></linearGradient></defs><rect x="6" y="6" width="68" height="68" rx="22" fill="url(#gr)" opacity=".14"/><path d="M40 54V26M28 38l12-12 12 12M26 58h28" stroke="url(#gr)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="dt"><strong id="filename">Drop ZIP</strong><span id="dropTarget">New course</span></div><input id="file" type="file" accept=".zip" aria-label="Choose ZIP"></label>
+    <label class="sw" id="swRow" title="Turn code blocks into runnable OneCompiler editors"><input type="checkbox" id="editors" checked><i></i><span>Convert code to OneCompiler editors</span></label>
     <div class="pill" id="pill" hidden><span id="pillName"></span><em class="t" id="pillMeta"></em></div>
     <div class="prog" id="prog" hidden><i id="progFill"></i><span><b id="progLabel">Syncing</b><b id="progPct">0%</b></span></div>
     <div class="mine" id="mine"></div>
@@ -314,14 +316,26 @@ function update(){
  const n=changed(items),nothing=ready&&planned&&!n&&!el('force').checked;
  el('run').disabled=busy||!ready||nothing;el('run').textContent=busy?'Syncing…':nothing?'Up to date':n&&planned?'Sync '+n+(n===1?' change':' changes'):'Sync';
 }
-function form(){const f=new FormData();f.append('file',el('file').files[0]);f.append('readingId',targetId);f.append('force',el('force').checked?'true':'false');return f}
+function form(){const f=new FormData();f.append('file',el('file').files[0]);f.append('readingId',targetId);f.append('force',el('force').checked?'true':'false');f.append('editors',el('editors').checked?'true':'false');return f}
 async function checkFile(){
  const id=++revision;ready=false;planned=false;items=[];mode='plan';current='';el('fail').hidden=true;el('act').hidden=true;el('run').classList.remove('done');renderCards();
  const file=el('file').files[0];if(!file){view('drop');update();return}
  el('pillName').textContent=file.name;el('pillMeta').textContent='checking…';checking=true;renderCards();view('plan');update();
  try{
-  const res=await fetch(base+'/packages/preview',{method:'POST',body:form(),headers:await auth()});const p=await res.json();
-  if(!res.ok)throw Error(typeof p.detail==='string'?p.detail:'The ZIP could not be checked');
+  const res=await fetch(base+'/packages/preview',{method:'POST',body:form(),headers:await auth()});
+  if(!res.ok){let d='The ZIP could not be checked';try{const j=await res.json();if(typeof j.detail==='string')d=j.detail}catch(_){}throw Error(d)}
+  const t0=Date.now();let step='Reading the ZIP',p=null;
+  const tick=setInterval(()=>{if(id===revision)el('pillMeta').textContent=step+' · '+Math.round((Date.now()-t0)/1000)+'s'},500);
+  try{
+   const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
+   for(;;){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});
+    let nl;while((nl=buf.indexOf('\n'))>=0){const line=buf.slice(0,nl).trim();buf=buf.slice(nl+1);if(!line)continue;const ev=JSON.parse(line);
+     if(ev.kind==='step')step=ev.message;
+     else if(ev.kind==='found'&&id===revision){step='Found '+ev.lessons+' readings, '+ev.questions+' questions. Comparing with ByteXL'}
+     else if(ev.kind==='error')throw Error(ev.reason);
+     else if(ev.kind==='result')p=ev}}
+  }finally{clearInterval(tick)}
+  if(!p)throw Error('The check stopped before it finished. Try again.');
   if(id!==revision)return;
   checking=false;planned=!!p.planned;items=p.items||[];ready=true;el('pillName').textContent=p.title||file.name;
   el('pillMeta').textContent=p.lastSync?'last synced '+new Date(p.lastSync).toLocaleDateString('en',{day:'numeric',month:'short'}):'first sync';
@@ -330,6 +344,8 @@ async function checkFile(){
  }catch(e){if(id===revision){checking=false;el('fail').hidden=false;el('fail').textContent=e.message;items=[];renderCards();view('plan');el('pillMeta').textContent='needs attention'}}
  update();
 }
+el('editors').checked=localStorage.getItem('studioEditors')!=='off';
+el('editors').onchange=()=>{localStorage.setItem('studioEditors',el('editors').checked?'on':'off');if(el('file').files[0])checkFile()};
 el('file').onchange=checkFile;el('force').onchange=()=>{if(el('file').files[0])checkFile();else update()};
 el('pill').onclick=()=>{if(!busy)el('file').click()};
 el('pill').style.cursor='pointer';
@@ -363,10 +379,10 @@ async function publish(){
 }
 el('run').onclick=async()=>{
  busy=true;items=[];mode='done';log=[];current='';el('fail').hidden=true;el('act').hidden=false;el('act').textContent='';el('progFill').style.width='0';el('progPct').textContent='0%';el('progLabel').textContent='Uploading';
- resetLive();el('file').disabled=el('search').disabled=el('scope').disabled=el('force').disabled=true;view('run');update();renderCards();
+ resetLive();el('file').disabled=el('search').disabled=el('scope').disabled=el('force').disabled=el('editors').disabled=true;view('run');update();renderCards();
  try{const data=await publish();items=data.report;mode='done';ready=false;el('run').classList.add('done');el('run').textContent='Synced ✓';showCompletion(data);loadMine(true)}
  catch(e){el('fail').hidden=false;el('fail').textContent=e.message+(e.event&&e.event.completed.length?'\n\nFinished before it stopped:\n'+e.event.completed.join('\n'):'');ready=false}
- finally{busy=false;el('act').hidden=true;el('prog').hidden=true;el('file').disabled=el('search').disabled=el('scope').disabled=el('force').disabled=false;el('file').value='';renderCards();renderDetails();view('plan');if(!el('run').classList.contains('done'))update();else el('run').disabled=true}
+ finally{busy=false;el('act').hidden=true;el('prog').hidden=true;el('file').disabled=el('search').disabled=el('scope').disabled=el('force').disabled=el('editors').disabled=false;el('file').value='';renderCards();renderDetails();view('plan');if(!el('run').classList.contains('done'))update();else el('run').disabled=true}
 };
 function saveLog(){const url=URL.createObjectURL(new Blob([log.join('\n')],{type:'text/plain'}));const a=document.createElement('a');a.href=url;a.download='sync-report.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 el('celebrationLog').onclick=saveLog;

@@ -71,3 +71,23 @@ def test_each_sync_is_recorded_against_the_signed_in_email(client, tmp_path):
     sync_ledger.save("Demo course", sync_ledger.empty("Demo course"), {"created": 2}, by="asha@example.com")
     assert studio.recent_syncs("asha@example.com")[0]["summary"] == {"created": 2}
     assert studio.recent_syncs("jai@example.com") == []
+
+
+def test_preview_streams_its_steps_and_honours_the_editor_switch(client, monkeypatch):
+    import json
+    import course_package
+    seen = {}
+
+    async def fake_run(api, raw, reading_id, progress, selected=None, owner=None, **kw):
+        seen.update(kw)
+        course_package.activity("Comparing lessons")
+        kw["report"].append(dict(stage="reading", title="Lesson", action="created", reason="New reading"))
+
+    monkeypatch.setattr(course_package, "run", fake_run)
+    zipped = open("packages/full.zip", "rb").read()
+    res = client.post("/packages/preview", headers=login("asha@example.com"), files={"file": ("full.zip", zipped)}, data={"editors": "false"})
+    events = [json.loads(line) for line in res.text.splitlines() if line]
+    kinds = [e["kind"] for e in events]
+    assert kinds[0] == "step" and "found" in kinds and kinds[-1] == "result"
+    assert events[-1]["planned"] is True and events[-1]["items"][0]["title"] == "Lesson"
+    assert seen["editors"] is False

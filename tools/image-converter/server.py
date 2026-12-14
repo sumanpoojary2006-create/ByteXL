@@ -946,6 +946,57 @@ def normalize_assessment_question_title(value: Any) -> str:
     return " ".join(str(value or "").split()).casefold()
 
 
+_LIST_CACHE: dict = {}
+_LIST_LOCK = threading.Lock()
+_LIST_GATES: dict = {}
+LIST_TTL = 300
+
+
+def clear_list_cache():
+    """Forget the remembered ByteXL lists; called after anything is written so the next check sees it."""
+    with _LIST_LOCK:
+        _LIST_CACHE.clear()
+
+
+def cached_list(key, build):
+    """Remember a big ByteXL list for a few minutes. One download per list at a time; others wait and reuse it."""
+    with _LIST_LOCK:
+        hit = _LIST_CACHE.get(key)
+        if hit and time.time() - hit[0] < LIST_TTL:
+            return hit[1]
+        gate = _LIST_GATES.setdefault(key, threading.Lock())
+    with gate:
+        with _LIST_LOCK:
+            hit = _LIST_CACHE.get(key)
+            if hit and time.time() - hit[0] < LIST_TTL:
+                return hit[1]
+        value = build()
+        with _LIST_LOCK:
+            _LIST_CACHE[key] = (time.time(), value)
+        return value
+
+
+def published_questions_named(titles) -> list[dict[str, Any]]:
+    """Only the published questions whose title is in `titles`, kept slim. Streams the 125k list, so memory stays small."""
+    wanted = frozenset(titles)
+
+    def build():
+        kept = []
+        for item in bytexl_stream_items("/api/questions?status=published&summaryScreen=true"):
+            if item.get("title") in wanted:
+                kept.append({k: item.get(k) for k in ("_id", "title", "type", "tags", "status") if k in item})
+        return kept
+    return cached_list(("questions", wanted), build)
+
+
+def published_tests_cached() -> list[dict[str, Any]]:
+    return cached_list(("tests",), lambda: list(bytexl_stream_items("/api/tests?builderListView=true")))
+
+
+def courses_cached() -> list[dict[str, Any]]:
+    return cached_list(("courses",), lambda: list(bytexl_stream_items("/api/courses")))
+
+
 def published_question_items() -> list[dict[str, Any]]:
     response = bytexl_get("/api/questions?status=published&summaryScreen=true")
     if isinstance(response, list):
@@ -3169,37 +3220,64 @@ async def package_run(file: UploadFile = File(...), readingId: str = Form(""), s
 
 
 @app.post("/packages/preview")
-async def package_preview(request: Request, file: UploadFile = File(...), stages: str = Form(""), readingId: str = Form(""), force: bool = Form(False)):
-    """Check the ZIP and say what a publish would create, update and skip."""
-    import sys
+async def package_preview(request: Request, file: UploadFile = File(...), stages: str = Form(""), readingId: str = Form(""), force: bool = Form(False), editors: bool = Form(True)):
+    """Check the ZIP and say what a publish would create, update and skip. Streams its steps so the page can show them."""
+    import asyncio
+    from queue import Queue
+    from threading import Thread
     import course_package
     import sync_ledger
     studio.actor(request)
     raw = await file.read()
     selected = stages.split(",") if stages else None
-    try:
-        manifest, files, rows, questions, tests = course_package.parse(raw, selected)
-    except Exception as exc:
-        raise HTTPException(400, f"Check the ZIP against the template. {exc}") from exc
-    result = {"title": manifest.get("title", ""), "stages": manifest["stages"], "lessons": len(files),
-              "taxonomyPaths": len(rows), "questions": len(questions), "tests": len(tests),
-              "chapters": len(manifest.get("sections", [])), "pending": len(manifest.get("pendingLessons", [])),
-              "lastSync": sync_ledger.last_sync(sync_ledger.load(manifest.get("title", "")))}
-    try:
+    events = Queue()
+
+    def check():
+        def step(message, advance=0, planned=None):
+            events.put(dict(kind="step", message=message))
+        token = course_package.reporter.set(step)
         try:
-            owner = package_uploader()
-        except Exception:
-            owner = None
-        report = []
-        await course_package.run(sys.modules[__name__], raw, readingId.strip(), [], selected, owner, dry=True, force=force, report=report)
-        result.update(planned=True, items=report, summary=summarize(report))
-    except Exception as exc:
-        result.update(planned=False, items=[], summary={}, planNote="Could not compare with ByteXL yet: " + str(getattr(exc, "detail", exc)))
-    return result
+            step("Reading the ZIP")
+            try:
+                manifest, files, rows, questions, tests = course_package.parse(raw, selected)
+            except Exception as exc:
+                events.put(dict(kind="error", status=400, reason=f"Check the ZIP against the template. {exc}"))
+                return
+            result = {"title": manifest.get("title", ""), "stages": manifest["stages"], "lessons": len(files),
+                      "taxonomyPaths": len(rows), "questions": len(questions), "tests": len(tests),
+                      "chapters": len(manifest.get("sections", [])), "pending": len(manifest.get("pendingLessons", [])),
+                      "lastSync": sync_ledger.last_sync(sync_ledger.load(manifest.get("title", "")))}
+            events.put(dict(kind="found", **result))
+            try:
+                step("Checking who owns this course on ByteXL")
+                try:
+                    owner = package_uploader()
+                except Exception:
+                    owner = None
+                report = []
+                asyncio.run(course_package.run(sys.modules[__name__], raw, readingId.strip(), [], selected, owner, dry=True, force=force, report=report, editors=editors))
+                result.update(planned=True, items=report, summary=summarize(report))
+            except Exception as exc:
+                result.update(planned=False, items=[], summary={}, planNote="Could not compare with ByteXL yet: " + str(getattr(exc, "detail", exc)))
+            events.put(dict(kind="result", **result))
+        except Exception as exc:
+            events.put(dict(kind="error", status=500, reason=str(getattr(exc, "detail", exc))))
+        finally:
+            course_package.reporter.reset(token)
+            events.put(None)
+
+    Thread(target=check, daemon=True).start()
+
+    def stream():
+        while (event := events.get()) is not None:
+            yield json.dumps(event) + "\n"
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no", "Content-Encoding": "identity"})
 
 
 @app.post("/packages/publish")
-async def publish_with_progress(request: Request, file: UploadFile = File(...), readingId: str = Form(""), stages: str = Form(""), uploaderId: str = Form(""), force: bool = Form(False)):
+async def publish_with_progress(request: Request, file: UploadFile = File(...), readingId: str = Form(""), stages: str = Form(""), uploaderId: str = Form(""), force: bool = Form(False), editors: bool = Form(True)):
     import asyncio
     from queue import Queue
     from threading import Thread
@@ -3232,7 +3310,7 @@ async def publish_with_progress(request: Request, file: UploadFile = File(...), 
         try:
             progress_report(current)
             selected = stages.split(",") if stages else None
-            asyncio.run(course_package.run(sys.modules[__name__], raw, readingId.strip(), completed, selected, owner, force=force, report=report, actor=signed_in))
+            asyncio.run(course_package.run(sys.modules[__name__], raw, readingId.strip(), completed, selected, owner, force=force, report=report, actor=signed_in, editors=editors))
             events.put(dict(kind="success", completed=completed, report=report, summary=summarize(report)))
         except Exception as exc:
             events.put(dict(kind="error", message=current, reason=str(getattr(exc, "detail", exc)), completed=completed, report=report))
