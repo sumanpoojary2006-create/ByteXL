@@ -211,6 +211,7 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
 .qb .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .qb .actions .go{flex:1;min-width:220px}
 .qb .drop{flex:none;height:auto;flex-direction:row}.qb .drop svg{display:none}
+.qbmode .no{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#dbe9f5;color:#176fae;font-size:11px;margin-right:7px}.qbmode .on .no{background:#ffffff40;color:#fff}
 .main.bank{grid-template-columns:minmax(0,1fr)}.main.bank .right{display:none}
 .pr{display:flex;flex-direction:column;padding:18px 20px;gap:14px;overflow:auto}.pr[hidden]{display:none!important}.pr h1.t{margin:0;font-size:22px;letter-spacing:-.5px}
 .pr .ghost{background:#fff;border:1px solid #cfe0ec;color:#176fae;box-shadow:none;padding:8px 14px;border-radius:12px;font-weight:600;cursor:pointer;font-size:14px}.pr .ghost:hover{background:#eef6fc}
@@ -305,7 +306,7 @@ mark.pcmark{background:#ffe9a8;border-radius:4px;padding:1px 0;cursor:pointer;co
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>
  <div id="authMount"></div><div id="authError" hidden></div></div></div>
 <div id="app" hidden>
- <div class="top"><span class="logo">byte<span>XL</span></span><div class="qbmode" role="tablist" aria-label="Section"><button id="modeSync" class="on" role="tab">Course sync</button><button id="modeBank" role="tab">Question bank</button><button id="modeReview" role="tab">Reviews</button></div><span class="sp"></span>
+ <div class="top"><span class="logo">byte<span>XL</span></span><div class="qbmode" role="tablist" aria-label="Section"><button id="modeReview" class="on" role="tab"><b class="no">1</b>Reviews</button><button id="modeSync" role="tab"><b class="no">2</b>Course sync</button><button id="modeBank" role="tab"><b class="no">3</b>Question bank</button></div><span class="sp"></span>
   <div class="me"><span class="av" id="avatar"></span><b id="meName"></b></div>
   <button class="overall" id="overallBtn">◔ Overall</button>
   <a class="icon" href="/workflow/guide" target="_blank" rel="noopener" title="How it works" aria-label="How it works">?</a>
@@ -372,7 +373,7 @@ function showError(m){el('authError').hidden=!m;el('authError').textContent=m||'
 async function enter(){
  try{user=await api('/studio/api/me')}catch(e){showError(e.message);devEmail='';sessionStorage.removeItem('studioEmail');return false}
  el('login').hidden=true;el('app').hidden=false;el('meName').textContent=user.name;el('avatar').textContent=user.name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
- loadMine();loadCatalog();return true;
+ setMode("review");loadMine();loadCatalog();return true;
 }
 async function boot(){
  if(location.protocol==='file:'){showError('Open Content Studio from its web address, not from the file. Start the platform and visit /workflow.');return}
