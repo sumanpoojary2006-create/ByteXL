@@ -1421,6 +1421,20 @@ def get_bytexl_id() -> str:
     raise HTTPException(502, f"Could not create a ByteXL id after 3 attempts: {detail}")
 
 
+def svg_to_png(data: bytes, width: int = 1600) -> Optional[bytes]:
+    """Rasterise an SVG to PNG; None when no rasteriser is installed or it fails."""
+    try:
+        import resvg_py
+    except ImportError:
+        return None
+    try:
+        out = resvg_py.svg_to_bytes(svg_string=data.decode("utf-8", "replace"), width=width)
+        out = bytes(out)
+        return out if out.startswith(b"\x89PNG") else None
+    except Exception:
+        return None
+
+
 def upload_to_s3(filename: str, data: bytes, subtype: str) -> str:
     token = get_upload_token()
     if not token:
@@ -3116,8 +3130,15 @@ async def convert(file: UploadFile = File(...)):
         img_data = src.read(img_path)
         parts = PurePosixPath(img_path).parts
         subtype = slugify(parts[-2]) if len(parts) >= 2 else "content"
+        name = PurePosixPath(img_path).name
+        if name.lower().endswith(".svg"):
+            # ByteXL stores every SVG as application/octet-stream, which browsers
+            # refuse to draw in <img>. A PNG renders everywhere, so send that.
+            png = svg_to_png(img_data)
+            if png:
+                img_data, name = png, name[:-4] + "-svg.png"
         try:
-            url = upload_to_s3(PurePosixPath(img_path).name, img_data, subtype)
+            url = upload_to_s3(name, img_data, subtype)
         except Exception:
             course_package.tick("images", PurePosixPath(img_path).name, "fail")
             raise

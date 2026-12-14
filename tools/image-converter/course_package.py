@@ -28,7 +28,7 @@ reporter = ContextVar("package_reporter", default=None)
 item_reporter = ContextVar("package_item_reporter", default=None)
 tick_reporter = ContextVar("package_tick_reporter", default=None)
 # Bump when the published form of a lesson changes (for example the code editor embed), so existing lessons are refreshed once.
-EDITOR_FORMAT = 2
+EDITOR_FORMAT = 3
 WORKERS = max(1, int(os.environ.get("SYNC_WORKERS", "8")))
 
 IMAGE_REF = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)|<img[^>]+src=[\"']([^\"']+)", re.I)
