@@ -316,8 +316,9 @@ function meterFor(res){
  el('meters').append(box);return meters[res]={box,total:0,done:0,fail:0};
 }
 function drawMeter(m){m.box.querySelectorAll('.t span')[1].textContent=m.done+' / '+m.total;m.box.querySelector('i').style.width=(m.total?Math.min(100,m.done/m.total*100):0)+'%';m.box.classList.toggle('bad',m.fail>0)}
-function onTally(ev){const m=meterFor(ev.resource);m.total+=ev.total;drawMeter(m)}
+function onTally(ev){if(!RES[ev.resource])return;const m=meterFor(ev.resource);m.total+=ev.total;drawMeter(m)}
 function onTick(ev){
+ if(!RES[ev.resource])return;
  const m=meterFor(ev.resource),key=ev.resource+'|'+ev.label,lane=el('lane');
  let row=jobs[key];
  if(ev.state==='start'){
