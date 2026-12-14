@@ -431,6 +431,8 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
         ledger_tests = ledger.get("tests", {})
         prefix = str(manifest.get("testPrefix") or manifest["title"]).strip()
         qtype = {**{k: v.get("type") for k, v in known.items() if v}, **{q["title"]: q["type"] for q in questions}}
+        if tests and not dry:
+            tally("tests", len(tests))
         for t in tests:
             pool = [known.get(name) for name in t["questions"]]
             if t["set"] == 1:
@@ -469,8 +471,8 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                     payload = {**current, **payload, "_id": test_id}
                 result = api.bytexl_post("/api/tests", payload)
                 test_id = (result.get("data", result) if isinstance(result, dict) else {}).get("_id") or test_id
-                tick("tests", t["title"])
             if not dry:
+                tick("tests", t["title"])  # built or skipped, either way this test is finished
                 ledger_tests[t["title"]] = h
                 if t["set"] == 1:
                     links[t["title"]] = test_id
