@@ -96,6 +96,7 @@ def build_board():
         return entry
 
     question_total = 0
+    kinds, levels, subjects, by_month = Counter(), Counter(), Counter(), Counter()
     for question in _fetch["stream"]("/api/questions?status=published&summaryScreen=true"):
         question_total += 1
         entry = person(question.get("createdBy"))
@@ -104,8 +105,13 @@ def build_board():
             entry["mcq"] += 1
         elif question.get("type") == "coding":
             entry["coding"] += 1
+        kinds[question.get("type") or "other"] += 1
+        levels[question.get("difficulty") or "unspecified"] += 1
+        for name in (question.get("subjects") or ["(no subject)"]):
+            subjects[str(name)] += 1
         if question.get("_id"):
             entry["months"][month_of(question["_id"])] += 1
+            by_month[month_of(question["_id"])] += 1
     for test in tests:
         person(test.get("createdBy"))["tests"] += 1
     series = listing(_fetch["get"]("/api/content/v2/list?pageSize=10000"))
@@ -121,10 +127,36 @@ def build_board():
         entry = people[(creator.get("_id") if isinstance(creator, dict) else creator) or "unattributed"]
         entry["courses"] += 1
     return dict(people=people, totals=dict(questions=question_total, courses=len(courses), tests=len(tests), readings=readings),
+                qbank=dict(kinds=dict(kinds), levels=dict(levels), subjects=dict(subjects), months=dict(by_month)),
                 builtAt=time.time(), asOf=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
 
 
+def quick_questions():
+    """The question-bank figures from the numbers already warmed for the dashboard, or None before they exist."""
+    with _lock:
+        data, at = _cache["data"], _cache["at"]
+    q = (data or {}).get("qbank")
+    if not q:
+        return None
+    kinds, levels, subjects = q["kinds"], q["levels"], q["subjects"]
+    total = sum(kinds.values())
+    months = sorted(q["months"])[-12:]
+    return dict(total=total, archived=None, mcq=kinds.get("multipleChoice", 0), coding=kinds.get("coding", 0), descriptive=kinds.get("descriptive", 0),
+                difficulty=[dict(label=k, value=levels.get(k, 0)) for k in ("easy", "medium", "hard", "unspecified")],
+                subjects=[dict(label=k, value=v) for k, v in sorted(subjects.items(), key=lambda kv: -kv[1])[:12]], subjectCount=len(subjects),
+                months=[dict(label=m, value=q["months"][m]) for m in months if m], explained=None,
+                generatedAt=data.get("asOf"), cached=True, ageSeconds=int(time.time() - at), quick=True)
+
+
 _refreshing = {"on": False}
+
+
+def is_refreshing():
+    return _refreshing["on"]
+
+
+def refresh_seconds():
+    return int(time.time() - _refreshing.get("since", time.time())) if _refreshing["on"] else 0
 
 
 def refresh_in_background():
@@ -140,6 +172,7 @@ def refresh_in_background():
             _refreshing["on"] = False
     if not _refreshing["on"]:
         _refreshing["on"] = True
+        _refreshing["since"] = time.time()
         threading.Thread(target=work, daemon=True).start()
 
 

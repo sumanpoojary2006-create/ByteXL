@@ -5,7 +5,6 @@ exactly like the course workbook so the same columns work in both places. Subjec
 sub-topic are checked against the ByteXL taxonomy before anything is written.
 """
 import io
-import calendar
 import json
 import posixpath
 import re
@@ -245,24 +244,6 @@ def month_key(raw):
     return str(raw or "")[:7]
 
 
-def analytics_summary(snapshot):
-    """Question-bank numbers only, reduced from the cached fact table."""
-    d, c = snapshot["dims"], snapshot["cols"]
-    live = [i for i, st in enumerate(c["st"]) if st == 0]
-    types = Counter(d["types"][c["ty"][i]] for i in live)
-    diff = Counter(d["difficulties"][c["df"][i]] for i in live)
-    subj = Counter(d["subjects"][c["su"][i]] for i in live)
-    months = Counter(d["months"][c["cm"][i]] for i in live)
-    explained = sum(c["ex"][i] for i in live)
-    recent = sorted(months)[-12:]
-    return dict(total=len(live), archived=snapshot.get("counts", {}).get("archived", 0),
-                mcq=types.get("multipleChoice", 0), coding=types.get("coding", 0), descriptive=types.get("descriptive", 0),
-                difficulty=[dict(label=k, value=diff.get(k, 0)) for k in ("easy", "medium", "hard", "unspecified")],
-                subjects=[dict(label=k, value=v) for k, v in subj.most_common(12)], subjectCount=len(subj),
-                months=[dict(label=m, value=months[m]) for m in recent],
-                explained=explained, generatedAt=snapshot.get("generatedAt"), cached=snapshot.get("cached"), ageSeconds=snapshot.get("ageSeconds", 0))
-
-
 @router.get("/taxonomy")
 def taxonomy(user=Depends(studio.who)):
     tree = taxonomy_tree()
@@ -282,82 +263,16 @@ def get_template(kind: str, user=Depends(studio.who)):
                     headers={"Content-Disposition": f'attachment; filename="{kind}-questions-template.xlsx"'})
 
 
-_stat = {"summary": None, "at": 0.0, "running": False, "started": 0.0, "error": ""}
-_stat_lock = threading.Lock()
-STALE = 3600
-SAVED = "cache/qbank-summary.json"
-
-
-def _save(summary):
-    """Keep the finished numbers in the review store so a restart or deploy does not lose them (the full read takes minutes)."""
-    try:
-        import review_store
-        review_store.store().put(SAVED, json.dumps(summary, separators=(",", ":")).encode(), "Question bank numbers")
-    except Exception:
-        pass
-
-
-def _saved():
-    try:
-        import review_store
-        raw = review_store.store().get(SAVED)
-        summary = json.loads(raw) if raw else None
-        if summary and "total" in summary:
-            try:
-                at = float(calendar.timegm(time.strptime(summary["generatedAt"], "%Y-%m-%dT%H:%M:%SZ")))
-            except (KeyError, TypeError, ValueError):
-                at = 0.0
-            return summary, at
-    except Exception:
-        pass
-    return None, 0.0
-
-
-def _build():
-    import analytics as engine
-    try:
-        snap = engine.load_snapshot(_api["m"].bytexl_stream_large, force=True)
-        summary = analytics_summary(snap)
-        with _stat_lock:
-            _stat.update(summary=summary, at=time.time(), error="")
-        _save(summary)
-    except Exception as exc:
-        with _stat_lock:
-            _stat["error"] = "Could not read the question bank from ByteXL. " + str(getattr(exc, "detail", exc))
-    finally:
-        with _stat_lock:
-            _stat["running"] = False
-
-
-def _from_disk():
-    import analytics as engine
-    try:
-        snap = json.loads(engine.SNAPSHOT_PATH.read_text(encoding="utf-8"))
-        if snap.get("schemaVersion") == engine.SNAPSHOT_SCHEMA_VERSION:
-            return analytics_summary(snap), engine.SNAPSHOT_PATH.stat().st_mtime
-    except (OSError, ValueError, KeyError):
-        pass
-    return None, 0.0
-
-
 @router.get("/analytics")
 def analytics(refresh: bool = False, user=Depends(studio.who)):
-    """Answers at once from the last numbers and refreshes them in the background (the full read takes minutes)."""
-    with _stat_lock:
-        if _stat["summary"] is None and not _stat["running"]:
-            summary, at = _from_disk()
-            if not summary:
-                summary, at = _saved()
-            if summary:
-                _stat.update(summary=summary, at=at)
-        if not _stat["running"] and (refresh or _stat["summary"] is None or time.time() - _stat["at"] > STALE):
-            _stat.update(running=True, started=time.time(), error="")
-            threading.Thread(target=_build, daemon=True).start()
-        out = dict(_stat["summary"] or {}, building=_stat["running"], elapsed=int(time.time() - _stat["started"]) if _stat["running"] else 0,
-                   ready=_stat["summary"] is not None, error=_stat["error"])
-        if _stat["summary"]:
-            out["ageSeconds"] = int(time.time() - _stat["at"])
-        return out
+    """The same warmed numbers the dashboard uses, so it answers at once. Before they exist it reports that they are being read."""
+    if refresh:
+        studio.refresh_in_background()
+    quick = studio.quick_questions()
+    if quick is None:
+        studio.refresh_in_background()
+        return dict(building=True, ready=False, elapsed=studio.refresh_seconds(), error="")
+    return dict(quick, building=studio.is_refreshing(), ready=True, error="")
 
 
 @router.post("/check")

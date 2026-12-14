@@ -655,9 +655,9 @@ el('tplCoding').onclick=()=>downloadBlob('/studio/api/qbank/template/coding','co
 const QC=['#169bd6','#8b5fd6','#2bb583','#f0a93b','#d9573b'];
 function qaBars(rows,color){const m=Math.max(1,...rows.map(r=>r.value));return rows.map(r=>'<div class="qbar" style="--c:'+color(r)+'"><em title="'+esc(r.label)+'">'+esc(r.label)+'</em><u><i style="width:'+(r.value/m*100)+'%"></i></u><b>'+fmt(r.value)+'</b></div>').join('')}
 function qaRender(d){
- const pct=d.total?Math.round(d.explained/d.total*100):0;
- const tiles=[['Total questions',d.total,'#169bd6',fmt(d.archived)+' archived'],['MCQs',d.mcq,'#8b5fd6',d.total?Math.round(d.mcq/d.total*100)+'%':'0%'],['Coding',d.coding,'#2bb583',d.total?Math.round(d.coding/d.total*100)+'%':'0%'],['Descriptive',d.descriptive,'#f0a93b',d.total?Math.round(d.descriptive/d.total*100)+'%':'0%'],['With explanation',d.explained,'#d9573b',pct+'%']];
- el('qaTiles').innerHTML=tiles.map(t=>'<div class="qtile" style="--c:'+t[2]+'"><span>'+t[0]+'</span><b>'+fmt(t[1])+'</b><i>'+t[3]+'</i></div>').join('');
+ const pct=d.total&&d.explained!=null?Math.round(d.explained/d.total*100):0;
+ const tiles=[['Total questions',d.total,'#169bd6','published'],['MCQs',d.mcq,'#8b5fd6',d.total?Math.round(d.mcq/d.total*100)+'%':'0%'],['Coding',d.coding,'#2bb583',d.total?Math.round(d.coding/d.total*100)+'%':'0%'],['Descriptive',d.descriptive,'#f0a93b',d.total?Math.round(d.descriptive/d.total*100)+'%':'0%']];
+ el('qaTiles').innerHTML=tiles.map(t=>'<div class="qtile" style="--c:'+t[2]+'"><span>'+t[0]+'</span><b>'+(t[1]==null?'…':fmt(t[1]))+'</b><i>'+t[3]+'</i></div>').join('');
  const dc={easy:'#2bb583',medium:'#f0a93b',hard:'#d9573b',unspecified:'#9fb2c0'};
  const mm=Math.max(1,...d.months.map(m=>m.value));
  el('qaPanels').innerHTML='<div class="qpanel"><h4>Difficulty</h4><div class="qrows">'+qaBars(d.difficulty,r=>dc[r.label])+'</div></div>'+

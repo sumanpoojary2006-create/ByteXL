@@ -89,12 +89,6 @@ def test_check_upload_and_analytics_shape():
     events = [json.loads(l) for l in res.text.splitlines()]
     assert [e["id"] for e in events if e["kind"] == "stage" and e["state"] == "active"] == ["read", "taxonomy", "compare", "upload"]
     assert [e for e in events if e["kind"] == "result"][0]["created"] == 2
-    snap = {"dims": {"types": ["multipleChoice", "coding", "descriptive"], "difficulties": ["easy", "medium", "hard", "unspecified"],
-                     "subjects": ["a", "b"], "months": ["2026-01"]},
-            "cols": {"st": [0, 0, 1], "ty": [0, 1, 0], "df": [0, 1, 0], "su": [0, 1, 0], "cm": [0, 0, 0], "ex": [1, 0, 1]},
-            "counts": {"archived": 1}}
-    a = qb.analytics_summary(snap)
-    assert (a["total"], a["mcq"], a["coding"], a["archived"], a["explained"]) == (2, 1, 1, 1, 1)
 
 
 def test_zip_with_images():
@@ -115,17 +109,10 @@ def test_zip_with_images():
     assert "https://cdn/images/a.png" in questions[0]["description"] and not report[0]["problems"]
 
 
-def test_numbers_survive_a_restart_through_the_store(tmp_path, monkeypatch):
-    import review_store
-    monkeypatch.setitem(review_store._store, "s", review_store.LocalStore(tmp_path))
-    summary = dict(total=5, mcq=4, coding=1, descriptive=0, generatedAt="2026-12-14T10:00:00Z")
-    qb._save(summary)
-    saved, at = qb._saved()
-    assert saved["total"] == 5 and at > 0
-    monkeypatch.setitem(qb._stat, "summary", None)
-    monkeypatch.setitem(qb._stat, "running", False)
-    monkeypatch.setattr(qb, "_from_disk", lambda: (None, 0.0))
-    monkeypatch.setattr(qb.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
-    out = qb.analytics(refresh=False, user={"role": "author"})
-    assert out["ready"] and out["total"] == 5
-    qb._stat.update(running=False, summary=None)
+def test_quick_numbers_come_from_the_warmed_board(monkeypatch):
+    board = dict(qbank=dict(kinds={"multipleChoice": 3, "coding": 1}, levels={"easy": 2, "hard": 2},
+                            subjects={"python": 3, "sql": 1}, months={"2026-11": 1, "2026-12": 3}), asOf="2026-12-14T10:00:00Z")
+    monkeypatch.setitem(studio._cache, "data", board)
+    quick = studio.quick_questions()
+    assert quick["total"] == 4 and quick["mcq"] == 3 and quick["explained"] is None and quick["quick"]
+    assert quick["subjects"][0] == dict(label="python", value=3) and quick["months"][-1]["value"] == 3
