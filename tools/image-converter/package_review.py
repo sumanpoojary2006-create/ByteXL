@@ -106,7 +106,11 @@ def build_items(kind, raw):
         manifest, files, _tax, questions, tests, _raw = course_package.load(raw)
         by_path = {f["path"]: f for f in files}
         for s in manifest.get("sections", []):
-            group = " › ".join(x for x in (s.get("unit"), s.get("chapter"), s.get("readingSection")) if x)
+            parts = []
+            for x in (s.get("unit"), s.get("chapter"), s.get("readingSection")):
+                if x and x not in parts:
+                    parts.append(x)
+            group = " › ".join(parts)
             for lesson in s["lessons"]:
                 f = by_path.get(lesson["path"])
                 items.append(dict(key="reading:" + lesson["path"], group=group or "Readings", title=lesson["title"], type="reading",
