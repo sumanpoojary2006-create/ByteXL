@@ -10,7 +10,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 pre{white-space:pre-wrap;background:#f4f8fb;border-radius:12px;padding:16px;font:12.5px/1.55 ui-monospace,Menlo,monospace;max-height:420px;overflow:auto;margin:0}
 code{background:#eef3f7;border-radius:6px;padding:1px 6px;font-size:13px}
 </style><header><b>byte<span>XL</span></b><a href="/workflow">← Back to Content Studio</a></header><main>
-<h1>How Content Studio works</h1><p>Two tabs: <b>Reviews</b> (the manager approves your course) and <b>Course upload</b>. Course upload has two panels side by side: <b>Course</b> on the left (publish what was approved) and <b>Questions</b> on the right (questions that are not part of a course). One Template ZIP is used throughout.</p>
+<h1>How Content Studio works</h1><p>Three steps, in this order: <b>Reviews</b> (the manager approves your course), <b>Course sync</b> (publish what was approved) and <b>Question bank</b> (questions that are not part of a course). One Template ZIP is used throughout.</p>
 <h2>1 · Reviews: start here</h2><div class="card"><table>
 <tr><th>Step</th><th>What happens</th></tr>
 <tr><td><b>Board</b></td><td>Reviews shows a board like ClickUp, with a List view and a Waiting on me filter. Columns: <b>Open</b> (the lead has created it, only the lead sees it), <b>Under Review</b> (with the manager), <b>Changes Requested</b> (back with the lead), <b>Approved</b>, <b>Published</b>.</td></tr>
@@ -22,7 +22,7 @@ code{background:#eef3f7;border-radius:6px;padding:1px 6px;font-size:13px}
 <tr><td><b>6. Publish</b></td><td>The lead presses Publish on the approved package. It loads into Course sync exactly as approved, and the lead publishes it from there as usual. The card then moves to Published.</td></tr>
 <tr><td><b>Every card shows</b></td><td>Who it is waiting on and for how many days, the due date (red when overdue), the number of open comments and the owner. The Overview tab of each package has one activity timeline with status changes, comments and new versions.</td></tr>
 <tr><td><b>Storage</b></td><td>Packages and comments are kept in a private GitHub repository, so they survive restarts and keep a history.</td></tr></table></div>
-<h2>2 · Course upload, left panel: publish the approved course</h2><div class="card">
+<h2>2 · Course sync: publish the approved course</h2><div class="card">
 <div class="step"><span class="n">1</span><div><b>Sign in with your work email</b>You get a sign-in link by email. Your own numbers are the first thing you see.</div></div>
 <div class="step"><span class="n">2</span><div><b>Download the template once</b>The template ZIP has <code>course.xlsx</code> plus a reading folder. Keep updating this same ZIP.</div></div>
 <div class="step"><span class="n">3</span><div><b>Fill in what you have</b>Readings, taxonomy, MCQs, coding labs, tests and the course outline. Leave unfinished sheets empty.</div></div>
@@ -39,7 +39,7 @@ code{background:#eef3f7;border-radius:6px;padding:1px 6px;font-size:13px}
 <tr><td><code>courseTitle</code></td><td>Identifies the course and its reading series. Keep it the same on every upload.</td></tr>
 <tr><td><code>testPrefix</code></td><td>Starts the names of Set 1 tests: <code>Prefix - Quiz - Topic</code> or <code>Prefix - Lab - Topic</code>.</td></tr>
 <tr><td><code>buildCourse</code></td><td>TRUE builds or updates the course page. Leave FALSE while readings or tests are unfinished.</td></tr></table></div>
-<h2>2 · Course upload, right panel: upload questions on their own</h2><div class="card"><table>
+<h2>3 · Question bank: upload questions on their own</h2><div class="card"><table>
 <tr><th>Topic</th><th>How it works</th></tr>
 <tr><td><b>What it is</b></td><td>Switch to Question bank at the top. It uploads MCQs and coding questions on their own, not linked to any course. Add them to tests or courses later.</td></tr>
 <tr><td><b>Templates</b></td><td>Download the MCQ template or the Coding template. Each is the same sheet the course workbook uses, so the columns are identical.</td></tr>

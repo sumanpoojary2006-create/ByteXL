@@ -318,26 +318,20 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
 }
 .pown{font-weight:600;font-size:12px;color:#46606f;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #prWho{max-width:220px;cursor:pointer}
-.upl{display:flex;flex-direction:column;gap:14px;min-height:0;overflow:auto;padding-right:2px}.upl[hidden]{display:none!important}.upl>.card{flex:none;overflow:visible}
-.main.rev{grid-template-columns:minmax(0,1fr)}.main.rev .right{display:none}
-.main.up{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.main.up .right,.main.up .qpanels{display:none}.main.up .upl:not([hidden]){display:contents}.main.up .upl>.card{flex:none;overflow:auto;min-height:0}
-@media(max-width:1200px){.main.up{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.main.up .right{display:none}}
-@media(max-width:900px){.main.up{grid-template-columns:minmax(0,1fr)}.main.up .right{display:none}}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>
  <div id="authMount"></div><div id="authError" hidden></div></div></div>
 <div id="app" hidden>
- <div class="top"><span class="logo">byte<span>XL</span></span><div class="qbmode" role="tablist" aria-label="Section"><button id="modeReview" class="on" role="tab"><b class="no">1</b>Reviews</button><button id="modeSync" role="tab"><b class="no">2</b>Course upload</button></div><span class="sp"></span>
+ <div class="top"><span class="logo">byte<span>XL</span></span><div class="qbmode" role="tablist" aria-label="Section"><button id="modeReview" class="on" role="tab"><b class="no">1</b>Reviews</button><button id="modeSync" role="tab"><b class="no">2</b>Course sync</button><button id="modeBank" role="tab"><b class="no">3</b>Question bank</button></div><span class="sp"></span>
   <div class="me"><span class="av" id="avatar"></span><b id="meName"></b></div>
   <button class="overall" id="overallBtn">◔ Overall</button>
   <a class="icon" href="/workflow/guide" target="_blank" rel="noopener" title="How it works" aria-label="How it works">?</a>
   <button class="icon" id="refresh" title="Refresh my numbers" aria-label="Refresh my numbers">↻</button>
   <button id="signout" title="Sign out" aria-label="Sign out">Sign out</button></div>
  <div class="main">
-  <div class="upl" id="upl" hidden>
-  <section class="card sync" aria-label="Course">
-   <div class="bar"><h2>1 · Course</h2><button id="detailsBtn" hidden>☰ Details</button>
+  <section class="card sync" aria-label="Sync">
+   <div class="bar"><h2>Sync</h2><button id="detailsBtn" hidden>☰ Details</button>
     <div class="pop"><button class="icon" id="gear" aria-label="Options" aria-expanded="false">⚙</button>
      <div class="menu" id="menu" hidden><a class="links" id="download">↓ Template ZIP</a>
       <label class="f"><input type="checkbox" id="force"> Re-upload everything</label></div></div></div>
@@ -353,8 +347,8 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
     <div id="act" hidden></div><div class="fail" id="fail" hidden></div></div>
    <div class="foot"><button class="go" id="run" disabled>Sync</button></div>
   </section>
-  <section class="card qb" id="qbank" aria-label="Questions">
-  <div class="qbh"><h1 class="t">2 · Questions</h1><button id="qaRefresh" class="ghost" title="Refresh the numbers"><span class="ri">↻</span> Refresh</button></div>
+  <section class="card qb" id="qbank" hidden aria-label="Question bank">
+  <div class="qbh"><h1 class="t">Question bank</h1><button id="qaRefresh" class="ghost" title="Refresh the numbers"><span class="ri">↻</span> Refresh</button></div>
   <div class="qa" id="qa"><div class="qtiles" id="qaTiles"></div><div class="qpanels" id="qaPanels"></div></div>
   <div class="qup">
    <div class="qtpl"><button class="ghost" id="tplMcq">↓ MCQ template</button><button class="ghost" id="tplCoding">↓ Coding template</button></div>
@@ -363,7 +357,6 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
    <div class="actions"><button class="go" id="qbRun" disabled>Upload</button><label class="opt"><input type="checkbox" id="qbUpdate"> Update existing</label></div>
   </div>
  </section>
-  </div>
   <section class="card pr" id="prv" hidden aria-label="Reviews">
    <div class="qbh"><h1 class="t">Reviews</h1><div class="prtools"><div class="seg2" id="prView2"><button id="prBoard" class="on">Board</button><button id="prListBtn">List</button></div><select class="ghost" id="prWho" hidden aria-label="Filter by content lead"></select><button class="ghost" id="prMe">Waiting on me</button><a class="ghost" id="prTpl" href="#">↓ Template ZIP</a><label class="ghost" id="prSend" hidden>+ New package<input id="prFile" type="file" accept=".zip" hidden></label></div></div>
    <div id="prHome"></div><div id="prMain" hidden></div>
@@ -917,8 +910,8 @@ async function prPublish(){
   if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(d.detail||'Could not load the approved file')}
   const blob=await res.blob(),file=new File([blob],rec.versions[rec.approvedVersion-1].filename),dt=new DataTransfer();dt.items.add(file);
   pubPkg=prCur;
-  if(rec.kind==='course'){setMode('upload');el('file').files=dt.files;checkFile()}
-  else{setMode('upload');el('qbFile').files=dt.files;qbCheck()}
+  if(rec.kind==='course'){setMode('sync');el('file').files=dt.files;checkFile()}
+  else{setMode('bank');el('qbFile').files=dt.files;qbCheck()}
  }catch(e){el('prErr').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}
 }
 async function pubDone(){if(!pubPkg)return;const id=pubPkg;pubPkg=null;try{await post('/studio/api/packages/'+id+'/published');prCur=id;prRefresh()}catch(e){}}
@@ -928,7 +921,7 @@ el('prListBtn').onclick=()=>{prMode='list';localStorage.setItem('prMode',prMode)
 el('prWho').onchange=e=>{prWho=e.target.value;prHome()};
 el('prMe').onclick=()=>{prMeOnly=!prMeOnly;prClose()};
 
-function setMode(m){const up=m==="upload",rev=m==="review";el("upl").hidden=!up;el("prv").hidden=!rev;document.querySelector(".main").classList.toggle("rev",rev);document.querySelector(".main").classList.toggle("up",up);if(up&&!qaLoaded)qaLoad();if(rev)prRefresh();el("modeSync").classList.toggle("on",up);el("modeReview").classList.toggle("on",rev)}
-el("modeSync").onclick=()=>setMode("upload");el("modeReview").onclick=()=>setMode("review");
+function setMode(m){const bank=m==="bank",rev=m==="review";el("qbank").hidden=!bank;el("prv").hidden=!rev;document.querySelector(".card.sync").hidden=bank||rev;document.querySelector(".main").classList.toggle("bank",bank||rev);if(bank&&!qaLoaded)qaLoad();if(rev)prRefresh();el("modeSync").classList.toggle("on",m==="sync");el("modeBank").classList.toggle("on",bank);el("modeReview").classList.toggle("on",rev)}
+el("modeSync").onclick=()=>setMode("sync");el("modeBank").onclick=()=>setMode("bank");el("modeReview").onclick=()=>setMode("review");
 boot();
 </script></html>
