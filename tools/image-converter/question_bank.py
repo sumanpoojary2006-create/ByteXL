@@ -23,7 +23,7 @@ import course_workbook
 MAX_ZIP = 100_000_000
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 MCQ_HEADERS = ["title", "description", "option1", "option2", "option3", "option4", "answer", "explanation",
-               "difficulty", "subjects", "topics", "subTopics", "tags", "bloomTaxonomy", "score", "companies"]
+               "difficulty", "subTopics", "tags", "bloomTaxonomy", "score", "companies"]
 
 
 def slug(text):
@@ -67,7 +67,7 @@ def parse_cases(block):
     return cases
 
 
-def parse_coding_file(path, text, subject, topic):
+def parse_coding_file(path, text, subject, topic, allowed=None, chosen=""):
     """One Markdown file -> (question payload, problems)."""
     problems = []
     title_match = re.match(r"#\s+(.+)", text.strip())
@@ -98,7 +98,13 @@ def parse_coding_file(path, text, subject, topic):
         problems.append(f"difficulty must be Easy, Medium or Hard, not '{meta.get('difficulty')}'.")
         difficulty = "medium"
     folder = PurePosixPath(path).parent.name
-    subtopic = slug(clean_folder(folder)) if folder else slug(meta.get("pattern") or topic)
+    subtopic = slug(clean_folder(folder)) if folder else ""
+    if allowed is not None:
+        # Sub-topics come from the platform: the folder name when it matches one, else the one picked on the page.
+        if subtopic not in allowed:
+            subtopic = chosen
+            if not subtopic:
+                problems.append(f"No sub-topic called '{slug(clean_folder(folder))}' under this topic on ByteXL. Pick a sub-topic on the page.")
     description = "\n\n".join(part for part in (
         body.get("Description", ""), "## Input Format\n\n" + body.get("Input Format", ""),
         "## Output Format\n\n" + body.get("Output Format", "")) if part.strip())
@@ -124,7 +130,7 @@ def parse_coding_file(path, text, subject, topic):
     return question, []
 
 
-def parse_coding_zip(raw, subject, topic):
+def parse_coding_zip(raw, subject, topic, allowed=None, chosen=""):
     """Return (questions, report). report has one row per file; questions only holds the valid ones."""
     subject, topic = slug(subject), slug(topic)
     questions, report, seen = [], [], {}
@@ -134,7 +140,7 @@ def parse_coding_zip(raw, subject, topic):
             raise ValueError("No Markdown (.md) question files found in the ZIP.")
         for member in sorted(members, key=lambda m: m.filename):
             text = archive.read(member).decode("utf-8", "replace")
-            result, problems = parse_coding_file(member.filename, text, subject, topic)
+            result, problems = parse_coding_file(member.filename, text, subject, topic, allowed, chosen)
             if not problems and result["title"] in seen:
                 problems = [f"Same title as {seen[result['title']]}."]
             if problems:
@@ -159,12 +165,12 @@ def mcq_template():
     sheet.append(MCQ_HEADERS)
     sheet.append(["Which scheduler picks the shortest job first?", "Read the figure:\n\n![Gantt chart](images/gantt.png)",
                   "FCFS", "SJF", "Round Robin", "Priority", "SJF", "SJF always runs the shortest burst next.",
-                  "easy", "", "", "", "operating-systems", "apply", 1, ""])
+                  "easy", "", "operating-systems", "apply", 1, ""])
     notes = book.create_sheet("Read me")
     for line in ("Put this workbook and an images folder in one ZIP.",
                  "Refer to an image in description, options or explanation as ![alt](images/name.png).",
                  "answer is 1, 2, 3, 4 or the exact option text.",
-                 "subjects, topics and subTopics can be left empty here and set on the page instead.",
+                 "Subject and topic are chosen on the page from the ByteXL taxonomy. subTopics can be left empty to use the sub-topic picked on the page, or name a sub-topic that exists under that topic.",
                  "tags and companies take comma-separated values."):
         notes.append([line])
     out = io.BytesIO()
@@ -190,7 +196,7 @@ IMAGE_REF = re.compile(r"(!\[[^\]]*\]\()([^)\s]+)(\))")
 TEXT_FIELDS = ("description", "explanation", "option1", "option2", "option3", "option4")
 
 
-def parse_mcq_zip(raw, subject, topic, subtopic):
+def parse_mcq_zip(raw, subject, topic, subtopic, allowed=None):
     """Return (questions, report, images_needed). Image paths in the text are left as they are; the
     caller uploads the files listed in images_needed and rewrites the text."""
     subject, topic, subtopic = slug(subject), slug(topic), slug(subtopic) if subtopic else ""
@@ -216,10 +222,15 @@ def parse_mcq_zip(raw, subject, topic, subtopic):
                 continue
             row = {key: value for key, value in zip(headers, cells) if key}
             row.setdefault("difficulty", "easy")
-            row["subjects"] = course_workbook.text(row.get("subjects")) or subject
-            row["topics"] = course_workbook.text(row.get("topics")) or topic
+            row["subjects"] = subject  # chosen on the page, from the platform taxonomy
+            row["topics"] = topic
             row["subTopics"] = course_workbook.text(row.get("subTopics")) or subtopic
             problems = []
+            if allowed is not None:
+                wanted_subs = [slug(v) for v in course_workbook.values(row["subTopics"])]
+                if not wanted_subs:
+                    problems.append("No sub-topic: pick one on the page or fill the subTopics column.")
+                problems += [f"Sub-topic '{v}' is not under this topic on ByteXL." for v in wanted_subs if v not in allowed]
             try:
                 for key, value in row.items():
                     if isinstance(value, str) and value.startswith("="):
@@ -292,6 +303,7 @@ def taxonomy_rows(questions):
 # ----------------------------------------------------------------------------- endpoints
 
 import threading
+import time
 from queue import Queue
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
@@ -308,15 +320,56 @@ def configure(module):
     _api["m"] = module
 
 
+_tree = {"at": 0.0, "data": None}
+_tree_lock = threading.Lock()
+
+
+def taxonomy_tree(force=False):
+    """The platform's own subject > topic > sub-topic list, as {subject: {topic: [subtopic, ...]}} (titles are the slugs)."""
+    with _tree_lock:
+        if _tree["data"] and not force and time.time() - _tree["at"] < 600:
+            return _tree["data"]
+        raw = _api["m"].bytexl_get("/api/metadata?curriculumScope=nonCurriculum")
+        if not isinstance(raw, dict):
+            raise ValueError("ByteXL did not return its taxonomy.")
+        tree = {}
+        names = {}
+        for subject in raw.get("subjects", []):
+            tree[subject["title"]] = {}
+            names[subject["_id"]] = subject["title"]
+        topic_ids = {}
+        for topic in raw.get("topics", []):
+            owner = (topic.get("properties", {}).get("subject") or {}).get("title")
+            if owner in tree:
+                tree[owner].setdefault(topic["title"], [])
+                topic_ids[topic["_id"]] = (owner, topic["title"])
+        for sub in raw.get("subTopics", []):
+            props = sub.get("properties", {})
+            found = topic_ids.get((props.get("topic") or {}).get("_id"))
+            if found and sub["title"] not in tree[found[0]][found[1]]:
+                tree[found[0]][found[1]].append(sub["title"])
+        _tree.update(at=time.time(), data=tree)
+        return tree
+
+
 def parse(kind, raw, subject, topic, subtopic):
-    if not slug(subject) or not slug(topic):
-        raise ValueError("Enter a subject and a topic.")
+    subject, topic, subtopic = (subject or "").strip(), (topic or "").strip(), (subtopic or "").strip()
+    if not subject or not topic:
+        raise ValueError("Choose a subject and a topic.")
+    tree = taxonomy_tree()
+    if subject not in tree:
+        raise ValueError(f"Subject '{subject}' is not on ByteXL. Pick one from the list.")
+    if topic not in tree[subject]:
+        raise ValueError(f"Topic '{topic}' is not under {subject} on ByteXL. Pick one from the list.")
+    allowed = set(tree[subject][topic])
+    if subtopic and subtopic not in allowed:
+        raise ValueError(f"Sub-topic '{subtopic}' is not under {topic} on ByteXL. Pick one from the list.")
     try:
         if kind == "coding":
-            questions, report = parse_coding_zip(raw, subject, topic)
+            questions, report = parse_coding_zip(raw, subject, topic, allowed, subtopic)
             return questions, report, {}
         if kind == "mcq":
-            return parse_mcq_zip(raw, subject, topic, subtopic)
+            return parse_mcq_zip(raw, subject, topic, subtopic, allowed)
     except zipfile.BadZipFile as exc:
         raise ValueError("That is not a valid ZIP file.") from exc
     raise ValueError("Unknown question type.")
@@ -326,7 +379,7 @@ def summarise(kind, questions, report, existing):
     wanted = {q["title"] for q in questions}
     on = {t for t in wanted if t in existing}
     return dict(kind=kind, files=len(report), valid=len(questions), invalid=len([r for r in report if r["problems"]]),
-                newQuestions=len(wanted - on), existing=len(on), taxonomyPaths=len(taxonomy_rows(questions)),
+                newQuestions=len(wanted - on), existing=len(on), 
                 items=[dict(r, status="error" if r["problems"] else ("exists" if r["title"] in on else "new")) for r in report])
 
 
@@ -337,6 +390,13 @@ def existing_titles(questions):
 
 def form_fields(file, subject, topic, subtopic):
     return dict(subject=subject.strip(), topic=topic.strip(), subtopic=subtopic.strip())
+
+
+@router.get("/taxonomy")
+def taxonomy(user=Depends(studio.who)):
+    tree = taxonomy_tree()
+    return dict(subjects=[dict(title=s, topics=[dict(title=t, subTopics=sorted(subs)) for t, subs in sorted(topics.items())])
+                          for s, topics in sorted(tree.items())])
 
 
 @router.get("/template/mcq")
@@ -407,9 +467,6 @@ async def upload(kind: str, file: UploadFile = File(...), subject: str = Form("t
                 def url_for(ref):
                     return lookup[find_image(ref, lookup)]
                 attach_images(questions, url_for)
-            rows = taxonomy_rows(questions)
-            put(dict(kind="step", message=f"Registering {len(rows)} taxonomy paths"))
-            api.bytexl_post("/api/metadata/bulk?curriculumScope=nonCurriculum", {"rows": rows})
             put(dict(kind="step", message="Checking which questions are already on ByteXL"))
             existing = existing_titles(questions)
             todo = [q for q in questions if update or q["title"] not in existing]

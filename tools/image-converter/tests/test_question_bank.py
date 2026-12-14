@@ -106,8 +106,8 @@ def test_mcq_zip_resolves_images_and_flags_missing_ones():
     sheet = book.active
     sheet.title = "MCQs"
     sheet.append(qb.MCQ_HEADERS)
-    sheet.append(["Q one", "See ![g](images/g.png)", "a", "b", "c", "d", "b", "why", "easy", "", "", "", "t1", "", 1, ""])
-    sheet.append(["Q two", "See ![g](images/nope.png)", "a", "b", "c", "d", "2", "", "easy", "", "", "", "", "", 1, ""])
+    sheet.append(["Q one", "See ![g](images/g.png)", "a", "b", "c", "d", "b", "why", "easy", "", "t1", "", 1, ""])
+    sheet.append(["Q two", "See ![g](images/nope.png)", "a", "b", "c", "d", "2", "", "easy", "", "", "", 1, ""])
     buffer = io.BytesIO()
     book.save(buffer)
     raw = zipped({"mcqs.xlsx": buffer.getvalue(), "images/g.png": b"\x89PNG"})
@@ -136,6 +136,10 @@ def test_upload_endpoint_streams_progress_with_a_fake_bytexl():
         posted, batches = [], []
         def bytexl_post(self, path, body):
             self.posted.append(path)
+        def bytexl_get(self, path):
+            return {"subjects": [{"_id": "s1", "title": "tactical"}],
+                    "topics": [{"_id": "t1", "title": "os", "properties": {"subject": {"_id": "s1", "title": "tactical"}}}],
+                    "subTopics": [{"_id": "u1", "title": "basics", "properties": {"subject": {"_id": "s1"}, "topic": {"_id": "t1", "title": "os"}}}]}
         def published_questions_named(self, titles):
             return [{"title": "Operating Systems - Demo"}]
         def upsert_assessment_questions(self, batch):
@@ -158,7 +162,19 @@ def test_upload_endpoint_streams_progress_with_a_fake_bytexl():
     events = [json.loads(line) for line in res.text.splitlines()]
     result = [e for e in events if e["kind"] == "result"][0]
     assert result["updated"] == 1 and result["created"] == 0 and result["failed"] == 0
-    assert fake.posted == ["/api/metadata/bulk?curriculumScope=nonCurriculum"] and fake.batches == [1]
+    assert fake.posted == [] and fake.batches == [1]
     again = client.post("/studio/api/qbank/coding/upload", files=files, data={"subject": "tactical", "topic": "os"})
     result = [json.loads(l) for l in again.text.splitlines() if '"result"' in l][0]
     assert result["skipped"] == 1 and result["updated"] == 0
+
+
+    # Taxonomy comes from the platform: unknown topics and unmatched folders are refused or flagged.
+    tree = client.get("/studio/api/qbank/taxonomy").json()
+    assert tree["subjects"][0]["topics"][0]["subTopics"] == ["basics"]
+    refused = client.post("/studio/api/qbank/coding/check", files=files, data={"subject": "tactical", "topic": "nope"})
+    assert refused.status_code == 400 and "not under tactical" in refused.json()["detail"]
+    odd = zipped({"02_Unknown_Folder/x.md": CODING})
+    flagged = client.post("/studio/api/qbank/coding/check", files={"file": ("q.zip", odd, "application/zip")}, data={"subject": "tactical", "topic": "os"}).json()
+    assert flagged["invalid"] == 1 and "Pick a sub-topic" in flagged["items"][0]["problems"][0]
+    fallback = client.post("/studio/api/qbank/coding/check", files={"file": ("q.zip", odd, "application/zip")}, data={"subject": "tactical", "topic": "os", "subtopic": "basics"}).json()
+    assert fallback["invalid"] == 0

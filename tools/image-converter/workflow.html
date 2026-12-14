@@ -134,7 +134,7 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
 .qb .seg button.on{background:#fff;color:#176fae;box-shadow:0 2px 8px #2a60841f}
 .qb .fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .qb .fields label{display:grid;gap:5px;font-size:12px;font-weight:600;color:#46606f}
-.qb .fields input{padding:11px 12px;border:1px solid #cfe0ec;border-radius:12px;font:14px -apple-system,sans-serif;outline:none;background:#fbfdff}
+.qb .fields select,.qb .fields input{padding:11px 12px;border:1px solid #cfe0ec;border-radius:12px;font:14px -apple-system,sans-serif;outline:none;background:#fbfdff}
 .qb .fields input:focus{border-color:#159bd6;box-shadow:0 0 0 3px #159bd622}
 .qb .fields small{font-weight:400;color:#7d92a1}
 .qb .drop{position:relative;border:2px dashed #9ccbe8;border-radius:18px;background:linear-gradient(135deg,#eaf6ff,#f4efff 60%,#fff6ec);display:flex;align-items:center;gap:16px;padding:20px 24px;cursor:pointer;transition:.2s}
@@ -215,9 +215,9 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
   <div class="seg" role="tablist"><button id="qbCoding" class="on" role="tab">Coding questions</button><button id="qbMcq" role="tab">MCQs</button></div>
   <div class="hint" id="qbHint"></div>
   <div class="fields">
-   <label>Subject<input id="qbSubject" value="tactical" autocomplete="off"><small>Slug, e.g. tactical</small></label>
-   <label>Topic<input id="qbTopic" value="operating-systems" autocomplete="off"><small>Slug, e.g. operating-systems</small></label>
-   <label id="qbSubWrap">Sub-topic<input id="qbSubtopic" autocomplete="off"><small id="qbSubHint"></small></label>
+   <label>Subject<select id="qbSubject"><option value="">Loading…</option></select><small>From the ByteXL taxonomy</small></label>
+   <label>Topic<select id="qbTopic" disabled><option value="">Choose a subject first</option></select><small>Only topics under that subject</small></label>
+   <label id="qbSubWrap">Sub-topic<select id="qbSubtopic" disabled><option value="">Choose a topic first</option></select><small id="qbSubHint"></small></label>
   </div>
   <label class="drop" id="qbDrop"><span class="ic">⇪</span><span><b id="qbDropTitle">Drop a ZIP here</b><span id="qbDropMeta">or click to choose one</span></span><input id="qbFile" type="file" accept=".zip,application/zip"></label>
   <div id="qbResult" hidden></div>
@@ -511,27 +511,42 @@ const QHINTS={coding:'ZIP of folders, one <code>.md</code> file per question: ti
  mcq:'ZIP with one Excel workbook (sheet <code>MCQs</code>) plus the pictures it uses. In the sheet write images as <code>![alt](images/name.png)</code>. PNG and SVG both work (SVG is converted to PNG).'};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function qbSetKind(k){
- qbKind=k;el('qbCoding').classList.toggle('on',k==='coding');el('qbMcq').classList.toggle('on',k==='mcq');el('qbHint').innerHTML=QHINTS[k];
- el('qbSubHint').textContent=k==='coding'?'Taken from each folder name':'Used when the sheet leaves it empty';
+ qbKind=k;if(qbTax&&el('qbTopic').value)qbPickTopicKeep();el('qbCoding').classList.toggle('on',k==='coding');el('qbMcq').classList.toggle('on',k==='mcq');el('qbHint').innerHTML=QHINTS[k];
+ el('qbSubHint').textContent=k==='coding'?'Folders that match a sub-topic use it; the rest use this one':'Used when the sheet leaves subTopics empty';
  el('qbTpl').hidden=k!=='mcq';qbReset();
 }
 function qbReset(){qbChecked=null;qbRev++;el('qbResult').hidden=true;el('qbResult').replaceChildren();el('qbFile').value='';el('qbDropTitle').textContent='Drop a ZIP here';el('qbDropMeta').textContent='or click to choose one';qbSync()}
 el('qbCoding').onclick=()=>qbSetKind('coding');el('qbMcq').onclick=()=>qbSetKind('mcq');
 el('qbTpl').onclick=async e=>{e.pqbReventDefault();const r=await fetch(base+'/studio/api/qbank/template/mcq',{headers:await auth()});const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mcq-template.xlsx';a.click()};
 function qbSync(){
- const bad=qbChecked&&qbChecked.invalid>0,n=qbChecked?(el('qbUpdate').qbChecked?qbChecked.valid:qbChecked.newQuestions):0;
+ const bad=qbChecked&&qbChecked.invalid>0,n=qbChecked?(el('qbUpdate').checked?qbChecked.valid:qbChecked.newQuestions):0;
  el('qbRun').disabled=qbBusy||!qbChecked||bad||!qbChecked.valid||(!n);
  el('qbRun').textContent=qbBusy?'Uploading…':!qbChecked?'Upload':bad?'Fix the problems first':n?'Upload '+n+(n===1?' question':' questions'):'Nothing new to upload';
 }
-['qbSubject','qbTopic','qbSubtopic'].forEach(id=>el(id).addEventListener('change',()=>{if(el('qbFile').files[0])qbCheck()}));
+let qbTax=null,qbTaxLoading=false;
+const qbOpts=(sel,items,blank)=>{sel.replaceChildren();const b=document.createElement('option');b.value='';b.textContent=blank;sel.append(b);for(const t of items){const o=document.createElement('option');o.value=t;o.textContent=t;sel.append(o)}};
+async function qbLoadTax(){
+ if(qbTax||qbTaxLoading)return;qbTaxLoading=true;
+ try{qbTax=(await api('/studio/api/qbank/taxonomy')).subjects;qbOpts(el('qbSubject'),qbTax.map(s=>s.title),'Choose a subject');const last=localStorage.getItem('qbSubject');if(last&&qbTax.some(s=>s.title===last)){el('qbSubject').value=last;qbPickSubject()}}
+ catch(e){el('qbSubject').innerHTML='<option value="">Could not load the taxonomy. Reload the page.</option>'}
+ qbTaxLoading=false;
+}
+function qbPickSubject(){const s=qbTax&&qbTax.find(x=>x.title===el('qbSubject').value);el('qbTopic').disabled=!s;qbOpts(el('qbTopic'),s?s.topics.map(t=>t.title):[],s?'Choose a topic':'Choose a subject first');el('qbSubtopic').disabled=true;qbOpts(el('qbSubtopic'),[],'Choose a topic first')}
+function qbPickTopicKeep(){const keep=el('qbSubtopic').value;qbPickTopic();el('qbSubtopic').value=keep}
+function qbPickTopic(){const s=qbTax&&qbTax.find(x=>x.title===el('qbSubject').value),t=s&&s.topics.find(x=>x.title===el('qbTopic').value);el('qbSubtopic').disabled=!t;qbOpts(el('qbSubtopic'),t?t.subTopics:[],t?(qbKind==='coding'?'Match each folder name':'Use the sheet'):'Choose a topic first')}
+el('qbSubject').onchange=()=>{localStorage.setItem('qbSubject',el('qbSubject').value);qbPickSubject();qbReCheck()};
+el('qbTopic').onchange=()=>{qbPickTopic();qbReCheck()};
+el('qbSubtopic').onchange=qbReCheck;
+function qbReCheck(){if(el('qbFile').files[0]&&el('qbSubject').value&&el('qbTopic').value)qbCheck();else qbSync()}
 el('qbUpdate').onchange=qbSync;
 ['dragover','dragenter'].forEach(t=>el('qbDrop').addEventListener(t,e=>{e.pqbReventDefault();el('qbDrop').classList.add('over')}));
 ['dragleave','drop'].forEach(t=>el('qbDrop').addEventListener(t,e=>{e.pqbReventDefault();el('qbDrop').classList.remove('over')}));
 el('qbDrop').addEventListener('drop',e=>{if(e.dataTransfer.files[0]){el('qbFile').files=e.dataTransfer.files;qbCheck()}});
 el('qbFile').onchange=qbCheck;
-function qbForm(){const f=new FormData();f.append('file',el('qbFile').files[0]);f.append('subject',el('qbSubject').value);f.append('topic',el('qbTopic').value);f.append('subtopic',el('qbSubtopic').value);f.append('update',el('qbUpdate').qbChecked?'true':'false');return f}
+function qbForm(){const f=new FormData();f.append('file',el('qbFile').files[0]);f.append('subject',el('qbSubject').value);f.append('topic',el('qbTopic').value);f.append('subtopic',el('qbSubtopic').value);f.append('update',el('qbUpdate').checked?'true':'false');return f}
 async function qbCheck(){
  const file=el('qbFile').files[0];if(!file)return;const id=++qbRev;qbChecked=null;qbSync();
+ if(!el('qbSubject').value||!el('qbTopic').value){el('qbDropTitle').textContent=file.name;el('qbDropMeta').textContent='choose a subject and topic to check it';const b=el('qbResult');b.hidden=false;b.innerHTML='<div class="hint">Choose a subject and a topic above. The ZIP is checked as soon as both are set.</div>';return}
  el('qbDropTitle').textContent=file.name;el('qbDropMeta').textContent=(file.size/1048576).toFixed(1)+' MB · checking…';
  const box=el('qbResult');box.hidden=false;box.innerHTML='<div class="step">Checking the ZIP against ByteXL. The first check can take up to a minute…</div>';
  try{
@@ -579,7 +594,7 @@ el('qbRun').onclick=async()=>{
  qbSync();
 };
 
-function setMode(m){const bank=m==="bank";el("qbank").hidden=!bank;document.querySelector(".card.sync").hidden=bank;el("modeSync").classList.toggle("on",!bank);el("modeBank").classList.toggle("on",bank)}
+function setMode(m){const bank=m==="bank";el("qbank").hidden=!bank;document.querySelector(".card.sync").hidden=bank;if(bank)qbLoadTax();el("modeSync").classList.toggle("on",!bank);el("modeBank").classList.toggle("on",bank)}
 el("modeSync").onclick=()=>setMode("sync");el("modeBank").onclick=()=>setMode("bank");
 qbSetKind('coding');boot();
 </script></html>
