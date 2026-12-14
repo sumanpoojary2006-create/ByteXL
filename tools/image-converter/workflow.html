@@ -324,6 +324,12 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
 .pu.on{color:#176fae}.pu.on .dot{background:#169bd6;color:#fff}.pu.done{color:#2bb583}.pu.done .dot{background:#2bb583;color:#fff}
 .pu-bar{height:8px;border-radius:99px;background:#dde9f2;overflow:hidden}.pu-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#169bd6,#8b5fd6);transition:width .2s}.pu-bar i.ind{width:35%;animation:qt 1.4s ease-in-out infinite}
 .pu-note{margin-top:8px;color:#5f7686;font-size:12px;min-height:18px}.pu-act{display:flex;justify-content:flex-end;margin-top:12px}
+#boards .wait{grid-column:1/-1}
+.wait{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;background:#f4f8fb;border-radius:16px;padding:18px 20px;margin:10px 0}
+.wait-ring{width:30px;height:30px;border-radius:50%;border:4px solid #dbe9f3;border-top-color:#169bd6;animation:qr 1s linear infinite;grid-row:1/3}
+.wait-t{display:grid}.wait-t b{font-size:15px}.wait-n{color:#5f7686;font-size:12px}
+.wait-bar{grid-column:1/-1;height:6px;border-radius:99px;background:#dde9f2;overflow:hidden}.wait-bar i{display:block;height:100%;width:35%;border-radius:99px;background:linear-gradient(90deg,#169bd6,#8b5fd6);animation:qt 1.4s ease-in-out infinite;transition:width .2s}
+.wait-mini{display:grid;gap:5px;margin:0 0 12px;color:#5f7686;font-size:12px}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>
@@ -387,6 +393,8 @@ const TAG={plan:{created:'Add',updated:'Update',skipped:'Unchanged',pending:'Wai
 let checking=false,clerk=null,devEmail=sessionStorage.getItem('studioEmail')||'',user=null,items=[],mode='plan',ready=false,planned=false,busy=false,revision=0,log=[],frame=0,current='';
 const counts=l=>{const c={};for(const i of l)c[i.action]=(c[i.action]||0)+1;return c};
 const changed=l=>l.filter(i=>i.action==='created'||i.action==='updated').length;
+function waitHtml(title,note){return '<div class="wait"><div class="wait-ring"></div><div class="wait-t"><b>'+esc(title)+'</b><span class="wait-n">'+esc(note||'')+'</span></div><div class="wait-bar"><i></i></div></div>'}
+function showWait(host,title,steps,keep){const t0=Date.now();if(!keep)host.innerHTML=waitHtml(title,steps[0][1]);const timer=setInterval(()=>{const n=host.querySelector('.wait-n');if(!n){clearInterval(timer);return}const s=(Date.now()-t0)/1000,cur=[...steps].reverse().find(x=>s>=x[0])||steps[0];n.textContent=cur[1]+' · '+Math.floor(s)+' s'},500);return()=>clearInterval(timer)}
 const fmt=n=>Number(n||0).toLocaleString();
 async function auth(){const h={};if(devEmail)h['X-Studio-Email']=devEmail;else if(clerk&&clerk.session)h.Authorization='Bearer '+await clerk.session.getToken();return h}
 async function api(path){const r=await fetch(base+path,{headers:await auth()});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
@@ -444,11 +452,12 @@ function renderSyncs(rows){
 const BOARDS=[['questions','Questions','linear-gradient(90deg,#169bd6,#2a62c4)'],['courses','Courses','linear-gradient(90deg,#8b5fd6,#d4569b)'],['tests','Tests','linear-gradient(90deg,#f29a43,#e0623c)'],['readings','Readings','linear-gradient(90deg,#1fb8a0,#1a8fc2)']];
 el('overallBtn').onclick=async()=>{
  el('overall').showModal();el('boards').replaceChildren();el('otiles').replaceChildren();
- try{const d=await api('/studio/api/metrics/overall');
+ const stopO=showWait(el('boards'),'Loading the team overview',[[0,'Asking the server'],[6,'Counting questions, readings, courses and tests'],[25,'The server is rebuilding the numbers. Almost there']]);
+ try{const d=await api('/studio/api/metrics/overall');stopO();el('boards').replaceChildren();
   for(const[k,label,bg]of BOARDS){const t=document.createElement('div');t.className='tile';t.style.background=bg;t.innerHTML='<div class="l"></div><div class="v"></div>';t.querySelector('.l').textContent=label+' · team';t.querySelector('.v').textContent=fmt(d.totals[k]);el('otiles').append(t)}
   for(const[k,label,bg]of BOARDS){const rows=[...d.leads].sort((a,b)=>b[k]-a[k]).slice(0,8),max=Math.max(1,rows[0]?rows[0][k]:1);const b=document.createElement('div');b.className='board';const h=document.createElement('h3');h.textContent=label;b.append(h);
    rows.forEach((r,i)=>{const row=document.createElement('div');row.className='lrow';const p=document.createElement('span');p.className='pos'+(i<3?' p'+(i+1):'');p.textContent=i+1;const n=document.createElement('span');n.className='nm';n.textContent=r.name;if(r.name===user.name)n.style.fontWeight='800';const tr=document.createElement('span');tr.className='tr';const f=document.createElement('i');f.style.width=(r[k]/max*100)+'%';f.style.background=bg;tr.append(f);const v=document.createElement('span');v.className='v';v.textContent=fmt(r[k]);row.append(p,n,tr,v);b.append(row)});el('boards').append(b)}
- }catch(e){el('boards').textContent=e.message}
+ }catch(e){stopO();el('boards').textContent=e.message}
 };
 el('overallClose').onclick=()=>el('overall').close();
 
@@ -474,7 +483,7 @@ function renderMine(){
 function closeResults(){el('results').hidden=true;el('search').setAttribute('aria-expanded','false');pick=-1}
 function renderResults(){
  const box=el('results');box.replaceChildren();const list=shown().slice(0,8);
- if(!list.length){const n=document.createElement('div');n.className='opt none';n.textContent=catalogLoading?'Loading your courses… the first load can take up to a minute':'No courses found';box.append(n)}
+ if(!list.length){const n=document.createElement('div');n.className='opt none';if(catalogLoading){n.className='opt none';n.innerHTML=waitHtml('Loading your courses','The first load can take up to a minute')}else n.textContent='No courses found';box.append(n)}
  list.forEach((c,i)=>{const o=document.createElement('div');o.className='opt'+(i===pick?' on':'');o.setAttribute('role','option');const b=document.createElement('b');b.textContent=c.title;const m=document.createElement('small');m.textContent=c.topics+' readings';o.append(b,m);o.onmousedown=e=>{e.preventDefault();choose(c)};box.append(o)});
 }
 function openResults(){renderResults();el('results').hidden=false;el('search').setAttribute('aria-expanded','true')}
@@ -755,7 +764,7 @@ function qbStepperDone(r){return '<div class="qsteps">'+QSTEPS.map(s=>'<div clas
 /* ---------- reviews ---------- */
 const PRCOL=[['Open','#9aa9b5'],['Under Review','#f0a93b'],['Changes Requested','#d9573b'],['Approved','#2bb583'],['Published','#5b6fd6']];
 const PRST={'Open':'c-kind','Under Review':'c-await','Changes Requested':'c-chg','Approved':'c-ok','Published':'c-pub'};
-let prSec='',prExp={},prRows=[],prCur=null,prData=null,prItems=null,prSel='',prVer=0,pubPkg=null,prMode=localStorage.getItem('prMode')||'board',prWho='',prMeOnly=false;
+let prSec='',prExp={},prRows=[],prCur=null,prData=null,prItems=null,prSel='',prVer=0,pubPkg=null,prMode=localStorage.getItem('prMode')||'board',prLoaded=false,prWho='',prMeOnly=false;
 const isMgr=()=>user&&user.role==='reviewer',myRole=()=>isMgr()?'manager':'lead';
 const pl=(n,w)=>n+' '+w+(n===1?'':'s');
 const ini=n=>String(n||'?').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
@@ -776,10 +785,14 @@ function mdHtml(src){
  if(list)out.push('</'+list+'>');
  return out.join('').replace(/\u0000(\d+)\u0000/g,(m,i)=>blocks[i]).replace(/<p>(<pre>[\s\S]*?<\/pre>)<\/p>/g,'$1');
 }
-async function prLoadAssets(root){for(const img of root.querySelectorAll('img[data-asset]')){const raw=img.dataset.asset;let path=raw;try{path=decodeURIComponent(raw)}catch(e){}try{const r=await fetch(base+'/studio/api/packages/'+prCur+'/asset?version='+prVer+'&path='+encodeURIComponent(path),{headers:await auth()});if(r.ok)img.src=URL.createObjectURL(await r.blob());else img.classList.add('missing')}catch(e){img.classList.add('missing')}}}
+async function prLoadAssets(root){const imgs=[...root.querySelectorAll('img[data-asset]')];let n=0,bar=null;
+ if(imgs.length){bar=document.createElement('div');bar.className='wait-mini';bar.innerHTML='<span>Loading pictures 0 of '+imgs.length+'</span><div class="wait-bar"><i style="width:0%;animation:none"></i></div>';root.prepend(bar)}
+ const tick=()=>{if(!bar)return;n++;bar.querySelector('span').textContent='Loading pictures '+n+' of '+imgs.length;bar.querySelector('i').style.width=Math.round(n/imgs.length*100)+'%';if(n>=imgs.length)setTimeout(()=>bar.remove(),400)};
+ for(const img of imgs){const raw=img.dataset.asset;let path=raw;try{path=decodeURIComponent(raw)}catch(e){}try{const r=await fetch(base+'/studio/api/packages/'+prCur+'/asset?version='+prVer+'&path='+encodeURIComponent(path),{headers:await auth()});if(r.ok)img.src=URL.createObjectURL(await r.blob());else img.classList.add('missing')}catch(e){img.classList.add('missing')}tick()}}
 
 async function prRefresh(){
- try{prRows=await api('/studio/api/packages')}catch(e){el('prHome').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
+ let stopB=()=>{};if(!prLoaded&&!prCur)stopB=showWait(el('prHome'),'Loading the reviews',[[0,'Asking the server'],[5,'The server is waking up, this can take up to a minute']]);
+ try{prRows=await api('/studio/api/packages');prLoaded=true;stopB()}catch(e){stopB();el('prHome').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
  el('prSend').hidden=isMgr();el('prBoard').classList.toggle('on',prMode==='board');el('prListBtn').classList.toggle('on',prMode==='list');el('prMe').classList.toggle('on',prMeOnly);
  if(prCur)return prDetail(false);
  prHome()
@@ -804,7 +817,11 @@ function prHome(){
  }
  el('prHome').querySelectorAll('[data-id]').forEach(n=>n.onclick=()=>prOpen(n.dataset.id));
 }
-async function prOpen(id){prExp={};prCur=id;prSel='';prVer=0;prItems=null;await prDetail(true)}
+async function prOpen(id){prExp={};prCur=id;prSel='';prVer=0;prItems=null;
+ el('prHome').hidden=true;el('prMain').hidden=false;el('prv').classList.add('detail');
+ el('prMain').innerHTML='<button class="pback" id="prBk">← Reviews</button><div id="prWaitBox"></div>';el('prBk').onclick=prClose;
+ const stop=showWait(el('prWaitBox'),'Opening the package',[[0,'Fetching it from the store'],[4,'Reading the lessons, questions and tests'],[20,'Big courses take a minute. Nothing is stuck']]);
+ try{await prDetail(true)}finally{stop()}}
 function prClose(){prCur=null;prData=null;prItems=null;el('prMain').hidden=true;prRefresh()}
 async function prDetail(reload){
  if(!prCur)return;try{prData=await api('/studio/api/packages/'+prCur);if(!prVer||prVer>prData.version)prVer=prData.version;if(reload||!prItems||prItems.ver!==prVer)prItems=Object.assign(await api('/studio/api/packages/'+prCur+'/items?version='+prVer),{ver:prVer})}catch(e){el('prMain').hidden=false;el('prHome').hidden=true;el('prMain').innerHTML='<button class="pback" id="prBk">← Reviews</button><div class="err-box">'+esc(e.message)+'</div>';el('prBk').onclick=prClose;return}
