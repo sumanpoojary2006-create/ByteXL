@@ -68,6 +68,14 @@ button:disabled{opacity:.5;cursor:default}
 .results{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:40;background:#fff;border-radius:14px;box-shadow:0 16px 44px #17364c33;padding:6px;max-height:270px;overflow:auto}
 .opt{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:9px;cursor:pointer;font-size:13px}.opt:hover,.opt.on{background:#e8f5ff}.opt b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.opt small{color:#7a8d99}.opt.none{color:#7a8d99;cursor:default}
 .mine{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:84px;gap:10px;align-content:start}
+.ck-panel{grid-column:1/-1;width:100%;display:flex;flex-direction:column;gap:14px;background:linear-gradient(135deg,#f3f9ff,#f6f1ff);border-radius:18px;padding:20px 22px}
+.ck-top{display:flex;align-items:baseline;justify-content:space-between}.ck-top b{font-size:15px}.ck-top span{font-size:26px;font-weight:800;color:#176faf;font-variant-numeric:tabular-nums}
+.ck-bar{height:12px;border-radius:99px;background:#dde9f2;overflow:hidden}.ck-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#169bd6,#8b5fd6,#d4569b);transition:width .5s ease}
+.ck-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}.ck-list li{display:flex;align-items:center;gap:12px;background:#ffffffb8;border-radius:12px;padding:10px 14px;font-size:14px;color:#8a9ba7;transition:.3s}
+.ck-list li .ico{width:22px;height:22px;border-radius:50%;border:2px solid #cfdbe4;flex:none;display:grid;place-items:center;font-size:13px;color:#fff}
+.ck-list li.on{color:#233341;background:#fff;box-shadow:0 4px 14px #2a62c41f}.ck-list li.on .ico{border-color:#cfe8f7;border-top-color:#169bd6;animation:spin .8s linear infinite}
+.ck-list li.ok{color:#3d5a4d}.ck-list li.ok .ico{background:#2fa56b;border-color:#2fa56b}.ck-list li.ok .nm{text-decoration:line-through;text-decoration-color:#2fa56b99}
+.ck-list li small{margin-left:auto;color:#8a9ba7;font-size:12px}
 .sw{display:flex;align-items:center;gap:10px;font-size:13px;color:#46606f;cursor:pointer;user-select:none;padding:0 4px}.sw input{position:absolute;opacity:0;pointer-events:none}.sw i{width:36px;height:20px;border-radius:99px;background:#c9d6df;position:relative;transition:.2s;flex:none}.sw i:after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:.2s}.sw input:checked+i{background:linear-gradient(100deg,#169bd6,#8b5fd6)}.sw input:checked+i:after{left:18px}.sw input:focus-visible+i{outline:2px solid #176faf;outline-offset:2px}.sw input:disabled+i{opacity:.5}
 .more{grid-column:1/-1;text-align:center;color:#6a8090;font-size:12.5px;padding:2px 0}
 .ct{border-radius:14px;padding:12px 14px;color:#fff;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;position:relative;border:3px solid transparent;overflow:hidden}
@@ -266,9 +274,25 @@ for(const ev of ['dragenter','dragover'])el('drop').addEventListener(ev,()=>el('
 for(const ev of ['dragleave','drop'])el('drop').addEventListener(ev,()=>el('drop').classList.remove('over'));
 
 function chipsFor(c,live){const box=document.createElement('div');box.className='n';for(const a of ['created','updated','failed','pending','skipped'])if(c[a]){const s=document.createElement('span');s.className='chip '+a;s.textContent=c[a]+' '+TAG[mode][a].toLowerCase();box.append(s)}return box}
+const CHECK=[['zip','Read the ZIP',10],['owner','Confirm who owns the course',5],['questions','Look up your questions on ByteXL',30],['tests','Look up your tests',12],['courses','Look up your course',8],['compare','Compare readings, questions, tests and course',35]];
+let chk={},chkStart=0;
+function resetCheck(){chk={};chkStart=Date.now()}
+function onCheckTick(ev){if(ev.resource!=='check')return;chk[ev.label]=ev.state==='done'?2:1;if(ev.label==='compare'&&ev.state==='start')for(const[id]of CHECK)if(!chk[id])chk[id]=3;renderChecking()}
+function checkPct(){let t=0,d=0;for(const[id,,w]of CHECK){if(chk[id]===3)continue;t+=w;d+=chk[id]===2?w:chk[id]===1?w*.45:0}return t?Math.min(99,Math.round(d/t*100)):0}
+function renderChecking(){
+ const box=el('cards');if(!checking)return;box.replaceChildren();
+ const p=document.createElement('div');p.className='ck-panel';const pct=checkPct();
+ p.innerHTML='<div class="ck-top"><b>Checking your ZIP against ByteXL</b><span></span></div><div class="ck-bar"><i></i></div><ul class="ck-list"></ul>';
+ p.querySelector('.ck-top span').textContent=pct+'%';p.querySelector('.ck-bar i').style.width=pct+'%';
+ const ul=p.querySelector('ul'),secs=Math.round((Date.now()-chkStart)/1000);
+ for(const[id,label]of CHECK){if(chk[id]===3)continue;const li=document.createElement('li');li.className=chk[id]===2?'ok':chk[id]===1?'on':'';
+  const ic=document.createElement('span');ic.className='ico';ic.textContent=chk[id]===2?'✓':'';const nm=document.createElement('span');nm.className='nm';nm.textContent=label;li.append(ic,nm);
+  if(chk[id]===1&&id!=='zip'){const sm=document.createElement('small');sm.textContent=secs+'s';li.append(sm)}ul.append(li)}
+ box.append(p);
+}
 function renderCards(){
  const box=el('cards');box.replaceChildren();
- if(checking){for(let i=0;i<5;i++){const c=document.createElement('div');c.className='sc skeleton';box.append(c)}return}
+ if(checking){renderChecking();return}
  for(const[key,label,icon]of STAGES){const sub=items.filter(i=>i.stage===key);if(!sub.length)continue;
   const c=document.createElement('div');c.className='sc g-'+key+(busy&&current===key?' live':'');
   const top=document.createElement('div');const ic=document.createElement('div');ic.className='ic';ic.textContent=icon;const b=document.createElement('b');b.textContent=label;top.append(ic,b);c.append(top,chipsFor(counts(sub)));box.append(c)}
@@ -320,18 +344,19 @@ function form(){const f=new FormData();f.append('file',el('file').files[0]);f.ap
 async function checkFile(){
  const id=++revision;ready=false;planned=false;items=[];mode='plan';current='';el('fail').hidden=true;el('act').hidden=true;el('run').classList.remove('done');renderCards();
  const file=el('file').files[0];if(!file){view('drop');update();return}
- el('pillName').textContent=file.name;el('pillMeta').textContent='checking…';checking=true;renderCards();view('plan');update();
+ el('pillName').textContent=file.name;el('pillMeta').textContent='checking…';checking=true;resetCheck();renderCards();view('plan');update();
  try{
   const res=await fetch(base+'/packages/preview',{method:'POST',body:form(),headers:await auth()});
   if(!res.ok){let d='The ZIP could not be checked';try{const j=await res.json();if(typeof j.detail==='string')d=j.detail}catch(_){}throw Error(d)}
   const t0=Date.now();let step='Reading the ZIP',p=null;
-  const tick=setInterval(()=>{if(id===revision)el('pillMeta').textContent=step+' · '+Math.round((Date.now()-t0)/1000)+'s'},500);
+  const tick=setInterval(()=>{if(id===revision){el('pillMeta').textContent=step+' · '+Math.round((Date.now()-t0)/1000)+'s';renderChecking()}},500);
   try{
    const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
    for(;;){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});
     let nl;while((nl=buf.indexOf('\n'))>=0){const line=buf.slice(0,nl).trim();buf=buf.slice(nl+1);if(!line)continue;const ev=JSON.parse(line);
      if(ev.kind==='step')step=ev.message;
      else if(ev.kind==='found'&&id===revision){step='Found '+ev.lessons+' readings, '+ev.questions+' questions. Comparing with ByteXL'}
+     else if(ev.kind==='tick'){onCheckTick(ev)}
      else if(ev.kind==='error')throw Error(ev.reason);
      else if(ev.kind==='result')p=ev}}
   }finally{clearInterval(tick)}

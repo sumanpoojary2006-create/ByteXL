@@ -188,6 +188,11 @@ def creator_of(item):
     return creator.get("_id") if isinstance(creator, dict) else creator
 
 
+def title_key(value):
+    """Titles compared by their words only, so 'Raw HTTP: the SDK' and a file named 'Raw HTTP- the SDK' are the same lesson."""
+    return " ".join(re.sub(r"[^0-9a-z]+", " ", str(value or "").casefold()).split())
+
+
 def same_title(a, b):
     return " ".join(str(a or "").split()).casefold() == " ".join(str(b or "").split()).casefold()
 
@@ -218,24 +223,34 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
     if "course" in stages:
         total += len(sections) + 1
     activity("ZIP checked", total=total)
+    if "course" in stages and sections and files and "reading" in stages:
+        have = {title_key(r["topicTitle"]) for r in api.markdown_records([{"path": f["path"], "markdown": ""} for f in files])}
+        missing = [l["title"] for s in sections for l in s["lessons"] if title_key(l["title"]) not in have]
+        for name in missing:
+            note("course", name, "failed", "The course outline lists this lesson, but no reading file in the ZIP has this title. Check the title or the file name.", advance=0)
+        require(dry or not missing, f"{len(missing)} lesson(s) in the course outline have no reading file, for example: {missing[0] if missing else ''}")
     if hasattr(api, "published_tests_cached") and ("questions" in stages or tests or "course" in stages):
         # The three big ByteXL lists download side by side instead of one after another.
         titles = {q["title"] for q in questions} | {n for t in tests for n in t["questions"]}
         loaders = []
         if "questions" in stages or tests:
-            loaders.append(lambda: api.published_questions_named(titles))
+            loaders.append(("questions", lambda: api.published_questions_named(titles)))
         if tests or "course" in stages:
-            loaders.append(lambda: api.published_tests_cached())
+            loaders.append(("tests", lambda: api.published_tests_cached()))
         if "course" in stages:
-            loaders.append(lambda: api.courses_cached())
+            loaders.append(("courses", lambda: api.courses_cached()))
         activity("Reading your questions, tests and courses from ByteXL at the same time")
 
         def warm(loader):
+            name, load_it = loader
+            tick("check", name, "start")
             try:
-                loader()
+                load_it()
             except Exception:
                 pass  # the real step below reports the error with context
+            tick("check", name, "done")
         await asyncio.get_running_loop().run_in_executor(None, contextvars.copy_context().run, lambda: pmap(warm, loaders, len(loaders)))
+    tick("check", "compare", "start")
     for lesson in manifest.get("pendingLessons", []):
         note("reading", lesson["title"], "pending", (f"No file at {lesson['path']!r} in the ZIP yet. Add it (check the path for typos) and it will be picked up." if lesson["path"] else "No markdownPath given yet."), advance=0)
 
@@ -510,7 +525,7 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                     items = []
                     for lesson in section["lessons"]:
                         activity("Linking reading · " + lesson["title"])
-                        hits = [(s,p) for s in product["contentSections"] if s["title"]==section["readingSection"] for p in s["contentPages"] if p["title"]==lesson["title"]]
+                        hits = [(s,p) for s in product["contentSections"] if title_key(s["title"])==title_key(section["readingSection"]) for p in s["contentPages"] if title_key(p["title"])==title_key(lesson["title"])]
                         require(len(hits)==1, "Reading is not on ByteXL yet: "+lesson["title"])
                         s,p = hits[0]
                         url = api.coursebuilder.reading_material_url(reading_id,product["title"],p["_id"],s["title"],p["title"])

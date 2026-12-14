@@ -183,3 +183,9 @@ def test_many_lessons_upload_in_parallel_and_keep_their_order():
     order = [page["title"] for page in sections[0]["contentPages"]]
     numbers = [int(t.split()[-1]) for t in order[1:]]
     assert len(order) == 12 and numbers == sorted(numbers), order
+
+
+def test_course_lessons_match_reading_titles_despite_punctuation():
+    import course_package
+    assert course_package.title_key("The First Model Call: Raw HTTP and the SDK") == course_package.title_key("The First Model Call- Raw HTTP and the SDK")
+    assert course_package.title_key("  Loops  &  Lists ") == "loops lists"

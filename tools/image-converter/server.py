@@ -3236,8 +3236,11 @@ async def package_preview(request: Request, file: UploadFile = File(...), stages
         def step(message, advance=0, planned=None):
             events.put(dict(kind="step", message=message))
         token = course_package.reporter.set(step)
+        tick_token = course_package.tick_reporter.set(lambda event: events.put(event))
+        phase = lambda name, state: events.put(dict(kind="tick", resource="check", label=name, state=state))
         try:
             step("Reading the ZIP")
+            phase("zip", "start")
             try:
                 manifest, files, rows, questions, tests = course_package.parse(raw, selected)
             except Exception as exc:
@@ -3247,15 +3250,19 @@ async def package_preview(request: Request, file: UploadFile = File(...), stages
                       "taxonomyPaths": len(rows), "questions": len(questions), "tests": len(tests),
                       "chapters": len(manifest.get("sections", [])), "pending": len(manifest.get("pendingLessons", [])),
                       "lastSync": sync_ledger.last_sync(sync_ledger.load(manifest.get("title", "")))}
+            phase("zip", "done")
             events.put(dict(kind="found", **result))
             try:
                 step("Checking who owns this course on ByteXL")
+                phase("owner", "start")
                 try:
                     owner = package_uploader()
                 except Exception:
                     owner = None
+                phase("owner", "done")
                 report = []
                 asyncio.run(course_package.run(sys.modules[__name__], raw, readingId.strip(), [], selected, owner, dry=True, force=force, report=report, editors=editors))
+                phase("compare", "done")
                 result.update(planned=True, items=report, summary=summarize(report))
             except Exception as exc:
                 result.update(planned=False, items=[], summary={}, planNote="Could not compare with ByteXL yet: " + str(getattr(exc, "detail", exc)))
@@ -3264,6 +3271,7 @@ async def package_preview(request: Request, file: UploadFile = File(...), stages
             events.put(dict(kind="error", status=500, reason=str(getattr(exc, "detail", exc))))
         finally:
             course_package.reporter.reset(token)
+            course_package.tick_reporter.reset(tick_token)
             events.put(None)
 
     Thread(target=check, daemon=True).start()
