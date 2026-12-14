@@ -24,9 +24,12 @@ def workbook(title="Q1"):
 
 
 def question_zip(title="Q1"):
+    """The one template ZIP; the note file makes each version different."""
     out = io.BytesIO()
-    with zipfile.ZipFile(out, "w") as z:
-        z.writestr("pack/questions.xlsx", workbook(title)); z.writestr("pack/images/a.png", b"\x89PNG")
+    with zipfile.ZipFile(Path(__file__).resolve().parents[1] / "packages" / "full.zip") as src, zipfile.ZipFile(out, "w") as z:
+        for n in src.namelist():
+            z.writestr(n, src.read(n))
+        z.writestr("version-note.txt", title)
     return out.getvalue()
 
 
@@ -42,7 +45,7 @@ def make():
 def test_full_review_cycle_with_store_and_gate():
     c, who = make()
     r = c.post("/studio/api/packages", files={"file": ("pack.zip", question_zip(), "application/zip")}, data={"title": "Bank A", "send": "true", "due": "2026-12-31"})
-    assert r.status_code == 201 and r.json()["kind"] == "questions" and r.json()["status"] == "Under Review"
+    assert r.status_code == 201 and r.json()["kind"] == "course" and r.json()["status"] == "Under Review"
     pid = r.json()["id"]
     # another lead cannot see it; the manager can
     who["u"] = USERS["other"]; assert c.get(f"/studio/api/packages/{pid}").status_code == 404
@@ -50,8 +53,9 @@ def test_full_review_cycle_with_store_and_gate():
     who["u"] = USERS["boss"]
     assert len(c.get("/studio/api/packages").json()) == 1
     items = c.get(f"/studio/api/packages/{pid}/items").json()["items"]
-    assert items[0]["type"] == "mcq" and "asset:images/a.png" in items[0]["markdown"]
-    assert c.get(f"/studio/api/packages/{pid}/asset", params={"path": "images/a.png"}).content == b"\x89PNG"
+    assert items[0]["type"] == "reading" and "asset:reading/Unit 1 - Python basics/images/" in items[0]["markdown"]
+    assert {i["type"] for i in items} >= {"reading", "mcq", "coding", "test"}
+    assert c.get(f"/studio/api/packages/{pid}/asset", params={"path": "reading/Unit 1 - Python basics/images/p06_good_bad_comments.png"}).content[:4] == b"\x89PNG"
     # nothing can be published before approval
     who["u"] = USERS["lead"]
     assert c.get(f"/studio/api/packages/{pid}/file", params={"publish": "true"}).status_code == 409
@@ -83,6 +87,7 @@ def test_manager_cannot_submit_and_bad_files_are_rejected():
     assert c.post("/studio/api/packages", files={"file": ("a.zip", question_zip(), "application/zip")}).status_code == 403
     who["u"] = USERS["lead"]
     assert c.post("/studio/api/packages", files={"file": ("a.zip", b"nope", "application/zip")}).status_code == 400
+    assert c.post("/studio/api/packages", files={"file": ("a.xlsx", workbook(), "application/vnd.ms-excel")}).status_code == 400   # only the template ZIP
 
 
 def test_github_store_talks_to_the_contents_api():

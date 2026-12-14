@@ -312,7 +312,6 @@ mark.pcmark{background:#ffe9a8;border-radius:4px;padding:1px 0;cursor:pointer;co
    <div class="bar"><h2>Sync</h2><button id="detailsBtn" hidden>☰ Details</button>
     <div class="pop"><button class="icon" id="gear" aria-label="Options" aria-expanded="false">⚙</button>
      <div class="menu" id="menu" hidden><a class="links" id="download">↓ Template ZIP</a>
-      <div class="links"><a data-kind="reading">Readings</a><a data-kind="questions">Questions</a><a data-kind="tests">Tests</a><a data-kind="course">Course</a></div>
       <label class="f"><input type="checkbox" id="force"> Re-upload everything</label></div></div></div>
    <div class="find" id="find"><span class="mag">⌕</span><input id="search" type="search" placeholder="Search your courses" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="results"><button id="scope" type="button" title="Your courses or all courses">Mine</button><button id="clearTarget" type="button" hidden aria-label="Clear selection">×</button><div class="results" id="results" role="listbox" hidden></div></div>
    <div class="zone" id="zone">
@@ -337,7 +336,7 @@ mark.pcmark{background:#ffe9a8;border-radius:4px;padding:1px 0;cursor:pointer;co
   </div>
  </section>
   <section class="card pr" id="prv" hidden aria-label="Reviews">
-   <div class="qbh"><h1 class="t">Reviews</h1><div class="prtools"><div class="seg2" id="prView2"><button id="prBoard" class="on">Board</button><button id="prListBtn">List</button></div><button class="ghost" id="prMe">Waiting on me</button><label class="ghost" id="prSend" hidden>+ New package<input id="prFile" type="file" accept=".zip,.xlsx" hidden></label></div></div>
+   <div class="qbh"><h1 class="t">Reviews</h1><div class="prtools"><div class="seg2" id="prView2"><button id="prBoard" class="on">Board</button><button id="prListBtn">List</button></div><button class="ghost" id="prMe">Waiting on me</button><a class="ghost" id="prTpl" href="#">↓ Template ZIP</a><label class="ghost" id="prSend" hidden>+ New package<input id="prFile" type="file" accept=".zip" hidden></label></div></div>
    <div id="prHome"></div><div id="prMain" hidden></div>
   </section>
   <div class="right">
@@ -457,7 +456,7 @@ el('search').addEventListener('blur',()=>setTimeout(closeResults,120));
 el('clearTarget').onclick=()=>{el('search').value='';choose(null)};
 el('scope').onclick=()=>{scope=scope==='mine'?'all':'mine';el('scope').textContent=scope==='mine'?'Mine':'All';loadCatalog()};
 
-el('download').href=base+'/packages/template/full';for(const a of $$('.links a[data-kind]'))a.href=base+'/packages/template/'+a.dataset.kind;
+el('download').href=base+'/packages/template/full';el('prTpl').href=base+'/packages/template/full';
 el('gear').onclick=e=>{e.stopPropagation();const open=el('menu').hidden;el('menu').hidden=!open;el('gear').setAttribute('aria-expanded',String(open))};
 document.addEventListener('click',e=>{if(!el('menu').contains(e.target)){el('menu').hidden=true;el('gear').setAttribute('aria-expanded','false')}});
 for(const ev of ['dragenter','dragover'])el('drop').addEventListener(ev,()=>el('drop').classList.add('over'));
@@ -799,7 +798,7 @@ function prRender(){
  const live=r.status!=='Published'&&prVer===r.version;
  let bar='';
  if(mgr&&r.status==='Under Review')bar='<div class="pbar"><textarea id="prNote" rows="2" placeholder="Note to the content lead"></textarea><button class="warn" id="prChg">Request changes</button><button class="ok" id="prOk">Approve v'+r.version+'</button></div>';
- else if(!mgr&&r.status!=='Published')bar='<div class="pbar">'+((r.status==='Open'||r.status==='Changes Requested')?'<button class="ok" id="prSendNow">'+(r.status==='Open'?'Send for review':'Send back for review')+'</button>':'')+'<label class="ghost">Send new version<input id="prNew" type="file" accept=".zip,.xlsx" hidden></label>'+(r.status==='Approved'?'<button class="ok" id="prPub">Publish approved v'+r.approvedVersion+'</button>':'')+'</div>';
+ else if(!mgr&&r.status!=='Published')bar='<div class="pbar">'+((r.status==='Open'||r.status==='Changes Requested')?'<button class="ok" id="prSendNow">'+(r.status==='Open'?'Send for review':'Send back for review')+'</button>':'')+'<label class="ghost">Send new version<input id="prNew" type="file" accept=".zip" hidden></label>'+(r.status==='Approved'?'<button class="ok" id="prPub">Publish approved v'+r.approvedVersion+'</button>':'')+'</div>';
  el('prMain').innerHTML='<button class="pback" id="prBk">← Reviews</button><div class="phead"><h2>'+esc(r.title)+'</h2><div class="pctl"><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span>'+waitChip(rw)+'<input type="date" id="prDue" value="'+esc(r.due||'')+'" title="Due date"'+(r.status==='Published'?' disabled':'')+'> <select id="prV">'+r.versions.map(v=>'<option value="'+v.number+'"'+(v.number===prVer?' selected':'')+'>Version '+v.number+'</option>').join('')+'</select><button class="ghost" id="prDl" title="Download this version">↓</button></div></div>'+bar+
   '<div class="pbody"><div class="pnav">'+nav+'</div><div class="pwrap"><div class="pview" id="prView">'+view+'</div><div class="pcm">'+cm+(live?'<form id="prForm"><input id="prText" placeholder="'+(it&&prSel!=='_overall'?'Comment on this '+(it.type==='mcq'||it.type==='coding'?'question':it.type):'Comment on the whole package')+'" maxlength="4000"><button class="btn" id="prAdd">Comment</button></form>':'')+'<div id="prErr"></div></div></div></div>';
  const M=el('prMain');M.querySelectorAll('.pnav a').forEach(a=>a.onclick=()=>{prSel=a.dataset.k;prRender()});

@@ -81,12 +81,10 @@ def detect(raw):
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             names = z.namelist()
     except zipfile.BadZipFile:
-        raise HTTPException(400, "That file cannot be opened. Send a .zip or an .xlsx.")
-    if "[Content_Types].xml" in names:
-        return "questions"
-    if any(n.lower().endswith(".xlsx") and n.count("/") == 0 and "course" in n.lower() for n in names):
+        raise HTTPException(400, "That file cannot be opened. Send the Template ZIP.")
+    if "course.xlsx" in names:
         return "course"
-    return "questions"
+    raise HTTPException(400, "Use the Template ZIP: course.xlsx at the top of the ZIP, next to the reading folder. Download it from the Course sync page or the Reviews page.")
 
 
 def md_assets(markdown, base):
