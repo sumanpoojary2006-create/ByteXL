@@ -229,7 +229,7 @@ async def submit(file: UploadFile = File(...), title: str = Form(""), due: str =
         raise HTTPException(403, "Only content leads send packages for review.")
     raw = await file.read()
     if len(raw) > MAX_BYTES:
-        raise HTTPException(400, "Packages up to 50 MB can be reviewed.")
+        raise HTTPException(400, f"This ZIP is {len(raw) // 1_000_000} MB and reviews accept up to 50 MB. Shrink the pictures and upload again.")
     with _lock:
         r = dict(id=uuid.uuid4().hex[:12], title="", kind="", status=OPEN if send else DRAFT, due=clean_due(due), version=0, versions=[], comments=[], history=[],
                  ownerEmail=user["email"], ownerName=user["name"], updated=now())
@@ -293,7 +293,7 @@ def download(review_id: str, version: int = 0, publish: bool = False, user=Depen
 async def new_version(review_id: str, file: UploadFile = File(...), note: str = Form(""), user=Depends(studio.who)):
     raw = await file.read()
     if len(raw) > MAX_BYTES:
-        raise HTTPException(400, "Packages up to 50 MB can be reviewed.")
+        raise HTTPException(400, f"This ZIP is {len(raw) // 1_000_000} MB and reviews accept up to 50 MB. Shrink the pictures and upload again.")
     with _lock:
         r = get(review_id, user)
         if is_manager(user) or r["ownerEmail"] != user["email"]:

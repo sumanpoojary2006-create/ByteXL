@@ -318,6 +318,12 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
 }
 .pown{font-weight:600;font-size:12px;color:#46606f;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #prWho{max-width:220px;cursor:pointer}
+#prUp{border:0;border-radius:20px;padding:20px 22px;width:min(520px,92vw);box-shadow:0 20px 60px #1d3b5a40}#prUp::backdrop{background:#1d3b5a55}
+.pu-file{display:flex;justify-content:space-between;gap:12px;margin:10px 0 14px}.pu-file b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pu-file span{color:#7d92a1;white-space:nowrap}
+.pu-steps{display:grid;gap:8px;margin-bottom:14px}.pu{display:flex;gap:10px;align-items:center;color:#9db0be;font-weight:600}.pu .dot{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#e6eef5;font-size:12px}
+.pu.on{color:#176fae}.pu.on .dot{background:#169bd6;color:#fff}.pu.done{color:#2bb583}.pu.done .dot{background:#2bb583;color:#fff}
+.pu-bar{height:8px;border-radius:99px;background:#dde9f2;overflow:hidden}.pu-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#169bd6,#8b5fd6);transition:width .2s}.pu-bar i.ind{width:35%;animation:qt 1.4s ease-in-out infinite}
+.pu-note{margin-top:8px;color:#5f7686;font-size:12px;min-height:18px}.pu-act{display:flex;justify-content:flex-end;margin-top:12px}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>
@@ -371,6 +377,7 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
    <section class="card syncs"><h3>Recent syncs</h3><div id="syncRows"></div></section>
   </div></div></div>
 <dialog id="overall"><div class="oh"><h2>Team overview</h2><button id="overallClose">Close</button></div><div class="otiles" id="otiles"></div><div class="boards" id="boards"></div></dialog>
+<dialog id="prUp"><div class="oh"><h2 id="prUpT">Sending your package</h2></div><div id="prUpB"></div></dialog>
 <dialog id="details"><div class="oh"><h2>Details</h2><button id="detailsClose">Close</button></div><div id="groups"></div></dialog>
 <dialog id="celebration" aria-labelledby="celebrationTitle"><div class="sparkles" aria-hidden="true"></div><button class="celebration-close" aria-label="Close completion summary">×</button><div class="success-seal" aria-hidden="true">✓</div><p class="success-eyebrow" id="celebrationEyebrow">ALL SET. BEAUTIFULLY DONE.</p><h2 id="celebrationTitle">Course Completed</h2><p class="success-description" id="celebrationText">Your work is now on ByteXL.</p><ol id="completionSteps"></ol><div class="success-finish"><span>✓</span><strong id="completionFinish">Course Completed</strong></div><button id="celebrationDone" class="primary">Wonderful, thank you!</button><button id="celebrationLog">Download the full report</button></dialog>
 <script>
@@ -866,7 +873,7 @@ function prRender(){
  if(el('prChg'))el('prChg').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/decision',{action:'request_changes',text:el('prNote').value});await after()}catch(x){fail(x)}};
  if(el('prOk'))el('prOk').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/decision',{action:'approve',text:el('prNote').value});await after()}catch(x){fail(x)}};
  if(el('prSendNow'))el('prSendNow').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/send');await after()}catch(x){fail(x)}};
- if(el('prNew'))el('prNew').onchange=async()=>{const f=new FormData();f.append('file',el('prNew').files[0]);try{await post('/studio/api/packages/'+prCur+'/versions',null,f);prVer=0;prItems=null;await prDetail(true)}catch(x){fail(x)}};
+ if(el('prNew'))el('prNew').onchange=()=>{const file=el('prNew').files[0];el('prNew').value='';if(file)prUpload('/studio/api/packages/'+prCur+'/versions',file,async()=>{prVer=0;prItems=null;await prDetail(true)},'Sending the new version')};
  if(el('prPub'))el('prPub').onclick=prPublish;
  if(el('prDel'))el('prDel').onclick=async()=>{if(!confirm('Delete "'+r.title+'" with all its versions and comments? This cannot be undone.'))return;try{const h=await auth(),res=await fetch(base+'/studio/api/packages/'+prCur,{method:'DELETE',headers:h});if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(d.detail||'Could not delete')}prClose()}catch(x){fail(x)}};
  prLoadAssets(el('prView'));
@@ -915,7 +922,32 @@ async function prPublish(){
  }catch(e){el('prErr').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}
 }
 async function pubDone(){if(!pubPkg)return;const id=pubPkg;pubPkg=null;try{await post('/studio/api/packages/'+id+'/published');prCur=id;prRefresh()}catch(e){}}
-el('prFile').onchange=async()=>{const f=new FormData();f.append('file',el('prFile').files[0]);try{const r=await post('/studio/api/packages',null,f);el('prFile').value='';prCur=null;await prRefresh();await prOpen(r.id)}catch(e){alert(e.message)}};
+el('prFile').onchange=()=>{const file=el('prFile').files[0];el('prFile').value='';if(file)prUpload('/studio/api/packages',file,async r=>{prCur=null;await prRefresh();await prOpen(r.id)})};
+const PR_MAX=50e6,mb=n=>(n/1e6).toFixed(n<1e7?1:0)+' MB';
+function prUpload(path,file,done,title){
+ const dlg=el('prUp'),box=el('prUpB');let xhr=null,t0=0,tick=null,stage='up';
+ el('prUpT').textContent=title||'Sending your package';
+ const steps=[['up','Uploading the ZIP'],['chk','Checking it against the Template'],['open','Opening the review']];
+ function paint(pct,note){box.innerHTML='<div class="pu-file"><b>'+esc(file.name)+'</b><span>'+mb(file.size)+'</span></div><div class="pu-steps">'+steps.map(([k,l],i)=>{const at=steps.findIndex(x=>x[0]===stage),me=i;return '<div class="pu '+(me<at?'done':me===at?'on':'')+'"><span class="dot">'+(me<at?'✓':me+1)+'</span>'+l+'</div>'}).join('')+'</div><div class="pu-bar"><i style="width:'+(pct==null?'':pct+'%')+'" class="'+(pct==null?'ind':'')+'"></i></div><div class="pu-note">'+esc(note||'')+'</div><div class="pu-act"><button class="ghost" id="puCancel">Cancel</button></div>';el('puCancel').onclick=()=>{if(xhr)xhr.abort();stop();dlg.close()}}
+ function stop(){clearInterval(tick)}
+ function fail(msg){stop();box.innerHTML='<div class="pu-file"><b>'+esc(file.name)+'</b><span>'+mb(file.size)+'</span></div><div class="err-box">'+esc(msg)+'</div><div class="pu-act"><button class="ghost" id="puClose">Close</button></div>';el('puClose').onclick=()=>dlg.close()}
+ if(!dlg.open)dlg.showModal();dlg.oncancel=e=>e.preventDefault();
+ if(file.size>PR_MAX){fail('This ZIP is '+mb(file.size)+' and reviews accept up to 50 MB. The size is almost always pictures: shrink them and upload again.');return}
+ (async()=>{
+  const h=await auth(),f=new FormData();f.append('file',file);
+  xhr=new XMLHttpRequest();xhr.open('POST',base+path);Object.entries(h).forEach(([k,v])=>xhr.setRequestHeader(k,v));
+  t0=Date.now();paint(0,'Starting…');
+  xhr.upload.onprogress=e=>{if(e.lengthComputable)paint(Math.round(e.loaded/e.total*100),mb(e.loaded)+' of '+mb(e.total))};
+  xhr.upload.onload=()=>{stage='chk';const at=Date.now();paint(null,'Reading the lessons, questions and tests…');tick=setInterval(()=>paint(null,'Reading the lessons, questions and tests… '+Math.round((Date.now()-at)/1000)+' s'),1000)};
+  xhr.onerror=()=>fail('The upload was interrupted. Check your connection and try again.');
+  xhr.ontimeout=()=>fail('The server took too long to check this ZIP.');
+  xhr.onabort=()=>stop();
+  xhr.onload=async()=>{stop();let d={};try{d=JSON.parse(xhr.responseText)}catch(e){}
+   if(xhr.status>=200&&xhr.status<300){stage='open';paint(100,'Done');try{await done(d)}catch(e){fail(e.message);return}dlg.close()}
+   else fail(typeof d.detail==='string'?d.detail:'The server could not read this ZIP (error '+xhr.status+').')};
+  xhr.send(f);
+ })();
+}
 el('prBoard').onclick=()=>{prMode='board';localStorage.setItem('prMode',prMode);prClose()};
 el('prListBtn').onclick=()=>{prMode='list';localStorage.setItem('prMode',prMode);prClose()};
 el('prWho').onchange=e=>{prWho=e.target.value;prHome()};
