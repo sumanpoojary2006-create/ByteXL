@@ -131,3 +131,25 @@ def test_draft_is_private_until_sent_and_has_a_waiting_owner():
     assert len(c.get("/studio/api/packages").json()) == 1
     assert c.post(f"/studio/api/packages/{r['id']}/due", json={"due": "2027-02-01"}).json()["due"] == "2027-02-01"
     assert c.post(f"/studio/api/packages/{r['id']}/due", json={"due": "soon"}).status_code == 400
+
+
+def test_lead_can_delete_own_package_but_not_a_published_one():
+    c, who = make()
+    r = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"send": "true"}).json()
+    pid = r["id"]
+    who["u"] = USERS["boss"]
+    assert c.delete(f"/studio/api/packages/{pid}").status_code == 403
+    who["u"] = USERS["other"]
+    assert c.delete(f"/studio/api/packages/{pid}").status_code == 404
+    who["u"] = USERS["lead"]
+    assert c.delete(f"/studio/api/packages/{pid}").json() == {"deleted": pid}
+    assert c.get(f"/studio/api/packages/{pid}").status_code == 404 and c.get("/studio/api/packages").json() == []
+    pr._records["data"] = None
+    assert c.get("/studio/api/packages").json() == []          # gone from the store too
+    r2 = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip("v"), "application/zip")}, data={"send": "true"}).json()
+    who["u"] = USERS["boss"]
+    c.post(f"/studio/api/packages/{r2['id']}/decision", json={"action": "approve"})
+    who["u"] = USERS["lead"]
+    c.get(f"/studio/api/packages/{r2['id']}/file", params={"publish": "true"})
+    assert c.post(f"/studio/api/packages/{r2['id']}/published").json()["status"] == "Published"
+    assert c.delete(f"/studio/api/packages/{r2['id']}").status_code == 409

@@ -1,7 +1,7 @@
 """Where submitted packages and their review records live.
 
 GitHub (a private repository, free) when REVIEW_GITHUB_REPO and REVIEW_GITHUB_TOKEN are set; otherwise a local
-folder, which is what tests and local runs use. Both expose the same four calls, so nothing else cares which one it is.
+folder, which is what tests and local runs use. Both expose the same calls (get, put, list, delete), so nothing else cares which one it is.
 """
 import base64
 import os
@@ -37,6 +37,12 @@ class LocalStore:
         if not base.is_dir():
             return []
         return sorted(str(p.relative_to(self.root)) for p in base.rglob("*") if p.is_file())
+
+
+    def delete(self, path):
+        target = self._path(path)
+        if target.is_file():
+            target.unlink()
 
 
 class GitHubStore:
@@ -83,6 +89,15 @@ class GitHubStore:
                 if response.status_code not in (409, 422):
                     raise RuntimeError(f"GitHub write failed ({response.status_code}): {response.text[:200]}")
             raise RuntimeError("GitHub write kept conflicting. Try again.")
+
+    def delete(self, path, message=""):
+        with self.lock:
+            sha = self._current_sha(path)
+            if not sha:
+                return
+            response = self._call("DELETE", self._url(path), json={"message": message or "Delete " + path, "branch": self.branch, "sha": sha})
+            if response.status_code not in (200, 204):
+                raise RuntimeError(f"GitHub delete failed ({response.status_code}): {response.text[:200]}")
 
     def list(self, prefix):
         response = self._call("GET", f"https://api.github.com/repos/{self.repo}/git/trees/{self.branch}", params={"recursive": "1"})

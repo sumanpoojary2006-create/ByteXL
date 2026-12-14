@@ -349,6 +349,25 @@ class NewComment(BaseModel):
     quote: str = Field(default="", max_length=600)
 
 
+@router.delete("/{review_id}")
+def delete_package(review_id: str, user=Depends(studio.who)):
+    """The content lead who sent a package can remove it, with its versions and comments. A published one stays as the record."""
+    with _lock:
+        r = get(review_id, user)
+        if is_manager(user) or r["ownerEmail"] != user["email"]:
+            raise HTTPException(403, "Only the content lead who sent this package can delete it.")
+        if r["status"] == PUBLISHED:
+            raise HTTPException(409, "A published package is kept as the record and cannot be deleted.")
+        st = review_store.store()
+        for path in st.list(f"files/{review_id}/"):
+            st.delete(path)
+        st.delete(f"meta/{review_id}.json")
+        records().pop(review_id, None)
+        for key in [k for k in _items_cache if k[0] == review_id]:
+            _items_cache.pop(key, None)
+    return {"deleted": review_id}
+
+
 @router.post("/{review_id}/comments", status_code=201)
 def comment(review_id: str, payload: NewComment, user=Depends(studio.who)):
     with _lock:
