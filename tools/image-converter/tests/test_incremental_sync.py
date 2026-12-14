@@ -1,0 +1,183 @@
+"""A content lead keeps updating one ZIP. Each upload must only do the difference and say so."""
+import asyncio
+import io
+import itertools
+import zipfile
+from contextlib import ExitStack
+from pathlib import Path
+from unittest.mock import patch
+
+from openpyxl import load_workbook
+from starlette.datastructures import UploadFile
+
+import server
+
+TEMPLATE = Path(__file__).resolve().parents[1] / "packages" / "full.zip"
+
+
+class Platform:
+    """In-memory ByteXL."""
+    def __init__(self):
+        self.ids = itertools.count()
+        self.product = {"_id": "sample", "title": "Sample", "contentSections": []}
+        self.pages, self.questions, self.tests, self.courses = {}, {}, {}, {}
+        self.writes = []
+
+    def store(self, table, obj, kind):
+        obj = {**obj, "_id": obj.get("_id") or str(next(self.ids))}
+        table[obj["_id"]] = obj
+        self.writes.append(kind)
+        return obj
+
+    def post(self, path, payload):
+        if path.startswith("/api/metadata/bulk"):
+            self.writes.append("taxonomy")
+            return {}
+        if path == "/api/questions/batch":
+            return [self.store(self.questions, q, "question") for q in payload]
+        assert path == "/api/tests"
+        return self.store(self.tests, payload, "test")
+
+    def patches(self):
+        async def editor(payload):
+            return {"embedUrl": "https://onecompiler.example/embed/python/sample"}
+        stack = ExitStack()
+        replacements = dict(
+            get_upload_token=lambda: "fixture", get_bytexl_id=lambda: str(next(self.ids)),
+            upload_to_s3=lambda name, *a: "https://media.example/" + name, create_onecompiler_workspace=editor,
+            fetch_content=lambda _: self.product, save_content=lambda obj: obj,
+            save_content_page=lambda obj: self.store(self.pages, obj, "page"),
+            fetch_content_page=lambda key: dict(self.pages[key]),
+            bytexl_post=self.post, published_test_items=lambda: list(self.tests.values()),
+            published_question_items=lambda: list(self.questions.values()),
+            fetch_test_question_ids=lambda key: set(self.tests[key]["questions"]),
+            bytexl_get=lambda path: list(self.courses.values()),
+            bytexl_courses_save=lambda obj: self.store(self.courses, obj, "course"),
+            bytexl_courses_get=lambda key: self.courses[key])
+        for key, value in replacements.items():
+            stack.enter_context(patch.object(server, key, value))
+        return stack
+
+
+def edit(change):
+    """Return the template ZIP after `change(workbook, files)`."""
+    source = zipfile.ZipFile(TEMPLATE)
+    files = {n: source.read(n) for n in source.namelist()}
+    book = load_workbook(io.BytesIO(files["course.xlsx"]))
+    change(book, files)
+    out = io.BytesIO()
+    book.save(out)
+    files["course.xlsx"] = out.getvalue()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as target:
+        for name, data in files.items():
+            target.writestr(name, data)
+    return buf.getvalue()
+
+
+def sync(raw, force=False):
+    upload = UploadFile(io.BytesIO(raw), filename="course.zip")
+    return asyncio.run(server.package_run(upload, "sample", force=force))
+
+
+def actions(result, stage):
+    return sorted(i["action"] for i in result["report"] if i["stage"] == stage)
+
+
+def test_second_upload_changes_nothing_and_says_so():
+    platform = Platform()
+    with platform.patches():
+        first = sync(edit(lambda b, f: None))
+        assert actions(first, "reading") == ["created"] and actions(first, "questions") == ["created"] * 4
+        assert actions(first, "tests") == ["created"] * 3 and actions(first, "course") == ["created"]
+        platform.writes.clear()
+        second = sync(edit(lambda b, f: None))
+        assert platform.writes == [], platform.writes
+        assert all(i["action"] == "skipped" for i in second["report"]), second["report"]
+
+
+def test_only_the_edited_reading_and_question_are_updated():
+    platform = Platform()
+    with platform.patches():
+        sync(edit(lambda b, f: None))
+        platform.writes.clear()
+        md = next(n for n in zipfile.ZipFile(TEMPLATE).namelist() if n.endswith(".md"))
+        def change(book, files):
+            files[md] = files[md] + b"\n\nA new closing paragraph.\n"
+            sheet = book["MCQs"]
+            header = [c.value for c in sheet[1]]
+            sheet.cell(row=2, column=header.index("explanation") + 1).value = "A reworded explanation"
+        result = sync(edit(change))
+        assert actions(result, "reading") == ["updated"]
+        assert actions(result, "questions").count("updated") == 1 and actions(result, "questions").count("skipped") == 3
+        assert actions(result, "tests") == ["skipped"] * 3
+        assert platform.writes.count("page") == 1 and platform.writes.count("question") == 1 and "test" not in platform.writes
+
+
+def test_changed_image_counts_as_a_changed_reading():
+    platform = Platform()
+    with platform.patches():
+        sync(edit(lambda b, f: None))
+        platform.writes.clear()
+        image = next(n for n in zipfile.ZipFile(TEMPLATE).namelist() if n.endswith(".png"))
+        result = sync(edit(lambda b, f: f.__setitem__(image, f[image] + b"x")))
+        assert actions(result, "reading") == ["updated"]
+
+
+def test_content_deleted_on_the_platform_is_recreated():
+    platform = Platform()
+    with platform.patches():
+        sync(edit(lambda b, f: None))
+        platform.questions.clear()
+        result = sync(edit(lambda b, f: None))
+        assert actions(result, "questions") == ["created"] * 4
+
+
+def test_unfinished_stages_are_left_alone_and_pending_readings_reported():
+    platform = Platform()
+    def readings_only(book, files):
+        for name in ("MCQs", "Coding", "Tests"):
+            sheet = book[name]
+            sheet.delete_rows(2, sheet.max_row)
+        for row in book["Setup"].iter_rows():
+            if row[0].value == "buildCourse":
+                row[1].value = "FALSE"
+        outline = book["Course outline"]
+        outline.append(["Python basics", "Readable code", "Python basics", "Not written yet", "reading/Unit 1 - Python basics/02 - Later.md", None])
+    with platform.patches():
+        result = sync(edit(readings_only))
+        assert {i["stage"] for i in result["report"]} == {"reading"}
+        assert actions(result, "reading") == ["created", "pending"]
+        assert not platform.questions and not platform.tests and not platform.courses
+
+
+def test_many_lessons_upload_in_parallel_and_keep_their_order():
+    platform = Platform()
+    md = next(n for n in zipfile.ZipFile(TEMPLATE).namelist() if n.endswith(".md"))
+    folder = md.rsplit("/", 1)[0]
+    def grow(book, files):
+        outline = book["Course outline"]
+        for number in range(2, 13):
+            path = f"{folder}/{number:02d} - Extra lesson {number}.md"
+            files[path] = files[md].replace(b"Comments and Readable Code", f"Extra lesson {number}".encode())
+            outline.append(["Python basics", "Readable code", "Python basics", f"Extra lesson {number}", path, None])
+        for row in book["Setup"].iter_rows():
+            if row[0].value == "buildCourse":
+                row[1].value = "FALSE"
+    ticks = []
+    import course_package
+    token = course_package.tick_reporter.set(ticks.append)
+    try:
+        with platform.patches():
+            result = sync(edit(grow))
+    finally:
+        course_package.tick_reporter.reset(token)
+    assert actions(result, "reading") == ["created"] * 12
+    titles = [p["title"] for p in sorted(platform.pages.values(), key=lambda p: int(p["_id"]))]
+    assert len(titles) == 12 and all("<iframe" in p["markdown"] and 'height="520"' in p["markdown"] and 'width="100%"' in p["markdown"] for p in platform.pages.values())
+    assert {t["resource"] for t in ticks if t["kind"] == "tally"} >= {"readings", "editors"}
+    assert sum(1 for t in ticks if t["kind"] == "tick" and t["resource"] == "readings" and t["state"] == "done") == 12
+    sections = platform.product["contentSections"]
+    order = [page["title"] for page in sections[0]["contentPages"]]
+    numbers = [int(t.split()[-1]) for t in order[1:]]
+    assert len(order) == 12 and numbers == sorted(numbers), order

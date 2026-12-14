@@ -6,6 +6,7 @@ import os
 import posixpath
 import re
 import sys
+import threading
 import time
 import zipfile
 from difflib import SequenceMatcher
@@ -21,13 +22,24 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 
 import analytics
+from course_package import activity
 import coursebuilder
 import reviews
 import review_source
+import studio
+import course_package
 
 app = FastAPI()
 app.include_router(review_source.router)
 app.include_router(reviews.router)
+app.include_router(studio.router)
+studio.configure(get=lambda path: bytexl_get(path), stream=lambda path: bytexl_stream_large(path))
+
+
+@app.on_event("startup")
+def warm_studio_numbers():
+    if os.getenv("STUDIO_WARM", "1") == "1" and not os.getenv("PYTEST_CURRENT_TEST"):
+        studio.warm()
 
 @app.middleware("http")
 async def review_cache_control(request: Request, call_next):
@@ -1676,6 +1688,10 @@ def read_index() -> str:
     return (Path(__file__).parent / "index.html").read_text(encoding="utf-8")
 
 
+def read_workflow() -> str:
+    return (Path(__file__).parent / "workflow.html").read_text(encoding="utf-8")
+
+
 def read_embed() -> str:
     return (Path(__file__).parent / "embed.html").read_text(encoding="utf-8")
 
@@ -1780,6 +1796,21 @@ async def save_token_page(t: str = ""):
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
+    return read_workflow()
+
+
+@app.get("/workflow", response_class=HTMLResponse)
+async def workflow_page():
+    return read_workflow()
+
+
+@app.get("/workflow/guide", response_class=HTMLResponse)
+async def workflow_guide_page():
+    return (Path(__file__).parent / "workflow-guide.html").read_text(encoding="utf-8")
+
+
+@app.get("/content-upload", response_class=HTMLResponse)
+async def content_upload_page():
     return read_index()
 
 
@@ -2303,6 +2334,28 @@ async def healthz():
     return {"status": "ok"}
 
 
+def package_uploader():
+    # Identity is derived from the configured credential, never from a client-supplied name.
+    import base64
+    try:
+        payload = get_upload_token().split(".")[1]
+        identity = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        user_id = identity["_id"]
+    except Exception as exc:
+        raise HTTPException(400, "Connect a valid ByteXL upload token first.") from exc
+    listing = bytexl_get("/api/content/v2/list?pageSize=10000")
+    for item in listing.get("items") or listing.get("data") or []:
+        for author in [item.get("createdBy") or {}, *(item.get("authors") or [])]:
+            if author.get("_id") == user_id and author.get("name"):
+                return {"_id": user_id, "name": author["name"]}
+    raise HTTPException(400, "Could not confirm the uploader name for this token.")
+
+
+@app.get("/packages/uploaders")
+def package_uploaders():
+    return {"items": [package_uploader()]}
+
+
 @app.get("/reading-materials")
 async def reading_materials():
     result = bytexl_get("/api/content/v2/list?pageSize=10000")
@@ -2314,6 +2367,9 @@ async def reading_materials():
             {
                 "_id": item.get("_id"),
                 "title": item.get("title"),
+                "authors": item.get("authors") or [item.get("createdBy") or {}],
+                "createdBy": item.get("createdBy"),
+                "lastUpdatedAt": item.get("lastUpdatedAt"),
                 "chapterCount": item.get("chapterCount"),
                 "topicCount": item.get("topicCount"),
             }
@@ -2535,6 +2591,9 @@ async def upload_to_product(payload: dict[str, Any] = Body(...)):
     records = markdown_records(files)
     record_by_path = {record["path"]: record for record in records}
     plan = build_upload_plan(content, records, create_missing)
+    # Lessons marked keep are already published and unchanged: they stay as they are and only hold their place in the order.
+    keep_paths = {normalize_zip_path(f.get("path", "")) for f in files if f.get("keep")}
+    kept_topics = 0
 
     if not plan["canUpload"]:
         raise HTTPException(400, "Upload blocked because one or more files could not be mapped")
@@ -2544,6 +2603,7 @@ async def upload_to_product(payload: dict[str, Any] = Body(...)):
     saved_page_refs: dict[str, dict[str, Any]] = {}
     updated_topics = 0
     created_topics = 0
+    jobs: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]] = []
 
     for item in plan["items"]:
         record = record_by_path[item["path"]]
@@ -2573,31 +2633,42 @@ async def upload_to_product(payload: dict[str, Any] = Body(...)):
             if not section:
                 raise HTTPException(400, f"Mapped section was not found for {item['path']}")
 
+        if item["path"] in keep_paths and item["pageAction"] == "update":
+            kept_topics += 1
+            continue
+        jobs.append((item, record, section))
+
+    def save_page(job):
+        item, record, _ = job
+        activity("Saving lesson · " + item["topicTitle"])
+        course_package.tick("readings", item["topicTitle"], "start")
         if item["pageAction"] == "update":
             page = fetch_content_page(item["pageId"])
             page["title"] = item["topicTitle"]
             page["markdown"] = record["markdown"]
             page["publishStatus"] = page.get("publishStatus") or "published"
-            page = save_content_page(page)
-            page_ref = content_page_ref(page, item["topicTitle"])
+            saved = save_content_page(page)
+        else:
+            saved = save_content_page({"title": item["topicTitle"], "markdown": record["markdown"], "publishStatus": "published"})
+        course_package.tick("readings", item["topicTitle"], "done")
+        activity("Lesson saved · " + item["topicTitle"], advance=1)
+        return saved
+
+    # Lessons are independent pages, so they are saved several at a time; the series is wired up afterwards in order.
+    for (item, record, section), page in zip(jobs, course_package.pmap(save_page, jobs)):
+        page_ref = content_page_ref(page, item["topicTitle"])
+        if item["pageAction"] == "update":
             if page_ref["_id"]:
                 saved_page_refs[page_ref["_id"]] = page_ref
             updated_topics += 1
         else:
-            page = save_content_page(
-                {
-                    "title": item["topicTitle"],
-                    "markdown": record["markdown"],
-                    "publishStatus": "published",
-                }
-            )
-            page_ref = content_page_ref(page, item["topicTitle"])
             if page_ref["_id"]:
                 item["pageId"] = page_ref["_id"]
                 saved_page_refs[page_ref["_id"]] = page_ref
             section.setdefault("contentPages", []).append(page_ref)
             created_topics += 1
 
+    activity("Saving reading series and lesson order")
     # Build a lookup of every section we know about.
     all_sections_by_id = {s["_id"]: s for s in content.get("contentSections", [])}
     all_sections_by_id.update({s["_id"]: s for s in created_sections.values()})
@@ -2648,6 +2719,7 @@ async def upload_to_product(payload: dict[str, Any] = Body(...)):
         "readingTitle": content.get("title"),
         "updatedTopics": updated_topics,
         "createdTopics": created_topics,
+        "keptTopics": kept_topics,
         "createdUnits": len(created_sections),
     }
 
@@ -2955,11 +3027,23 @@ async def convert(file: UploadFile = File(...)):
     url_map: dict[str, str] = {}
     stats = {"uploaded": 0, "failed": 0, "missing": 0}
 
-    for img_path in img_files:
+    def send_image(img_path):
+        activity("Uploading image · " + img_path)
+        course_package.tick("images", PurePosixPath(img_path).name, "start")
         img_data = src.read(img_path)
         parts = PurePosixPath(img_path).parts
         subtype = slugify(parts[-2]) if len(parts) >= 2 else "content"
-        url = upload_to_s3(PurePosixPath(img_path).name, img_data, subtype)
+        try:
+            url = upload_to_s3(PurePosixPath(img_path).name, img_data, subtype)
+        except Exception:
+            course_package.tick("images", PurePosixPath(img_path).name, "fail")
+            raise
+        course_package.tick("images", PurePosixPath(img_path).name, "done" if url else "fail")
+        return img_path, url
+
+    # Images are independent, so they go up several at a time.
+    course_package.tally("images", len(img_files))
+    for img_path, url in course_package.pmap(send_image, img_files):
         if url:
             url_map[normalize_zip_path(img_path)] = url
             stats["uploaded"] += 1
@@ -3012,3 +3096,125 @@ async def convert(file: UploadFile = File(...)):
             "X-Stats": f"uploaded={stats['uploaded']},failed={stats['failed']},missing={stats['missing']}",
         },
     )
+
+@app.get("/packages/template/{kind}")
+def package_template(kind: str):
+    from course_package import STAGES
+    if kind not in (*STAGES, "full"):
+        raise HTTPException(404, "Unknown template")
+    return FileResponse(Path(__file__).parent / "packages" / (kind + ".zip"), filename=kind+".zip")
+
+
+@app.get("/packages/workbook/{kind}")
+def package_workbook(kind: str):
+    import zipfile
+    from course_package import STAGES
+    if kind not in (*STAGES, "full"):
+        raise HTTPException(404, "Unknown template")
+    with zipfile.ZipFile(Path(__file__).parent / "packages" / (kind + ".zip")) as archive:
+        workbook = archive.read("course.xlsx")
+    return Response(workbook, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition":'attachment; filename="course.xlsx"'})
+
+
+def summarize(report):
+    summary = {}
+    for item in report:
+        row = summary.setdefault(item["stage"], {})
+        row[item["action"]] = row.get(item["action"], 0) + 1
+    return summary
+
+
+@app.post("/packages/run")
+async def package_run(file: UploadFile = File(...), readingId: str = Form(""), stages: str = Form(""), force: bool = Form(False)):
+    import sys
+    import course_package
+    progress, report = [], []
+    try:
+        await course_package.run(sys.modules[__name__], await file.read(), readingId.strip(), progress, stages.split(",") if isinstance(stages, str) and stages else None, force=force is True, report=report)
+    except Exception as exc:
+        raise HTTPException(400, {"completed":progress,"report":report,"error":str(getattr(exc,"detail",exc))}) from exc
+    return {"completed":progress,"report":report,"summary":summarize(report)}
+
+
+@app.post("/packages/preview")
+async def package_preview(request: Request, file: UploadFile = File(...), stages: str = Form(""), readingId: str = Form(""), force: bool = Form(False)):
+    """Check the ZIP and say what a publish would create, update and skip."""
+    import sys
+    import course_package
+    import sync_ledger
+    studio.actor(request)
+    raw = await file.read()
+    selected = stages.split(",") if stages else None
+    try:
+        manifest, files, rows, questions, tests = course_package.parse(raw, selected)
+    except Exception as exc:
+        raise HTTPException(400, f"Check the ZIP against the template. {exc}") from exc
+    result = {"title": manifest.get("title", ""), "stages": manifest["stages"], "lessons": len(files),
+              "taxonomyPaths": len(rows), "questions": len(questions), "tests": len(tests),
+              "chapters": len(manifest.get("sections", [])), "pending": len(manifest.get("pendingLessons", [])),
+              "lastSync": sync_ledger.last_sync(sync_ledger.load(manifest.get("title", "")))}
+    try:
+        try:
+            owner = package_uploader()
+        except Exception:
+            owner = None
+        report = []
+        await course_package.run(sys.modules[__name__], raw, readingId.strip(), [], selected, owner, dry=True, force=force, report=report)
+        result.update(planned=True, items=report, summary=summarize(report))
+    except Exception as exc:
+        result.update(planned=False, items=[], summary={}, planNote="Could not compare with ByteXL yet: " + str(getattr(exc, "detail", exc)))
+    return result
+
+
+@app.post("/packages/publish")
+async def publish_with_progress(request: Request, file: UploadFile = File(...), readingId: str = Form(""), stages: str = Form(""), uploaderId: str = Form(""), force: bool = Form(False)):
+    import asyncio
+    from queue import Queue
+    from threading import Thread
+    import course_package
+
+    signed_in = studio.actor(request)
+    raw = await file.read()
+    owner = package_uploader()
+    events = Queue()
+
+    def publish():
+        completed, report = [], []
+        done = total = 0
+        current = "Checking the ZIP"
+
+        counter = threading.Lock()
+
+        def progress_report(message, advance=0, planned=None):
+            nonlocal current, done, total
+            with counter:
+                current = message
+                done += advance
+                if planned is not None:
+                    total = planned
+                events.put(dict(kind="activity", message=message, done=done, total=total))
+
+        token = course_package.reporter.set(progress_report)
+        item_token = course_package.item_reporter.set(lambda item: events.put(dict(kind="item", **item)))
+        tick_token = course_package.tick_reporter.set(lambda event: events.put(event))
+        try:
+            progress_report(current)
+            selected = stages.split(",") if stages else None
+            asyncio.run(course_package.run(sys.modules[__name__], raw, readingId.strip(), completed, selected, owner, force=force, report=report, actor=signed_in))
+            events.put(dict(kind="success", completed=completed, report=report, summary=summarize(report)))
+        except Exception as exc:
+            events.put(dict(kind="error", message=current, reason=str(getattr(exc, "detail", exc)), completed=completed, report=report))
+        finally:
+            course_package.reporter.reset(token)
+            course_package.item_reporter.reset(item_token)
+            course_package.tick_reporter.reset(tick_token)
+            events.put(None)
+
+    Thread(target=publish, daemon=True).start()
+
+    def stream():
+        while (event := events.get()) is not None:
+            yield json.dumps(event) + "\n"
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson",
+                             headers={"Cache-Control":"no-store", "X-Accel-Buffering":"no", "Content-Encoding":"identity"})

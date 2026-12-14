@@ -998,10 +998,12 @@
   }
 
   const apiBase = externalApiBase();
-  const uploadImageUrl = apiBase + "/upload-image";
+  const uploadImageUrl = (location.protocol === "file:" || isLocalDev)
+    ? apiBase + "/upload-image"
+    : "/api/image-upload";
   const oneCompilerWorkspaceUrl = apiBase + "/onecompiler/workspace";
   // Fetch the product list from the same Vercel region as the UI. The Render
-  // API remains responsible for uploads, but its route to this large ByteXL
+  // API remains responsible for other conversion work, but its route to this large ByteXL
   // response can time out even while other operations are healthy.
   const readingMaterialsUrl = (location.protocol === "file:" || isLocalDev)
     ? apiBase + "/reading-materials"
@@ -1308,6 +1310,33 @@
   async function optimizeImageForUpload(imgPath, bytes) {
     const ext = extName(imgPath);
     const original = new Blob([bytes], {type:mimeTypes[ext]||"application/octet-stream"});
+    // ByteXL's static host does not reliably serve SVGs as browser images.
+    // Rasterize them at 2x on a transparent canvas before publishing links.
+    if (ext === ".svg") {
+      const objectUrl = URL.createObjectURL(original);
+      try {
+        // createImageBitmap rejects SVG blobs in some Chromium builds even
+        // when the same SVG loads normally in an <img> element.
+        const svgImage = await new Promise((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve(image);
+          image.onerror = () => reject(new Error("The source image could not be decoded"));
+          image.src = objectUrl;
+        });
+        const scale = Math.min(2, IMAGE_OPTIMIZE_MAX_DIMENSION / Math.max(svgImage.naturalWidth, svgImage.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(svgImage.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(svgImage.naturalHeight * scale));
+        canvas.getContext("2d").drawImage(svgImage, 0, 0, canvas.width, canvas.height);
+        const png = await canvasToBlob(canvas, "image/png");
+        if (!png || !png.size) throw new Error("PNG rendering returned no image");
+        return {blob:png, filename:baseName(imgPath).replace(/\.svg$/i, ".png")};
+      } catch (error) {
+        throw new Error(`Could not render ${baseName(imgPath)} as PNG: ${error.message}`);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
     if (!new Set([".png",".jpg",".jpeg"]).has(ext) || original.size < IMAGE_OPTIMIZE_MIN_BYTES) {
       return {blob:original, filename:baseName(imgPath)};
     }
@@ -1333,7 +1362,9 @@
 
   async function uploadImage(imgPath, bytes) {
     const digest = await imageDigest(bytes);
-    const cachedUrl = digest ? readImageUploadCache()[digest] : null;
+    // Old SVG cache entries point to broken .svg URLs; never reuse them.
+    const cacheKey = digest && extName(imgPath) === ".svg" ? `svg-png-v1:${digest}` : digest;
+    const cachedUrl = cacheKey ? readImageUploadCache()[cacheKey] : null;
     if (cachedUrl) {
       setProgress(`Reusing previously uploaded ${baseName(imgPath)}…`);
       return cachedUrl;
@@ -1352,11 +1383,18 @@
       fd.append("subtype", "images");
       fd.append("file", payload.blob, uploadFilename);
       try {
-        const r = await fetchOrExplain(uploadImageUrl,{method:"POST",body:fd}, `${baseName(imgPath)}`);
+        const useExternalApi = payload.blob.size > 4 * 1024 * 1024;
+        const target = useExternalApi ? apiBase + "/upload-image" : uploadImageUrl;
+        const options = useExternalApi ? {method:"POST",body:fd} : {
+          method:"POST", body:payload.blob,
+          headers:{"Content-Type":payload.blob.type || "application/octet-stream",
+            "X-Upload-Filename":uploadFilename,"X-Upload-Subtype":"images"}
+        };
+        const r = await fetchOrExplain(target, options, `${baseName(imgPath)}`);
         if (r.status===413) throw new Error(`${baseName(imgPath)} is too large.`);
         if (r.ok) {
           const url = (await r.json()).url||null;
-          if (url && digest) cacheUploadedImage(digest, url);
+          if (url && cacheKey) cacheUploadedImage(cacheKey, url);
           return url;
         }
 

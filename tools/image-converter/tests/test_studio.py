@@ -1,0 +1,73 @@
+"""Signed-in dashboard: roster-only access, name matching and the person's own figures."""
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+import server
+import studio
+
+TEAM = {"manager": {"name": "Manny", "email": "manny@example.com"},
+        "contentLeads": [{"name": "Asha Rao", "email": "asha@example.com"},
+                         {"name": "Jai Gupta", "email": "jai@example.com"}]}
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setenv("STUDIO_DEV_LOGIN", "1")
+    monkeypatch.setenv("REVIEW_TEAM_JSON", json.dumps(TEAM))
+    studio._cache.update(at=0.0, data=None)
+    monkeypatch.setattr(studio, "refresh_in_background", lambda: None)
+    asha, jai = {"_id": "u1", "name": "Asha Rao"}, {"_id": "u2", "name": "Jai Gupta"}
+    def fetch(path):
+        if "questions" in path:
+            return [{"_id": "45aa1", "type": "multipleChoice", "createdBy": asha}, {"_id": "45aa2", "type": "coding", "createdBy": asha},
+                    {"_id": "45aa3", "type": "multipleChoice", "createdBy": asha}, {"_id": "45aa4", "type": "multipleChoice", "createdBy": jai},
+                    {"_id": "45aa5", "type": "multipleChoice"}]
+        if "tests" in path:
+            return [{"_id": "45aa0", "created": "2026-12-01T00:00:00Z", "createdBy": asha},
+                    {"_id": "45zz9", "created": "2026-12-20T00:00:00Z", "createdBy": {"_id": "u2", "name": "Jai Bytexl"}}]
+        if "content" in path:
+            return {"items": [{"createdBy": asha, "topicCount": 7}]}
+        return [{"createdBy": {"_id": "u1"}}, {"createdBy": {"_id": "u1"}}, {"createdBy": {"_id": "u2"}}]
+    studio.configure(get=fetch, stream=lambda path: [])
+    return TestClient(server.app)
+
+
+def login(email):
+    return {"X-Studio-Email": email}
+
+
+def test_only_roster_emails_get_in(client):
+    assert client.get("/studio/api/me", headers=login("stranger@example.com")).status_code == 403
+    assert client.get("/studio/api/metrics/me").status_code in (401, 503)
+    assert client.get("/studio/api/me", headers=login("ASHA@example.com")).json()["name"] == "Asha Rao"
+
+
+def test_my_numbers_come_from_my_own_authorship(client):
+    mine = client.get("/studio/api/metrics/me", headers=login("asha@example.com")).json()
+    assert mine["mine"]["questions"] == 3 and mine["mine"]["mcq"] == 2 and mine["mine"]["coding"] == 1
+    assert mine["mine"]["courses"] == 2 and mine["mine"]["tests"] == 1 and mine["mine"]["readings"] == 7
+    assert mine["rank"] == {"questions": 1, "courses": 1, "of": 2}
+
+
+def test_one_person_under_two_names_is_one_person(client):
+    jai = client.get("/studio/api/metrics/me", headers=login("jai@example.com")).json()
+    assert jai["fuzzy"] is False and jai["mine"]["questions"] == 1 and jai["mine"]["tests"] == 1 and jai["mine"]["courses"] == 1
+
+
+def test_question_months_follow_the_creation_order_of_ids(client):
+    mine = client.get("/studio/api/metrics/me", headers=login("asha@example.com")).json()
+    assert sum(mine["mine"]["trend"]) == 3 and mine["mine"]["trend"][-1] == 3
+
+
+def test_overall_lists_only_the_content_leads(client):
+    data = client.get("/studio/api/metrics/overall", headers=login("manny@example.com")).json()
+    assert [row["name"] for row in data["leads"]] == ["Asha Rao", "Jai Gupta"]
+
+
+def test_each_sync_is_recorded_against_the_signed_in_email(client, tmp_path):
+    import sync_ledger
+    sync_ledger.save("Demo course", sync_ledger.empty("Demo course"), {"created": 2}, by="asha@example.com")
+    assert studio.recent_syncs("asha@example.com")[0]["summary"] == {"created": 2}
+    assert studio.recent_syncs("jai@example.com") == []

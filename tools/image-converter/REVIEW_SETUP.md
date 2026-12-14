@@ -148,3 +148,9 @@ Local preview access now uses one workspace button and a name selector for conte
 A content lead may approve an open request and click **Done** while the reading is in active review, in a draft, or returned for changes. A dummy content edit or prior manager decision is not required. Unsaved reading edits must still be saved. Done closes the popup, removes the comment and highlight from the active view, retains the coloured thread in History, and removes it from the unit's open-request count. Internally this is `Addressed`; the UI calls it Closed. The audit records who marked it Done, when, and the current reading version. Repeated Done is idempotent.
 
 Completing a reading request reopens its unit for submission. The submit panel lists any remaining required requests with links to the affected reading and disables submission until those requests are closed. Done does not approve or publish content. After resubmission, the manager can reopen a request or approve the whole unit. Final approval records verification of all completed requests (`Resolved`) together; a separate per-comment verification click is optional. Existing publication checks still require the latest manager-approved unit and reading.
+
+## Content Studio sign-in (`/workflow`)
+
+The studio uses the same verified email sign-in and the same `REVIEW_TEAM_JSON` roster as the review workspace. Each person's dashboard is matched to their ByteXL author name (exact match, otherwise a unique first-name match). If a name differs on ByteXL, add `"byteXLName": "<name shown on ByteXL>"` to that person in the roster.
+
+`STUDIO_DEV_LOGIN=1` turns on a local test sign-in that accepts a roster email without verification. Never set it on a deployed host.

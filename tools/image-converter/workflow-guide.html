@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How it works · Content Studio</title><style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f6;color:#233341;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 48px}header b{color:#169bd6;font-size:28px;letter-spacing:-1.2px}header b span{color:#ed803c;font-size:19px}header a{color:#176fae;text-decoration:none;font-weight:600}
+main{max-width:880px;margin:0 auto;padding:0 24px 56px}h1{font-size:32px;letter-spacing:-1px;margin:8px 0 4px}h2{font-size:19px;margin:34px 0 10px}p{color:#5f7482}
+.card{background:#fff;border-radius:18px;padding:20px 24px;box-shadow:0 10px 40px #45627b10;margin-top:12px}.step{display:flex;gap:14px;padding:10px 0;border-top:1px solid #edf2f6}.step:first-child{border:0}
+.n{flex:0 0 30px;height:30px;border-radius:50%;background:#176faf;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}.step b{display:block}
+.chip{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:600;margin-right:6px}.a{background:#dff3ea;color:#21735a}.u{background:#dfeefb;color:#1f69a3}.s{background:#eceff2;color:#697b88}.w{background:#fff0d9;color:#97601f}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:9px 8px;border-top:1px solid #edf2f6;vertical-align:top}th{border:0;color:#7a8d99;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+code{background:#eef3f7;border-radius:6px;padding:1px 6px;font-size:13px}
+</style><header><b>byte<span>XL</span></b><a href="/workflow">← Back to Content Studio</a></header><main>
+<h1>How Content Studio works</h1><p>One ZIP, uploaded as often as you like. Each upload publishes only the difference.</p>
+<h2>Every upload</h2><div class="card">
+<div class="step"><span class="n">1</span><div><b>Sign in with your work email</b>You get a sign-in link by email. Your own numbers are the first thing you see.</div></div>
+<div class="step"><span class="n">2</span><div><b>Download the template once</b>The template ZIP has <code>course.xlsx</code> plus a reading folder. Keep updating this same ZIP.</div></div>
+<div class="step"><span class="n">3</span><div><b>Fill in what you have</b>Readings, taxonomy, MCQs, coding labs, tests and the course outline. Leave unfinished sheets empty.</div></div>
+<div class="step"><span class="n">4</span><div><b>Drop the ZIP</b>The plan appears before anything is published. Nothing changes until you press Sync.</div></div>
+<div class="step"><span class="n">5</span><div><b>Sync and read the report</b>Open Details for every item and the reason it was added, updated or skipped.</div></div></div>
+<h2>What the labels mean</h2><div class="card"><table>
+<tr><th>Label</th><th>Meaning</th></tr>
+<tr><td><span class="chip a">Add</span></td><td>New. It is not on ByteXL yet, or it was deleted there.</td></tr>
+<tr><td><span class="chip u">Update</span></td><td>Changed since your last upload: lesson text, an image, file name or order, a question's text, options or answer, a test's question list, or the course outline.</td></tr>
+<tr><td><span class="chip s">Unchanged</span></td><td>Same as last time, so it is skipped. Items already on ByteXL before your first upload are also skipped, and edits are tracked from then on.</td></tr>
+<tr><td><span class="chip w">Waiting</span></td><td>A lesson is listed in the outline but its Markdown file is not in the ZIP yet. Check the path for typos.</td></tr></table></div>
+<h2>The Setup sheet</h2><div class="card"><table>
+<tr><th>Setting</th><th>Use</th></tr>
+<tr><td><code>courseTitle</code></td><td>Identifies the course and its reading series. Keep it the same on every upload.</td></tr>
+<tr><td><code>testPrefix</code></td><td>Starts the names of Set 1 tests: <code>Prefix - Quiz - Topic</code> or <code>Prefix - Lab - Topic</code>.</td></tr>
+<tr><td><code>buildCourse</code></td><td>TRUE builds or updates the course page. Leave FALSE while readings or tests are unfinished.</td></tr></table></div>
+<h2>Good to know</h2><div class="card"><table>
+<tr><td><b>Change a reading later</b></td><td>Edit the file and upload the ZIP again. Only that reading is updated and lesson order is kept.</td></tr>
+<tr><td><b>Force everything</b></td><td>The gear on the sync card has Re-upload everything, which ignores the unchanged check.</td></tr>
+<tr><td><b>Edited on ByteXL</b></td><td>A test someone changed on ByteXL after your last upload is left alone, and the report says so.</td></tr>
+<tr><td><b>Name clash</b></td><td>If a course or reading series with your title belongs to someone else, the upload stops. Change <code>courseTitle</code>.</td></tr>
+<tr><td><b>Only one part</b></td><td>The gear also links to smaller templates for readings, questions, tests or the course page alone.</td></tr>
+<tr><td><b>My numbers</b></td><td>Counted by the author name ByteXL shows for you, plus the syncs you ran here.</td></tr></table></div>
+</main></html>

@@ -90,7 +90,9 @@ def normalize_title(text: str) -> str:
 
 def section_title(unit: dict[str, Any], chapter: dict[str, Any]) -> str:
     """Flatten a unit and chapter into the one section title ByteXL can hold."""
-    return f"{chapter.get('number') or unit.get('number')} - {chapter.get('title')}"
+    return chapter.get("readingSectionTitle") or (
+        f"{chapter.get('number') or unit.get('number')} - {chapter.get('title')}"
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -515,7 +517,7 @@ def build_course_structure(
     excluded: list[dict[str, str]] = []
 
     for unit in plan.get("units") or []:
-        module_title = f"Unit {unit.get('number')} - {unit.get('title')}"
+        module_title = unit.get("moduleTitle") or f"Unit {unit.get('number')} - {unit.get('title')}"
         # Chapters that name the same courseChapter collapse into one course
         # chapter, in blueprint order, keeping their lessons contiguous.
         merged: dict[str, list[dict[str, Any]]] = {}
@@ -600,13 +602,13 @@ def build_course_from_donors(
     used_products: dict[str, int] = {}
 
     for unit in blueprint.get("units") or []:
-        module_title = f"Unit {unit.get('number')} - {unit.get('title')}"
+        module_title = unit.get("moduleTitle") or f"Unit {unit.get('number')} - {unit.get('title')}"
         merged: dict[str, list[dict[str, Any]]] = {}
         order: list[str] = []
 
         for chapter in unit.get("chapters") or []:
             course_chapter = chapter.get("courseChapter") or chapter.get("title") or ""
-            reading_chapter = section_title(unit, chapter)
+            reading_chapter = chapter.get("readingSectionTitle") or section_title(unit, chapter)
             if course_chapter not in merged:
                 merged[course_chapter] = []
                 order.append(course_chapter)

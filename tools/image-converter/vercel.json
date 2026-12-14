@@ -3,6 +3,22 @@
   "trailingSlash": false,
   "rewrites": [
     {
+      "source": "/",
+      "destination": "/workflow.html"
+    },
+    {
+      "source": "/workflow",
+      "destination": "/workflow.html"
+    },
+    {
+      "source": "/workflow/guide",
+      "destination": "/workflow-guide.html"
+    },
+    {
+      "source": "/content-upload",
+      "destination": "/index.html"
+    },
+    {
       "source": "/api/bytexl/:path*",
       "destination": "/api/bytexl-proxy?path=:path*"
     },
@@ -56,6 +72,9 @@
     },
     "api/course-upload.js": {
       "maxDuration": 300
+    },
+    "api/image-upload.js": {
+      "maxDuration": 90
     }
   }
 }
