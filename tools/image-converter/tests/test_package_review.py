@@ -257,7 +257,7 @@ def test_manager_edits_uploads_accepts_and_pushes(monkeypatch):
     who["u"] = USERS["lead"]
     pid2 = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip("b"), "application/zip")}, data={"title": "Course B", "send": "true"}).json()["id"]
     who["u"] = USERS["boss"]
-    c.post(f"/studio/api/packages/{pid2}/decision", json={"action": "approve"})
+    c.post(f"/studio/api/packages/{pid2}/decision", json={"action": "approve", "push": False})
 
     async def broken(*a, **k):
         raise RuntimeError("ByteXL said no")
@@ -265,4 +265,24 @@ def test_manager_edits_uploads_accepts_and_pushes(monkeypatch):
     events = [json.loads(x) for x in c.post(f"/studio/api/packages/{pid2}/push").text.splitlines()]
     assert events[-1]["kind"] == "error" and "said no" in events[-1]["reason"]
     assert c.get(f"/studio/api/packages/{pid2}").json()["status"] == "Approved"
+    pr.configure(None)
+
+
+def test_approving_a_course_pushes_it_automatically(monkeypatch):
+    import time, types, course_package
+    c, who = make()
+    pid = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"title": "Auto", "send": "true"}).json()["id"]
+    calls = []
+
+    async def fake_run(api, raw, rid, progress, selected, owner, **kw):
+        calls.append(kw["actor"])
+    monkeypatch.setattr(course_package, "run", fake_run)
+    pr.configure(types.SimpleNamespace(package_uploader=lambda: {"_id": "u"}, summarize=lambda r: {}))
+    who["u"] = USERS["boss"]
+    assert c.post(f"/studio/api/packages/{pid}/decision", json={"action": "approve"}).status_code == 200
+    for _ in range(50):
+        if c.get(f"/studio/api/packages/{pid}").json()["status"] == "Published":
+            break
+        time.sleep(0.1)
+    assert c.get(f"/studio/api/packages/{pid}").json()["status"] == "Published" and calls == ["lead@x.test"]
     pr.configure(None)

@@ -485,6 +485,7 @@ def mark_done(review_id: str, comment_id: str, payload: Done, user=Depends(studi
 class Decision(BaseModel):
     action: str = Field(pattern="^(approve|request_changes)$")
     text: str = Field(default="", max_length=4000)
+    push: bool = True   # approving a course sends it to the platform on its own; the page sends false when it streams the push itself
 
 
 @router.post("/{review_id}/decision")
@@ -510,6 +511,9 @@ def decide(review_id: str, payload: Decision, user=Depends(studio.who)):
         r["updated"] = now()
         save(r, f"{r['title']}: {r['status']}")
         review_notify.notify("approved" if r["status"] == APPROVED else "changes", r, user)
+        if r["status"] == APPROVED and payload.push and r["kind"] == "course" and _api["m"] is not None and r["id"] not in _pushing:
+            _pushing.add(r["id"])
+            start_push(r, user)
     return row(r)
 
 
@@ -529,38 +533,15 @@ def published(review_id: str, user=Depends(studio.who)):
     return row(r)
 
 
-@router.post("/{review_id}/push")
-def push(review_id: str, user=Depends(studio.who)):
-    """The manager sends the approved version to the platform, streaming what happens. A failure leaves it Approved so it can be tried again."""
+def start_push(r, user):
+    """Send the approved version to ByteXL on a background thread. Returns a queue of progress events (None marks the end).
+    A success marks the package Published; a failure leaves it Approved and is written to its history."""
     import asyncio
     import threading as th
     from queue import Queue
-    from fastapi.responses import StreamingResponse
-    if not is_manager(user):
-        raise HTTPException(403, "Only the manager can push a package to the platform.")
-    with _lock:
-        r = get(review_id, user)
-        if r["status"] != APPROVED or not r.get("approvedVersion"):
-            raise HTTPException(409, "Only an approved package can be pushed to the platform.")
-        if r["kind"] != "course":
-            raise HTTPException(400, "Only a course package can be pushed from here. Question banks are published from the Question bank tab.")
-        if review_id in _pushing:
-            raise HTTPException(409, "This package is already being pushed.")
-        raw = review_store.store().get(file_path(r, r["approvedVersion"]))
-        v = next(v for v in r["versions"] if v["number"] == r["approvedVersion"])
-        if raw is None or hashlib.sha256(raw).hexdigest() != v["sha256"]:
-            raise HTTPException(409, "The stored file does not match what was approved. Upload it again.")
-        _pushing.add(review_id)
-    m = _api["m"]
-    if m is None:
-        _pushing.discard(review_id)
-        raise HTTPException(500, "The platform connection is not set up on this server.")
-    try:
-        owner = m.package_uploader()
-    except Exception:
-        _pushing.discard(review_id)
-        raise
     events = Queue()
+    m = _api["m"]
+    review_id = r["id"]
 
     def work():
         import course_package
@@ -580,6 +561,11 @@ def push(review_id: str, user=Depends(studio.who)):
                   course_package.tick_reporter.set(lambda event: events.put(event)))
         try:
             progress(state["current"])
+            raw = review_store.store().get(file_path(r, r["approvedVersion"]))
+            v = next(v for v in r["versions"] if v["number"] == r["approvedVersion"])
+            if raw is None or hashlib.sha256(raw).hexdigest() != v["sha256"]:
+                raise RuntimeError("The stored file does not match what was approved. Upload it again.")
+            owner = m.package_uploader()
             asyncio.run(course_package.run(m, raw, "", completed, None, owner, report=report, actor=r["ownerEmail"]))
             with _lock:
                 r["status"] = PUBLISHED
@@ -589,7 +575,11 @@ def push(review_id: str, user=Depends(studio.who)):
             review_notify.notify("pushed", r, user)
             events.put(dict(kind="success", completed=completed, report=report, summary=m.summarize(report)))
         except Exception as exc:
-            events.put(dict(kind="error", message=state["current"], reason=str(getattr(exc, "detail", exc)), completed=completed, report=report))
+            reason = str(getattr(exc, "detail", exc))
+            with _lock:
+                history(r, user, "Push failed", reason[:400])
+                save(r, f"{r['title']}: push failed")
+            events.put(dict(kind="error", message=state["current"], reason=reason, completed=completed, report=report))
         finally:
             course_package.reporter.reset(tokens[0])
             course_package.item_reporter.reset(tokens[1])
@@ -598,10 +588,32 @@ def push(review_id: str, user=Depends(studio.who)):
             events.put(None)
 
     th.Thread(target=work, daemon=True).start()
+    return events
+
+
+@router.post("/{review_id}/push")
+def push(review_id: str, user=Depends(studio.who)):
+    """The manager sends the approved version to the platform, streaming what happens. A failure leaves it Approved so it can be tried again."""
+    import json as _json
+    from fastapi.responses import StreamingResponse
+    if not is_manager(user):
+        raise HTTPException(403, "Only the manager can push a package to the platform.")
+    with _lock:
+        r = get(review_id, user)
+        if r["status"] != APPROVED or not r.get("approvedVersion"):
+            raise HTTPException(409, "Only an approved package can be pushed to the platform.")
+        if r["kind"] != "course":
+            raise HTTPException(400, "Only a course package can be pushed from here. Question banks are published from the Question bank tab.")
+        if review_id in _pushing:
+            raise HTTPException(409, "This package is already being pushed.")
+        if _api["m"] is None:
+            raise HTTPException(500, "The platform connection is not set up on this server.")
+        _pushing.add(review_id)
+    events = start_push(r, user)
 
     def stream():
         while (event := events.get()) is not None:
-            yield json.dumps(event) + "\n"
+            yield _json.dumps(event) + "\n"
 
     return StreamingResponse(stream(), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no", "Content-Encoding": "identity"})
