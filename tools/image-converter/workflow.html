@@ -214,8 +214,20 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
 .main.bank{grid-template-columns:minmax(0,1fr)}.main.bank .right{display:none}
 .pr{display:flex;flex-direction:column;padding:18px 20px;gap:14px;overflow:auto}.pr[hidden]{display:none!important}.pr h1.t{margin:0;font-size:22px;letter-spacing:-.5px}
 .pr .ghost{background:#fff;border:1px solid #cfe0ec;color:#176fae;box-shadow:none;padding:8px 14px;border-radius:12px;font-weight:600;cursor:pointer;font-size:14px}.pr .ghost:hover{background:#eef6fc}
-.prgrid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px;min-height:0}
-#prList{display:flex;flex-direction:column;gap:8px}
+.prtools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.seg2{display:inline-flex;background:#eef4f9;border-radius:12px;padding:3px}.seg2 button{background:transparent;box-shadow:none;color:#5f7686;padding:6px 14px;border-radius:9px;font-weight:600}.seg2 button.on{background:#fff;color:#176fae;box-shadow:0 1px 6px #2a60841f}
+.pr .ghost.on{background:#176fae;color:#fff;border-color:#176fae}
+.pboard{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(210px,1fr);gap:12px;overflow:auto;padding-bottom:6px}
+.pcol{background:#f4f8fb;border-radius:16px;padding:10px;min-height:260px;display:flex;flex-direction:column;gap:8px}
+.pcol h4{margin:2px 4px 4px;font-size:12px;display:flex;align-items:center;gap:6px;letter-spacing:.3px;text-transform:uppercase}.pcol h4 i{font-style:normal;color:#7d92a1}.pcol h4:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
+.pcard{background:#fff;border:1px solid #e3edf4;border-radius:12px;padding:10px 12px;cursor:pointer;display:grid;gap:7px;box-shadow:0 1px 3px #2a60840d}.pcard:hover{border-color:#9ccbe8;box-shadow:0 4px 12px #2a608418}.pcard b{font-size:13px;line-height:1.3}
+.pmeta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:11px;color:#7d92a1}
+.av{width:22px;height:22px;border-radius:50%;background:#8b5fd6;color:#fff;display:inline-grid;place-items:center;font-size:10px;font-weight:700}
+.due{border-radius:6px;padding:1px 7px;background:#eef4f9;color:#46606f;font-weight:600}.due.late{background:#fde1d9;color:#a2402b}.due.soon{background:#fff0d9;color:#9a5a00}
+.me{background:#dff0fb;color:#176fae;border-radius:6px;padding:1px 7px;font-weight:700}
+.ptable{width:100%;border-collapse:collapse;font-size:13px}.ptable td,.ptable th{text-align:left;padding:10px 8px;border-top:1px solid #e9f0f5}.ptable th{border:0;color:#7d92a1;font-size:11px;text-transform:uppercase}.ptable tr.row2{cursor:pointer}.ptable tr.row2:hover{background:#f4f8fb}
+.pback{background:none;border:0;color:#176fae;font-weight:700;cursor:pointer;padding:0 0 6px;font-size:13px}
+.pr input[type=date]{border:1px solid #cfe0ec;border-radius:9px;padding:5px 8px;font:13px -apple-system,sans-serif}
+.tl{display:grid;gap:0;margin-top:8px}.tl div{display:grid;grid-template-columns:18px 1fr;gap:8px;padding:6px 0;font-size:13px}.tl div:before{content:"";width:9px;height:9px;border-radius:50%;background:#9ccbe8;margin-top:5px}.tl .st:before{background:#8b5fd6}.tl .cm:before{background:#f0a93b}.tl small{color:#7d92a1}
 .pitem{border:1px solid #e3edf4;border-radius:14px;padding:10px 12px;cursor:pointer;background:#fff;display:grid;gap:4px}.pitem:hover{border-color:#9ccbe8}.pitem.on{border-color:#169bd6;box-shadow:0 0 0 3px #159bd620}
 .pitem b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pitem small{color:#7d92a1;font-size:12px}
 .chip2{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:700;width:max-content}
@@ -276,8 +288,8 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
   </div>
  </section>
   <section class="card pr" id="prv" hidden aria-label="Reviews">
-   <div class="qbh"><h1 class="t">Reviews</h1><label class="ghost" id="prSend" hidden>Send for review<input id="prFile" type="file" accept=".zip,.xlsx" hidden></label></div>
-   <div class="prgrid"><aside id="prList"></aside><div id="prMain"></div></div>
+   <div class="qbh"><h1 class="t">Reviews</h1><div class="prtools"><div class="seg2" id="prView2"><button id="prBoard" class="on">Board</button><button id="prListBtn">List</button></div><button class="ghost" id="prMe">Waiting on me</button><label class="ghost" id="prSend" hidden>+ New package<input id="prFile" type="file" accept=".zip,.xlsx" hidden></label></div></div>
+   <div id="prHome"></div><div id="prMain" hidden></div>
   </section>
   <div class="right">
    <div class="tiles" id="tiles">
@@ -664,9 +676,13 @@ el('qbRun').onclick=async()=>{
 function qbStepperDone(r){return '<div class="qsteps">'+QSTEPS.map(s=>'<div class="qs '+(s[0]==='upload'&&r.failed?'fail':'done')+'"><span class="dot">'+(s[0]==='upload'&&r.failed?'!':'✓')+'</span>'+s[1]+'</div>').join('')+'</div>'}
 
 /* ---------- reviews ---------- */
-const PRST={'Awaiting review':'c-await','Changes requested':'c-chg','Approved':'c-ok','Published':'c-pub'};
-let prRows=[],prCur=null,prData=null,prItems=null,prSel='',prVer=0,pubPkg=null;
-const isMgr=()=>user&&user.role==='reviewer';
+const PRCOL=[['Open','#9aa9b5'],['Under Review','#f0a93b'],['Changes Requested','#d9573b'],['Approved','#2bb583'],['Published','#5b6fd6']];
+const PRST={'Open':'c-kind','Under Review':'c-await','Changes Requested':'c-chg','Approved':'c-ok','Published':'c-pub'};
+let prRows=[],prCur=null,prData=null,prItems=null,prSel='',prVer=0,pubPkg=null,prMode=localStorage.getItem('prMode')||'board',prMeOnly=false;
+const isMgr=()=>user&&user.role==='reviewer',myRole=()=>isMgr()?'manager':'lead';
+const ini=n=>String(n||'?').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
+function dueChip(r){if(!r.due||r.status==='Published')return '';const d=new Date(r.due+'T23:59:59'),days=Math.ceil((d-Date.now())/864e5);const cls=days<0?'late':days<=2?'soon':'';return '<span class="due '+cls+'">'+(days<0?'Overdue ':'Due ')+new Date(r.due+'T00:00').toLocaleDateString(undefined,{day:'numeric',month:'short'})+'</span>'}
+function waitChip(r){if(!r.waitingOn)return '';const mine=r.waitingOn===myRole();const days=Math.floor((Date.now()-new Date(r.since))/864e5);return '<span class="'+(mine?'me':'')+'">'+(mine?'Waiting on you':'Waiting on '+(r.waitingOn==='manager'?'manager':'lead'))+(days>0?' · '+days+'d':'')+'</span>'}
 async function post(path,body,form){const h=await auth();if(!form){h['Content-Type']='application/json'}const r=await fetch(base+path,{method:'POST',headers:h,body:form||JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
 function mdHtml(src){
  const blocks=[];let t=String(src||'').replace(/```(\w*)\n([\s\S]*?)```/g,(m,l,c)=>{blocks.push('<pre><code>'+esc(c)+'</code></pre>');return '\u0000'+(blocks.length-1)+'\u0000'});
@@ -682,56 +698,77 @@ function mdHtml(src){
  return out.join('').replace(/\u0000(\d+)\u0000/g,(m,i)=>blocks[i]).replace(/<p>(<pre>[\s\S]*?<\/pre>)<\/p>/g,'$1');
 }
 async function prLoadAssets(root){for(const img of root.querySelectorAll('img[data-asset]')){try{const r=await fetch(base+'/studio/api/packages/'+prCur+'/asset?version='+prVer+'&path='+encodeURIComponent(img.dataset.asset),{headers:await auth()});if(r.ok)img.src=URL.createObjectURL(await r.blob())}catch(e){}}}
+
 async function prRefresh(){
- try{prRows=await api('/studio/api/packages')}catch(e){el('prList').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
- el('prSend').hidden=isMgr();
- el('prList').innerHTML=prRows.length?prRows.map(r=>'<div class="pitem'+(r.id===prCur?' on':'')+'" data-id="'+r.id+'"><b title="'+esc(r.title)+'">'+esc(r.title)+'</b><span><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span> <span class="chip2 c-kind">'+(r.kind==='course'?'Course':'Questions')+' · v'+r.version+'</span></span><small>'+(isMgr()?esc(r.owner)+' · ':'')+(r.openComments?r.openComments+' open · ':'')+new Date(r.updated).toLocaleDateString()+'</small></div>').join(''):'<div class="hintx">No packages yet.</div>';
- el('prList').querySelectorAll('.pitem').forEach(n=>n.onclick=()=>prOpen(n.dataset.id));
- if(!prCur&&prRows[0])prOpen(prRows[0].id);else if(prCur)prDetail(false)
+ try{prRows=await api('/studio/api/packages')}catch(e){el('prHome').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
+ el('prSend').hidden=isMgr();el('prBoard').classList.toggle('on',prMode==='board');el('prListBtn').classList.toggle('on',prMode==='list');el('prMe').classList.toggle('on',prMeOnly);
+ if(prCur)return prDetail(false);
+ prHome()
 }
-async function prOpen(id){prCur=id;prSel='';prVer=0;prItems=null;await prDetail(true);el('prList').querySelectorAll('.pitem').forEach(n=>n.classList.toggle('on',n.dataset.id===id))}
+function prHome(){
+ el('prMain').hidden=true;el('prHome').hidden=false;
+ const rows=prRows.filter(r=>!prMeOnly||r.waitingOn===myRole());
+ if(!rows.length){el('prHome').innerHTML='<div class="hintx">'+(prMeOnly?'Nothing is waiting on you.':'No packages yet.')+'</div>';return}
+ if(prMode==='list'){
+  el('prHome').innerHTML='<table class="ptable"><tr><th>Name</th><th>Status</th><th>Waiting on</th><th>Owner</th><th>Due</th><th>Version</th></tr>'+rows.map(r=>'<tr class="row2" data-id="'+r.id+'"><td><b>'+esc(r.title)+'</b> <span class="chip2 c-kind">'+(r.kind==='course'?'Course':'Questions')+'</span></td><td><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span></td><td>'+waitChip(r)+'</td><td>'+esc(r.owner)+'</td><td>'+(dueChip(r)||'—')+'</td><td>v'+r.version+(r.openComments?' · '+r.openComments+' open':'')+'</td></tr>').join('')+'</table>';
+ }else{
+  const cols=PRCOL.filter(c=>!(isMgr()&&c[0]==='Open'));
+  el('prHome').innerHTML='<div class="pboard">'+cols.map(([name,color])=>{const list=rows.filter(r=>r.status===name);return '<div class="pcol" style="--c:'+color+'"><h4>'+name+' <i>'+list.length+'</i></h4>'+list.map(r=>'<div class="pcard" data-id="'+r.id+'"><b>'+esc(r.title)+'</b><div class="pmeta"><span class="chip2 c-kind">'+(r.kind==='course'?'Course':'Questions')+' · v'+r.version+'</span>'+dueChip(r)+'</div><div class="pmeta"><span class="av" title="'+esc(r.owner)+'">'+ini(r.owner)+'</span>'+waitChip(r)+(r.openComments?'<span>💬 '+r.openComments+'</span>':'')+'</div></div>').join('')+'</div>'}).join('')+'</div>';
+ }
+ el('prHome').querySelectorAll('[data-id]').forEach(n=>n.onclick=()=>prOpen(n.dataset.id));
+}
+async function prOpen(id){prCur=id;prSel='';prVer=0;prItems=null;await prDetail(true)}
+function prClose(){prCur=null;prData=null;prItems=null;el('prMain').hidden=true;prRefresh()}
 async function prDetail(reload){
- if(!prCur)return;try{prData=await api('/studio/api/packages/'+prCur);if(!prVer||prVer>prData.version)prVer=prData.version;if(reload||!prItems||prItems.ver!==prVer)prItems=Object.assign(await api('/studio/api/packages/'+prCur+'/items?version='+prVer),{ver:prVer})}catch(e){el('prMain').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
+ if(!prCur)return;try{prData=await api('/studio/api/packages/'+prCur);if(!prVer||prVer>prData.version)prVer=prData.version;if(reload||!prItems||prItems.ver!==prVer)prItems=Object.assign(await api('/studio/api/packages/'+prCur+'/items?version='+prVer),{ver:prVer})}catch(e){el('prMain').hidden=false;el('prHome').hidden=true;el('prMain').innerHTML='<button class="pback" id="prBk">← Reviews</button><div class="err-box">'+esc(e.message)+'</div>';el('prBk').onclick=prClose;return}
  prRender();
 }
+function prTimeline(r,items){
+ const name=k=>k?(items.find(i=>i.key===k)||{title:k}).title:'the package';
+ const ev=r.history.map(h=>({at:h.at,t:'st',h:'<b>'+esc(h.by)+'</b> '+esc(h.action.toLowerCase())+(h.text?' — '+esc(h.text):'')}));
+ for(const c of r.comments)ev.push({at:c.at,t:'cm',h:'<b>'+esc(c.by)+'</b> '+(c.parent?'replied':'commented')+' on '+esc(name(c.item))+': '+esc(c.text.slice(0,140))});
+ return '<div class="tl">'+ev.sort((a,b)=>b.at.localeCompare(a.at)).map(e=>'<div class="'+e.t+'"><span>'+e.h+'<br><small>'+new Date(e.at).toLocaleString()+'</small></span></div>').join('')+'</div>';
+}
 function prRender(){
- const r=prData,items=prItems.items,mgr=isMgr(),open=r.comments.filter(c=>!c.parent&&!c.done&&c.version===r.version).length;
- if(!prSel||(prSel!=='_overall'&&!items.some(i=>i.key===prSel)))prSel=items[0]?items[0].key:'_overall';
+ const r=prData,items=prItems.items,mgr=isMgr(),rw=r.row;
+ el('prHome').hidden=true;el('prMain').hidden=false;
+ if(!prSel||(prSel!=='_overall'&&!items.some(i=>i.key===prSel)))prSel='_overall';
  const count=k=>r.comments.filter(c=>!c.parent&&!c.done&&c.version===prVer&&c.item===k).length;
- let nav='<a data-k="_overall" class="'+(prSel==='_overall'?'on':'')+'">Overall'+(count('')?'<i>'+count('')+'</i>':'')+'</a>',last=null;
+ let nav='<a data-k="_overall" class="'+(prSel==='_overall'?'on':'')+'">Overview'+(count('')?'<i>'+count('')+'</i>':'')+'</a>',last=null;
  for(const i of items){if(i.group!==last){last=i.group;nav+='<div class="g">'+esc(i.group)+'</div>'}nav+='<a data-k="'+esc(i.key)+'" class="'+(i.key===prSel?'on':'')+'"><span>'+esc(i.title)+'</span>'+(count(i.key)?'<i>'+count(i.key)+'</i>':'')+'</a>'}
  const it=items.find(i=>i.key===prSel),sum=prItems.summary;
  let view='';
- if(prSel==='_overall')view='<h3 style="margin-top:0">'+esc(r.title)+'</h3><p>'+(r.kind==='course'?sum.readings+' readings · '+sum.questions+' questions · '+sum.tests+' tests':sum.questions+' questions · '+sum.mcq+' MCQ · '+sum.coding+' coding')+'</p><div class="phist">'+r.history.slice().reverse().map(h=>'<span>'+new Date(h.at).toLocaleString()+' · '+esc(h.by)+' · '+esc(h.action)+(h.text?' — '+esc(h.text):'')+'</span>').join('')+'</div>';
+ if(prSel==='_overall')view='<h3 style="margin-top:0">'+esc(r.title)+'</h3><p>'+(r.kind==='course'?sum.readings+' readings · '+sum.questions+' questions · '+sum.tests+' tests':sum.questions+' questions · '+sum.mcq+' MCQ · '+sum.coding+' coding')+'</p><h4>Activity</h4>'+prTimeline(r,items);
  else if(it){view='<h3 style="margin-top:0">'+esc(it.title)+'</h3>';
   if(it.type==='reading')view+=it.missing?'<div class="hintx">This lesson is listed but its file is not in the ZIP.</div>':mdHtml(it.markdown);
   else if(it.type==='mcq')view+='<small>'+esc(it.taxonomy||'')+' · '+esc(it.difficulty||'')+'</small>'+mdHtml(it.markdown)+it.options.map((o,n)=>'<div class="popt'+(n+1===it.answer?' right':'')+'">'+(n+1===it.answer?'✓ ':'')+mdHtml(o)+'</div>').join('')+(it.explanation?'<p><b>Explanation</b></p>'+mdHtml(it.explanation):'');
   else if(it.type==='coding')view+='<small>'+esc(it.taxonomy||'')+' · '+esc(it.difficulty||'')+' · '+esc(it.languages.join(', '))+'</small>'+mdHtml(it.markdown)+'<p><b>Test cases</b></p>'+it.cases.map((c,n)=>'<div class="popt"><small>Case '+(n+1)+' · '+c.visibility+'</small><pre><code>'+esc(c.input)+'</code></pre><pre><code>'+esc(c.output)+'</code></pre></div>').join('')+Object.entries(it.solutions).map(([l,c])=>'<p><b>Solution ('+esc(l)+')</b></p><pre><code>'+esc(c)+'</code></pre>').join('')+(it.explanation?'<p><b>Explanation</b></p>'+mdHtml(it.explanation):'');
   else view+='<p>'+esc(it.destination)+' test · '+(it.minutes||'')+' min</p><ol>'+it.questions.map(q=>'<li>'+esc(q)+'</li>').join('')+'</ol>'}
- const key=prSel==='_overall'?'':prSel,mine=r.comments.filter(c=>c.item===key&&c.version===prVer);
- const tops=mine.filter(c=>!c.parent);
+ const key=prSel==='_overall'?'':prSel,mine=r.comments.filter(c=>c.item===key&&c.version===prVer),tops=mine.filter(c=>!c.parent);
  const cm=tops.map(c=>{const reps=mine.filter(x=>x.parent===c.id);return '<div class="pc'+(c.done?' done':'')+'"><b>'+esc(c.by)+'</b> <small>'+(c.role==='reviewer'?'Manager':'Lead')+' · '+new Date(c.at).toLocaleString()+'</small>'+(c.quote?'<div class="q">'+esc(c.quote)+'</div>':'')+'<div>'+esc(c.text)+'</div><div><button class="ghost" data-done="'+c.id+'" data-v="'+(c.done?0:1)+'">'+(c.done?'Reopen':mgr?'Resolve':'Mark done')+'</button> <button class="ghost" data-reply="'+c.id+'">Reply</button></div></div>'+reps.map(x=>'<div class="pc rep"><b>'+esc(x.by)+'</b> <small>'+new Date(x.at).toLocaleString()+'</small><div>'+esc(x.text)+'</div></div>').join('')}).join('');
  const live=r.status!=='Published'&&prVer===r.version;
  let bar='';
- if(mgr&&r.status==='Awaiting review')bar='<div class="pbar"><textarea id="prNote" rows="2" placeholder="Note to the content lead"></textarea><button class="warn" id="prChg">Request changes</button><button class="ok" id="prOk">Approve v'+r.version+'</button></div>';
- else if(!mgr&&r.status!=='Published')bar='<div class="pbar"><label class="ghost">Send new version<input id="prNew" type="file" accept=".zip,.xlsx" hidden></label>'+(r.status==='Approved'?'<button class="ok" id="prPub">Publish approved v'+r.approvedVersion+'</button>':'')+'</div>';
- el('prMain').innerHTML='<div class="phead"><h2>'+esc(r.title)+'</h2><span><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span> <select id="prV">'+r.versions.map(v=>'<option value="'+v.number+'"'+(v.number===prVer?' selected':'')+'>Version '+v.number+'</option>').join('')+'</select> <button class="ghost" id="prDl">↓</button></span></div>'+bar+
+ if(mgr&&r.status==='Under Review')bar='<div class="pbar"><textarea id="prNote" rows="2" placeholder="Note to the content lead"></textarea><button class="warn" id="prChg">Request changes</button><button class="ok" id="prOk">Approve v'+r.version+'</button></div>';
+ else if(!mgr&&r.status!=='Published')bar='<div class="pbar">'+((r.status==='Open'||r.status==='Changes Requested')?'<button class="ok" id="prSendNow">'+(r.status==='Open'?'Send for review':'Send back for review')+'</button>':'')+'<label class="ghost">Send new version<input id="prNew" type="file" accept=".zip,.xlsx" hidden></label>'+(r.status==='Approved'?'<button class="ok" id="prPub">Publish approved v'+r.approvedVersion+'</button>':'')+'</div>';
+ el('prMain').innerHTML='<button class="pback" id="prBk">← Reviews</button><div class="phead"><h2>'+esc(r.title)+'</h2><span><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span> '+waitChip(rw)+' <input type="date" id="prDue" value="'+esc(r.due||'')+'" title="Due date"'+(r.status==='Published'?' disabled':'')+'> <select id="prV">'+r.versions.map(v=>'<option value="'+v.number+'"'+(v.number===prVer?' selected':'')+'>Version '+v.number+'</option>').join('')+'</select> <button class="ghost" id="prDl">↓</button></span></div>'+bar+
   '<div class="pbody"><div class="pnav">'+nav+'</div><div><div class="pview" id="prView">'+view+'</div><div class="pcm">'+cm+(live?'<form id="prForm"><input id="prText" placeholder="'+(it&&prSel!=='_overall'?'Comment on this '+it.type:'Comment on the whole package')+'" maxlength="4000"><button class="btn" id="prAdd">Comment</button></form>':'')+'<div id="prErr"></div></div></div></div>';
- const mainEl=el('prMain');
- mainEl.querySelectorAll('.pnav a').forEach(a=>a.onclick=()=>{prSel=a.dataset.k;prRender()});
+ const M=el('prMain');M.querySelectorAll('.pnav a').forEach(a=>a.onclick=()=>{prSel=a.dataset.k;prRender()});
+ el('prBk').onclick=prClose;
  el('prV').onchange=async()=>{prVer=+el('prV').value;prItems=null;await prDetail(true)};
  el('prDl').onclick=()=>downloadBlob('/studio/api/packages/'+prCur+'/file?version='+prVer,r.versions[prVer-1].filename).catch(e=>alert(e.message));
  const fail=e=>{el('prErr').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'};
- if(el('prForm'))el('prForm').onsubmit=async e=>{e.preventDefault();const text=el('prText').value.trim();if(!text)return;try{await post('/studio/api/packages/'+prCur+'/comments',{text,item:key,version:prVer});await prDetail(false);prRefreshRows()}catch(x){fail(x)}};
- mainEl.querySelectorAll('[data-done]').forEach(b=>b.onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/comments/'+b.dataset.done+'/done',{done:b.dataset.v==='1'});await prDetail(false);prRefreshRows()}catch(x){fail(x)}});
- mainEl.querySelectorAll('[data-reply]').forEach(b=>b.onclick=async()=>{const text=prompt('Reply');if(!text)return;try{await post('/studio/api/packages/'+prCur+'/comments',{text,parent:b.dataset.reply});await prDetail(false)}catch(x){fail(x)}});
- if(el('prChg'))el('prChg').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/decision',{action:'request_changes',text:el('prNote').value});await prDetail(false);prRefreshRows()}catch(x){fail(x)}};
- if(el('prOk'))el('prOk').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/decision',{action:'approve',text:el('prNote').value});await prDetail(false);prRefreshRows()}catch(x){fail(x)}};
- if(el('prNew'))el('prNew').onchange=async()=>{const f=new FormData();f.append('file',el('prNew').files[0]);try{await post('/studio/api/packages/'+prCur+'/versions',null,f);prVer=0;prItems=null;await prDetail(true);prRefreshRows()}catch(x){fail(x)}};
+ const after=async()=>{await prDetail(false)};
+ el('prDue').onchange=async()=>{try{await post('/studio/api/packages/'+prCur+'/due',{due:el('prDue').value});await after()}catch(x){fail(x)}};
+ if(el('prForm'))el('prForm').onsubmit=async e=>{e.preventDefault();const text=el('prText').value.trim();if(!text)return;try{await post('/studio/api/packages/'+prCur+'/comments',{text,item:key,version:prVer});await after()}catch(x){fail(x)}};
+ M.querySelectorAll('[data-done]').forEach(b=>b.onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/comments/'+b.dataset.done+'/done',{done:b.dataset.v==='1'});await after()}catch(x){fail(x)}});
+ M.querySelectorAll('[data-reply]').forEach(b=>b.onclick=async()=>{const text=prompt('Reply');if(!text)return;try{await post('/studio/api/packages/'+prCur+'/comments',{text,parent:b.dataset.reply});await after()}catch(x){fail(x)}});
+ if(el('prChg'))el('prChg').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/decision',{action:'request_changes',text:el('prNote').value});await after()}catch(x){fail(x)}};
+ if(el('prOk'))el('prOk').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/decision',{action:'approve',text:el('prNote').value});await after()}catch(x){fail(x)}};
+ if(el('prSendNow'))el('prSendNow').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/send');await after()}catch(x){fail(x)}};
+ if(el('prNew'))el('prNew').onchange=async()=>{const f=new FormData();f.append('file',el('prNew').files[0]);try{await post('/studio/api/packages/'+prCur+'/versions',null,f);prVer=0;prItems=null;await prDetail(true)}catch(x){fail(x)}};
  if(el('prPub'))el('prPub').onclick=prPublish;
  prLoadAssets(el('prView'));
 }
-async function prRefreshRows(){try{prRows=await api('/studio/api/packages');el('prList').querySelectorAll('.pitem').forEach(n=>{});await prRefresh()}catch(e){}}
 async function prPublish(){
  try{
   const rec=prData,res=await fetch(base+'/studio/api/packages/'+prCur+'/file?publish=true&version='+rec.approvedVersion,{headers:await auth()});
@@ -743,7 +780,10 @@ async function prPublish(){
  }catch(e){el('prErr').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}
 }
 async function pubDone(){if(!pubPkg)return;const id=pubPkg;pubPkg=null;try{await post('/studio/api/packages/'+id+'/published');prCur=id;prRefresh()}catch(e){}}
-el('prFile').onchange=async()=>{const f=new FormData();f.append('file',el('prFile').files[0]);el('prSend').firstChild.textContent='Sending…';try{const r=await post('/studio/api/packages',null,f);el('prFile').value='';prCur=r.id;prItems=null;prVer=0;await prRefresh();await prOpen(r.id)}catch(e){alert(e.message)}el('prSend').firstChild.textContent='Send for review'};
+el('prFile').onchange=async()=>{const f=new FormData();f.append('file',el('prFile').files[0]);try{const r=await post('/studio/api/packages',null,f);el('prFile').value='';prCur=null;await prRefresh();await prOpen(r.id)}catch(e){alert(e.message)}};
+el('prBoard').onclick=()=>{prMode='board';localStorage.setItem('prMode',prMode);prClose()};
+el('prListBtn').onclick=()=>{prMode='list';localStorage.setItem('prMode',prMode);prClose()};
+el('prMe').onclick=()=>{prMeOnly=!prMeOnly;prClose()};
 
 function setMode(m){const bank=m==="bank",rev=m==="review";el("qbank").hidden=!bank;el("prv").hidden=!rev;document.querySelector(".card.sync").hidden=bank||rev;document.querySelector(".main").classList.toggle("bank",bank||rev);if(bank&&!qaLoaded)qaLoad();if(rev)prRefresh();el("modeSync").classList.toggle("on",m==="sync");el("modeBank").classList.toggle("on",bank);el("modeReview").classList.toggle("on",rev)}
 el("modeSync").onclick=()=>setMode("sync");el("modeBank").onclick=()=>setMode("bank");el("modeReview").onclick=()=>setMode("review");

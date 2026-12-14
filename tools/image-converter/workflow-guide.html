@@ -30,11 +30,14 @@ code{background:#eef3f7;border-radius:6px;padding:1px 6px;font-size:13px}
 <tr><td><code>buildCourse</code></td><td>TRUE builds or updates the course page. Leave FALSE while readings or tests are unfinished.</td></tr></table></div>
 <h2>Review before publishing</h2><div class="card"><table>
 <tr><th>Step</th><th>What happens</th></tr>
-<tr><td><b>1. Send</b></td><td>In Reviews, a content lead presses Send for review and chooses a course ZIP, a question .xlsx or a question ZIP. It is stored privately. Nothing goes to ByteXL.</td></tr>
-<tr><td><b>2. Review</b></td><td>The manager opens the package and reads each lesson, question or test as it will look. Comments go on one item or on the whole package.</td></tr>
-<tr><td><b>3. Request changes</b></td><td>The lead sees every comment, replies, marks each one done, and sends a new version. Earlier versions and their comments stay available.</td></tr>
-<tr><td><b>4. Approve</b></td><td>The manager approves a specific version once every comment is resolved. Approval is for that version only; a newer version needs a new approval.</td></tr>
-<tr><td><b>5. Publish</b></td><td>The lead presses Publish on the approved package. It loads into Course sync or Question bank exactly as approved, and the lead uploads it as usual. The package then shows Published.</td></tr>
+<tr><td><b>Board</b></td><td>Reviews shows a board like ClickUp, with a List view and a Waiting on me filter. Columns: <b>Open</b> (the lead has created it, only the lead sees it), <b>Under Review</b> (with the manager), <b>Changes Requested</b> (back with the lead), <b>Approved</b>, <b>Published</b>.</td></tr>
+<tr><td><b>1. Create</b></td><td>A content lead presses New package and chooses a course ZIP, a question .xlsx or a question ZIP. It is stored privately as Open. Nothing goes to ByteXL.</td></tr>
+<tr><td><b>2. Send for review</b></td><td>When ready, the lead presses Send for review and can set a due date. It moves to Under Review and shows Waiting on manager.</td></tr>
+<tr><td><b>3. Review</b></td><td>The manager reads each lesson, question or test as it will look and comments on one item or the whole package.</td></tr>
+<tr><td><b>4. Request changes</b></td><td>The package moves to Changes Requested and shows Waiting on lead. The lead replies, marks each comment done, and sends a new version or sends it back.</td></tr>
+<tr><td><b>5. Approve</b></td><td>The manager approves a specific version once every comment is resolved. A newer version needs a new approval.</td></tr>
+<tr><td><b>6. Publish</b></td><td>The lead presses Publish on the approved package. It loads into Course sync or Question bank exactly as approved, and the lead uploads it as usual. The card then moves to Published.</td></tr>
+<tr><td><b>Every card shows</b></td><td>Who it is waiting on and for how many days, the due date (red when overdue), the number of open comments and the owner. The Overview tab of each package has one activity timeline with status changes, comments and new versions.</td></tr>
 <tr><td><b>Storage</b></td><td>Packages and comments are kept in a private GitHub repository, so they survive restarts and keep a history.</td></tr></table></div>
 <h2>Question bank</h2><div class="card"><table>
 <tr><th>Topic</th><th>How it works</th></tr>

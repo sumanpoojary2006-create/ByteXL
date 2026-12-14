@@ -41,8 +41,8 @@ def make():
 
 def test_full_review_cycle_with_store_and_gate():
     c, who = make()
-    r = c.post("/studio/api/packages", files={"file": ("pack.zip", question_zip(), "application/zip")}, data={"title": "Bank A"})
-    assert r.status_code == 201 and r.json()["kind"] == "questions" and r.json()["status"] == "Awaiting review"
+    r = c.post("/studio/api/packages", files={"file": ("pack.zip", question_zip(), "application/zip")}, data={"title": "Bank A", "send": "true", "due": "2026-12-31"})
+    assert r.status_code == 201 and r.json()["kind"] == "questions" and r.json()["status"] == "Under Review"
     pid = r.json()["id"]
     # another lead cannot see it; the manager can
     who["u"] = USERS["other"]; assert c.get(f"/studio/api/packages/{pid}").status_code == 404
@@ -58,13 +58,13 @@ def test_full_review_cycle_with_store_and_gate():
     who["u"] = USERS["boss"]
     cm = c.post(f"/studio/api/packages/{pid}/comments", json={"text": "Fix option b", "item": items[0]["key"]}).json()
     assert c.post(f"/studio/api/packages/{pid}/decision", json={"action": "approve"}).status_code == 409   # open comment
-    assert c.post(f"/studio/api/packages/{pid}/decision", json={"action": "request_changes", "text": "see comment"}).json()["status"] == "Changes requested"
+    assert c.post(f"/studio/api/packages/{pid}/decision", json={"action": "request_changes", "text": "see comment"}).json()["status"] == "Changes Requested"
     # lead replies, closes, sends version 2
     who["u"] = USERS["lead"]
     assert c.post(f"/studio/api/packages/{pid}/comments", json={"text": "Done", "parent": cm["id"]}).status_code == 201
     assert c.post(f"/studio/api/packages/{pid}/comments/{cm['id']}/done", json={"done": True}).json()["done"] is True
     v2 = c.post(f"/studio/api/packages/{pid}/versions", files={"file": ("pack.zip", question_zip("Q1 fixed"), "application/zip")}, data={"note": "fixed"})
-    assert v2.json()["version"] == 2 and v2.json()["status"] == "Awaiting review"
+    assert v2.json()["version"] == 2 and v2.json()["status"] == "Under Review"
     who["u"] = USERS["boss"]
     assert c.post(f"/studio/api/packages/{pid}/decision", json={"action": "approve"}).json()["status"] == "Approved"
     who["u"] = USERS["lead"]
@@ -111,3 +111,18 @@ def test_github_store_talks_to_the_contents_api():
     g.put("meta/a.json", b"{}", "m")
     assert g.get("meta/a.json") == b"{}" and g.get("meta/none") is None
     assert g.list("meta/") == ["meta/a.json"]
+
+
+def test_draft_is_private_until_sent_and_has_a_waiting_owner():
+    c, who = make()
+    r = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"title": "D", "due": "2027-01-05"}).json()
+    assert r["status"] == "Open" and r["waitingOn"] == "lead" and r["due"] == "2027-01-05"
+    who["u"] = USERS["boss"]
+    assert c.get("/studio/api/packages").json() == [] and c.get(f"/studio/api/packages/{r['id']}").status_code == 404
+    who["u"] = USERS["lead"]
+    sent = c.post(f"/studio/api/packages/{r['id']}/send").json()
+    assert sent["status"] == "Under Review" and sent["waitingOn"] == "manager"
+    who["u"] = USERS["boss"]
+    assert len(c.get("/studio/api/packages").json()) == 1
+    assert c.post(f"/studio/api/packages/{r['id']}/due", json={"due": "2027-02-01"}).json()["due"] == "2027-02-01"
+    assert c.post(f"/studio/api/packages/{r['id']}/due", json={"due": "soon"}).status_code == 400

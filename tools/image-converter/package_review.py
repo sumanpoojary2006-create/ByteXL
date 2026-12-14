@@ -23,7 +23,8 @@ import studio
 
 router = APIRouter(prefix="/studio/api/packages")
 MAX_BYTES = 50_000_000
-OPEN, CHANGES, APPROVED, PUBLISHED = "Awaiting review", "Changes requested", "Approved", "Published"
+DRAFT, OPEN, CHANGES, APPROVED, PUBLISHED = "Open", "Under Review", "Changes Requested", "Approved", "Published"
+WAITING = {DRAFT: "lead", OPEN: "manager", CHANGES: "lead", APPROVED: "lead", PUBLISHED: ""}
 _records = {"data": None}
 _lock = threading.RLock()
 _items_cache = {}
@@ -57,16 +58,20 @@ def is_manager(user):
 
 def get(review_id, user):
     r = records().get(review_id)
-    if not r or (not is_manager(user) and r["ownerEmail"] != user["email"]):
+    if not r or (not is_manager(user) and r["ownerEmail"] != user["email"]) or (is_manager(user) and r["status"] == DRAFT):
         raise HTTPException(404, "Package not found.")
     return r
+
+
+STATUS_ACTIONS = {"Created", "Sent for review", "Requested changes", "Approved", "Published to ByteXL"}
 
 
 def row(r):
     open_count = len([c for c in r["comments"] if not c.get("parent") and not c["done"] and c["version"] == r["version"]])
     return dict(id=r["id"], title=r["title"], kind=r["kind"], status=r["status"], version=r["version"], owner=r["ownerName"],
                 ownerEmail=r["ownerEmail"], updated=r["updated"], summary=r["versions"][-1]["summary"], openComments=open_count,
-                approvedVersion=r.get("approvedVersion"))
+                approvedVersion=r.get("approvedVersion"), due=r.get("due", ""), waitingOn=WAITING[r["status"]],
+                since=next((h["at"] for h in reversed(r["history"]) if h["action"] in STATUS_ACTIONS), r["updated"]))
 
 
 # ----------------------------------------------------------------------------- reading a package
@@ -192,6 +197,13 @@ def add_version(r, user, raw, filename):
     return entry
 
 
+def clean_due(value):
+    value = (value or "").strip()
+    if value and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise HTTPException(400, "Use a date like 2026-12-31.")
+    return value
+
+
 def history(r, user, action, text=""):
     r["history"].append(dict(at=now(), by=user["name"], role=user["role"], action=action, text=text))
 
@@ -201,23 +213,25 @@ def history(r, user, action, text=""):
 @router.get("")
 def listing(user=Depends(studio.who)):
     with _lock:
-        rows = [row(r) for r in records().values() if is_manager(user) or r["ownerEmail"] == user["email"]]
+        rows = [row(r) for r in records().values() if (is_manager(user) and r["status"] != DRAFT) or r["ownerEmail"] == user["email"]]
     return sorted(rows, key=lambda x: x["updated"], reverse=True)
 
 
 @router.post("", status_code=201)
-async def submit(file: UploadFile = File(...), title: str = Form(""), user=Depends(studio.who)):
+async def submit(file: UploadFile = File(...), title: str = Form(""), due: str = Form(""), send: bool = Form(False), user=Depends(studio.who)):
     if is_manager(user):
         raise HTTPException(403, "Only content leads send packages for review.")
     raw = await file.read()
     if len(raw) > MAX_BYTES:
         raise HTTPException(400, "Packages up to 50 MB can be reviewed.")
     with _lock:
-        r = dict(id=uuid.uuid4().hex[:12], title="", kind="", status=OPEN, version=0, versions=[], comments=[], history=[],
+        r = dict(id=uuid.uuid4().hex[:12], title="", kind="", status=OPEN if send else DRAFT, due=clean_due(due), version=0, versions=[], comments=[], history=[],
                  ownerEmail=user["email"], ownerName=user["name"], updated=now())
         entry = add_version(r, user, raw, file.filename)
         r["title"] = (title.strip() or entry["summary"].get("title") or re.sub(r"\.(zip|xlsx)$", "", file.filename or "Package", flags=re.I))[:140]
-        history(r, user, "Sent for review", f"Version 1 · {r['kind']}")
+        history(r, user, "Created", f"Version 1 · {r['kind']}")
+        if send:
+            history(r, user, "Sent for review", "Version 1")
         save(r, f"New review: {r['title']}")
     return row(r)
 
@@ -281,10 +295,43 @@ async def new_version(review_id: str, file: UploadFile = File(...), note: str = 
         if r["status"] == PUBLISHED:
             raise HTTPException(409, "This package is already published.")
         add_version(r, user, raw, file.filename)
-        r["status"] = OPEN
+        was_draft = r["status"] == DRAFT
+        r["status"] = DRAFT if was_draft else OPEN
         r.pop("approvedVersion", None)
-        history(r, user, "Sent for review", f"Version {r['version']}" + (": " + note.strip() if note.strip() else ""))
+        history(r, user, "New version" if was_draft else "Sent for review", f"Version {r['version']}" + (": " + note.strip() if note.strip() else ""))
         save(r, f"{r['title']}: version {r['version']} sent for review")
+    return row(r)
+
+
+@router.post("/{review_id}/send")
+def send(review_id: str, user=Depends(studio.who)):
+    """Open -> Under Review. The manager cannot see a package until the lead sends it."""
+    with _lock:
+        r = get(review_id, user)
+        if is_manager(user) or r["ownerEmail"] != user["email"]:
+            raise HTTPException(403, "Only the content lead who created this can send it.")
+        if r["status"] not in (DRAFT, CHANGES):
+            raise HTTPException(409, "This package is not waiting to be sent.")
+        r["status"] = OPEN
+        r["updated"] = now()
+        history(r, user, "Sent for review", f"Version {r['version']}")
+        save(r, f"{r['title']}: sent for review")
+    return row(r)
+
+
+class Due(BaseModel):
+    due: str = ""
+
+
+@router.post("/{review_id}/due")
+def set_due(review_id: str, payload: Due, user=Depends(studio.who)):
+    with _lock:
+        r = get(review_id, user)
+        if r["status"] == PUBLISHED:
+            raise HTTPException(409, "This package is already published.")
+        r["due"] = clean_due(payload.due)
+        history(r, user, "Due date", r["due"] or "cleared")
+        save(r, f"{r['title']}: due date")
     return row(r)
 
 

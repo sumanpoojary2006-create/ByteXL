@@ -66,10 +66,12 @@ If a content lead's questions are in another format, the guide page has a ready-
 
 ## Review before publishing
 
-1. A content lead opens **Reviews**, presses **Send for review** and picks a course ZIP or a question file.
-2. The manager (Smaranjit) opens the same tab, reads each lesson or question, and comments on it.
-3. **Request changes** returns it to the lead, who answers each comment, marks it done and sends a new version.
-4. The manager presses **Approve** on a version once every comment is resolved.
+Reviews works like the ClickUp board: **Open → Under Review → Changes Requested → Approved → Published**, with a List view and a "Waiting on me" filter.
+
+1. A content lead opens **Reviews**, presses **New package** and picks a course ZIP or a question file. It stays **Open** and private.
+2. The lead presses **Send for review** (a due date is optional). The manager (Smaranjit) now sees it under **Under Review**.
+3. The manager reads each lesson or question and comments, then presses **Request changes** or **Approve**.
+4. After changes, the lead replies, marks comments done and sends a new version. The manager approves a version once every comment is resolved.
 5. The lead presses **Publish**. The approved file loads into Course sync or Question bank, and the lead uploads it as usual.
 
 Setup on Render: `REVIEW_GITHUB_REPO` (for example `owner/review-store`, a private repository with at least one commit) and `REVIEW_GITHUB_TOKEN` (fine-grained, Contents read and write on that repository only). Without them the store is a local folder that is lost on redeploy.
