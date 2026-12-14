@@ -1952,6 +1952,11 @@ async def workflow_page():
     return read_workflow()
 
 
+@app.get("/sample-course.zip")
+def sample_course():
+    return FileResponse(Path(__file__).parent / "packages" / "full.zip", filename="sample-course.zip")
+
+
 @app.get("/sample-question-bank.zip")
 def sample_question_bank():
     return FileResponse(Path(__file__).parent / "studio-deploy" / "sample-question-bank.zip", filename="sample-question-bank.zip")

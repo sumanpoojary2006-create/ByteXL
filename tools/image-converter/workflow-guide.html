@@ -51,7 +51,61 @@ code{background:#eef3f7;border-radius:6px;padding:1px 6px;font-size:13px}
 <tr><td><b>Existing questions</b></td><td>A title already on ByteXL is skipped. Tick Update existing to overwrite it.</td></tr>
 <tr><td><b>Progress</b></td><td>Four steps run in order: Read, Taxonomy, Compare, Upload. The question meter shows how many are done.</td></tr>
 <tr><td><b>Analytics</b></td><td>The top of the page counts the whole question bank: total, MCQs, coding, descriptive, archived, difficulty, top subjects and questions added per month. The first load can take about a minute; Refresh reloads it.</td></tr></table></div>
-<h2>Prompt for your own LLM</h2><div class="card"><p style="margin-top:0">Your questions may be in Word, PDF, plain text or another spreadsheet. Copy this prompt into your LLM or agent, attach your questions and the sample ZIP, and it returns a ZIP that Content Studio accepts as it is. Put the ZIP (or just <code>questions.xlsx</code> when there are no images) into Question bank.</p>
+<h2>Prompt for your own LLM: course folder to Template ZIP</h2><div class="card"><p style="margin-top:0">This is for a whole course: readings, questions, tests and the outline. The ZIP it produces is the Template ZIP, so the same file works in <b>Course sync</b> and in <b>Reviews</b>. Copy the prompt into your LLM or agent, attach your folder and the sample course ZIP, and upload what it returns.</p>
+<p><a class="dl" href="/sample-course.zip" download>↓ Sample course ZIP</a> <button class="dl" id="copyCoursePrompt" type="button">Copy prompt</button></p>
+<pre id="coursePromptText">You are converting a course folder into the ByteXL Content Studio Template ZIP. The same ZIP is used for Course sync (publishing) and for Reviews (the manager's approval), so build it once and do not make a second version.
+
+OUTPUT
+course.zip
+  course.xlsx                       (at the ZIP root, exactly one workbook)
+  reading/<Course name>/<NN - Chapter name>/<NN - Lesson name>.md
+  reading/<Course name>/<NN - Chapter name>/images/<file>      (pictures used by that chapter's lessons)
+  questions/assets/<file>           (only if an MCQ or coding question uses a picture)
+
+A sample ZIP with this exact layout is attached. Copy its sheet names, column names and column order. Never rename or reorder columns. Leave a sheet empty (headers only) when I gave you nothing for it.
+
+READINGS
+- One Markdown file per lesson. The first line is "# Lesson title". Keep my text as it is; fix only broken Markdown.
+- Delete every image-prompt comment, that is any <!-- Image prompt: ... --> block. Keep real pictures as ![short description](images/file-name.png), pointing at a file that exists in that chapter's images folder. Use PNG, JPG, GIF, WEBP or SVG. Keep every picture under 2 MB; shrink larger ones.
+- Do not put code, links to other lessons, "Summary" sections or reference lists in unless they are already in my lesson.
+- Number chapters and lessons 01, 02, 03 in teaching order so they sort correctly.
+
+SHEET "Setup" (setting, value)
+courseTitle: the course name. testPrefix: normally the same as courseTitle. buildCourse: FALSE while anything is unfinished, TRUE only when readings, tests and the outline are all ready.
+
+SHEET "Taxonomy" (subject, topic, subtopic)
+One row per subject / topic / subtopic path used by your questions. Use lowercase slugs with hyphens. If I paste the ByteXL taxonomy below, use only values from it and never invent one. Otherwise propose clean slugs and list them for me to approve.
+
+SHEET "MCQs" (title, description, explanation, score, status, difficulty, bloomTaxonomy, tags, subjects, topics, subTopics, companies, option1, option2, option3, option4, answer)
+- title: unique, "<Course title> - MCQ <unit>.<chapter>.<number>". description: Markdown. explanation: one or two sentences on why the answer is right. score: 5. status: published.
+- difficulty: easy, medium or hard. bloomTaxonomy: remember, understand, apply, analyze, evaluate or create (lowercase).
+- tags: "set 1" for course quiz questions or "set 2" for assessment questions (comma separated if you add more). subjects, topics, subTopics: slugs that exist in the Taxonomy sheet.
+- Exactly four options. answer is 1, 2, 3 or 4. Spread the correct answer across all four positions and do not make the correct option always the longest or shortest.
+
+SHEET "Coding" (title, description, explanation, score, status, difficulty, bloomTaxonomy, tags, subjects, topics, subTopics, companies, codingType, language, supportAllLanguages, enablePartialScore, ignoreCase, testcase1_input, testcase1_output, ... testcase7_input, testcase7_output, preloadCode_python, setupFile1_filename, setupFile1_content, solution_python, hints)
+- title: unique, "<Course title> - Coding Question <unit>.<chapter>.<number>". codingType: Programming. language: python (or the language I name). supportAllLanguages: FALSE. enablePartialScore: TRUE. ignoreCase: TRUE.
+- description ends with "**Input Format:**" and "**Output Format:**" paragraphs. Give at least five test cases; the first two are visible to students and the rest are hidden edge cases. Each input is exactly what the program reads, each output exactly what it prints.
+- solution_python must be complete and pass every test case. Run it before you hand the ZIP over.
+
+SHEET "Tests" (testTitle, topic, destination, minutes, questionTitle)
+One row per question. Repeat testTitle to group questions into one test.
+- destination "Course" is Set 1 (shown inside the course). Course tests must be named "<testPrefix> - Quiz - <Lesson topic>" for MCQs or "<testPrefix> - Lab - <Lesson topic>" for coding, with that lesson topic in the topic column. Quiz and Lab are always separate tests.
+- destination "Assessment" is Set 2 (the course assessment). Name it "<testPrefix> - <Unit name> - Set 2". Use the same title for all its rows. Set 1 questions go only in Course tests and Set 2 questions only in Assessment tests.
+- minutes: 10 for a quiz or lab, 30 or more for an assessment unless I say otherwise.
+
+SHEET "Course outline" (unit, chapter, readingSection, lessonTitle, markdownPath, courseTest)
+Rows are used in order. One row per lesson with unit, chapter, readingSection (the unit name), lessonTitle and markdownPath (relative to the ZIP root, for example reading/My Course/01 - Basics/01 - Intro.md). After the lesson row, add one row per course test of that lesson, repeating unit, chapter and readingSection, leaving lessonTitle and markdownPath empty and putting the full test title in the courseTest column.
+
+BEFORE YOU REPLY
+1. Every markdownPath points at a file in the ZIP, and every image reference points at a file in an images folder.
+2. Every MCQ title and coding title is unique, and every question used in Tests exists in MCQs or Coding with exactly the same title.
+3. Every subject, topic and subtopic in the question sheets exists in the Taxonomy sheet.
+4. No image-prompt comments remain in any lesson.
+5. Deliver course.zip. Then give me a short list: lessons, images, MCQs, coding questions, tests, and anything you could not place, shortened or had to change.
+
+MY COURSE FOLDER FOLLOWS BELOW
+[Attach or paste the folder: lessons, images, questions and any taxonomy you want used.]</pre></div>
+<h2>Prompt for your own LLM: question bank only</h2><div class="card"><p style="margin-top:0">Your questions may be in Word, PDF, plain text or another spreadsheet. Copy this prompt into your LLM or agent, attach your questions and the sample ZIP, and it returns a ZIP that Content Studio accepts as it is. Put the ZIP (or just <code>questions.xlsx</code> when there are no images) into Question bank.</p>
 <p><a class="dl" href="/sample-question-bank.zip" download>↓ Sample ZIP</a> <button class="dl" id="copyPrompt" type="button">Copy prompt</button></p>
 <pre id="promptText">You are preparing a question bank for upload to ByteXL Content Studio. Convert the questions I give you into ONE ZIP file with exactly this layout, then check it against the rules below.
 
@@ -102,11 +156,12 @@ BEFORE YOU REPLY
 THE QUESTIONS (and taxonomy) FOLLOW BELOW
 [Paste or attach your questions here, in whatever format you have them. Then paste the ByteXL taxonomy: the subject, topic and sub-topic slugs you want to use.]</pre></div>
 <script>document.getElementById('copyPrompt').onclick=async e=>{await navigator.clipboard.writeText(document.getElementById('promptText').textContent);e.target.textContent='Copied';setTimeout(()=>e.target.textContent='Copy prompt',1800)}</script>
+<script>document.getElementById('copyCoursePrompt').onclick=async e=>{await navigator.clipboard.writeText(document.getElementById('coursePromptText').textContent);e.target.textContent='Copied';setTimeout(()=>e.target.textContent='Copy prompt',1800)}</script>
 <h2>Good to know</h2><div class="card"><table>
 <tr><td><b>Change a reading later</b></td><td>Edit the file and upload the ZIP again. Only that reading is updated and lesson order is kept.</td></tr>
 <tr><td><b>Force everything</b></td><td>The gear on the sync card has Re-upload everything, which ignores the unchanged check.</td></tr>
 <tr><td><b>Edited on ByteXL</b></td><td>A test someone changed on ByteXL after your last upload is left alone, and the report says so.</td></tr>
 <tr><td><b>Name clash</b></td><td>If a course or reading series with your title belongs to someone else, the upload stops. Change <code>courseTitle</code>.</td></tr>
-<tr><td><b>Only one part</b></td><td>The gear also links to smaller templates for readings, questions, tests or the course page alone.</td></tr>
+<tr><td><b>Only one part</b></td><td>Leave the sheets you are not ready for empty. Anything left empty is skipped, and unfinished lessons are reported as pending.</td></tr>
 <tr><td><b>My numbers</b></td><td>Counted by the author name ByteXL shows for you, plus the syncs you ran here.</td></tr></table></div>
 </main></html>

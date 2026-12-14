@@ -20,6 +20,7 @@ out.mkdir()
 shutil.copy(root / "workflow.html", out / "index.html")
 shutil.copy(root / "workflow-guide.html", out / "guide.html")
 shutil.copy(here / "sample-question-bank.zip", out / "sample-question-bank.zip")
+shutil.copy(root / "packages" / "full.zip", out / "sample-course.zip")
 (out / "config.js").write_text(
     "// Content Studio frontend. All sync calls go to the studio backend below.\n"
     "window.IMAGE_CONVERTER_CONFIG = Object.freeze(" + json.dumps({"apiBase": api}) + ");\n"
