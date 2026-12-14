@@ -118,7 +118,7 @@ def build_items(kind, raw):
             group = s.get("chapter") or "Readings"
             for lesson in s["lessons"]:
                 f = by_path.get(lesson["path"])
-                items.append(dict(key="reading:" + lesson["path"], group=group or "Readings", title=lesson["title"], type="reading",
+                items.append(dict(key="reading:" + lesson["path"], path=lesson["path"], digest=f["hash"] if f else "", group=group or "Readings", title=lesson["title"], type="reading",
                                   markdown=md_assets(f["markdown"], str(PurePosixPath(lesson["path"]).parent)) if f else "", missing=f is None))
         for q in questions:
             m = re.search(r"(\d+)\.(\d+)\.\d+$", q["title"])
@@ -261,7 +261,15 @@ def detail(review_id: str, user=Depends(studio.who)):
 @router.get("/{review_id}/items")
 def items(review_id: str, version: int = 0, user=Depends(studio.who)):
     r = get(review_id, user)
-    return dict(zip(("summary", "items"), items_for(r, version or r["version"])))
+    summary, found = items_for(r, version or r["version"])
+    state = r.get("lessons", {})
+    out = []
+    for it in found:
+        if it["type"] == "reading" and it.get("digest"):
+            st = state.get(it["path"], {})
+            it = dict(it, approved=st.get("approvedHash") == it["digest"], pushed=st.get("pushedHash") == it["digest"])
+        out.append(it)
+    return dict(summary=summary, items=out)
 
 
 @router.get("/{review_id}/asset")
@@ -533,7 +541,7 @@ def published(review_id: str, user=Depends(studio.who)):
     return row(r)
 
 
-def start_push(r, user):
+def start_push(r, user, paths=None):
     """Send the approved version to ByteXL on a background thread. Returns a queue of progress events (None marks the end).
     A success marks the package Published; a failure leaves it Approved and is written to its history."""
     import asyncio
@@ -561,11 +569,24 @@ def start_push(r, user):
                   course_package.tick_reporter.set(lambda event: events.put(event)))
         try:
             progress(state["current"])
-            raw = review_store.store().get(file_path(r, r["approvedVersion"]))
-            v = next(v for v in r["versions"] if v["number"] == r["approvedVersion"])
+            number = r["version"] if paths else r["approvedVersion"]
+            raw = review_store.store().get(file_path(r, number))
+            v = next(v for v in r["versions"] if v["number"] == number)
             if raw is None or hashlib.sha256(raw).hexdigest() != v["sha256"]:
                 raise RuntimeError("The stored file does not match what was approved. Upload it again.")
             owner = m.package_uploader()
+            if paths:
+                asyncio.run(course_package.run(m, raw, "", completed, ["reading"], owner, report=report, actor=r["ownerEmail"], only=set(paths)))
+                digests = {i["path"]: i["digest"] for i in items_for(r, number)[1] if i["type"] == "reading"}
+                with _lock:
+                    for path in paths:
+                        r.setdefault("lessons", {}).setdefault(path, {})["pushedHash"] = digests.get(path)
+                    r["updated"] = now()
+                    history(r, user, "Pushed lessons to ByteXL", f"{len(paths)} lesson{'s' if len(paths) != 1 else ''}: " + ", ".join(PurePosixPath(x).stem for x in paths[:4]) + (" …" if len(paths) > 4 else ""))
+                    save(r, f"{r['title']}: {len(paths)} lessons pushed")
+                review_notify.notify("lessons", r, user)
+                events.put(dict(kind="success", completed=completed, report=report, summary=m.summarize(report)))
+                return
             asyncio.run(course_package.run(m, raw, "", completed, None, owner, report=report, actor=r["ownerEmail"]))
             with _lock:
                 r["status"] = PUBLISHED
@@ -610,6 +631,72 @@ def push(review_id: str, user=Depends(studio.who)):
             raise HTTPException(500, "The platform connection is not set up on this server.")
         _pushing.add(review_id)
     events = start_push(r, user)
+
+    def stream():
+        while (event := events.get()) is not None:
+            yield _json.dumps(event) + "\n"
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no", "Content-Encoding": "identity"})
+
+
+class Lessons(BaseModel):
+    paths: list[str] = Field(min_length=1, max_length=400)
+
+
+def _lesson_digests(r):
+    return {i["path"]: i["digest"] for i in items_for(r, r["version"])[1] if i["type"] == "reading" and i.get("digest")}
+
+
+@router.post("/{review_id}/lessons/approve")
+def approve_lessons(review_id: str, payload: Lessons, user=Depends(studio.who)):
+    """The manager approves single lessons (a topic, or every lesson of a chapter) without approving the whole course."""
+    if not is_manager(user):
+        raise HTTPException(403, "Only the manager can approve lessons.")
+    with _lock:
+        r = get(review_id, user)
+        if r["status"] == PUBLISHED or r["kind"] != "course":
+            raise HTTPException(409, "Lessons can only be approved in a course that is still in review.")
+        digests = _lesson_digests(r)
+        unknown = [p for p in payload.paths if p not in digests]
+        if unknown:
+            raise HTTPException(400, f"Not a lesson of this version: {unknown[0]}")
+        open_comments = {c["item"] for c in r["comments"] if not c.get("parent") and not c["done"] and c["version"] == r["version"]}
+        blocked = [p for p in payload.paths if "reading:" + p in open_comments]
+        if blocked:
+            raise HTTPException(409, f"{PurePosixPath(blocked[0]).stem} still has an open comment. Resolve it first.")
+        for p in payload.paths:
+            r.setdefault("lessons", {}).setdefault(p, {}).update(approvedHash=digests[p], approvedBy=user["name"], approvedAt=now())
+        r["updated"] = now()
+        history(r, user, "Approved lessons", f"{len(payload.paths)} lesson{'s' if len(payload.paths) != 1 else ''}: " + ", ".join(PurePosixPath(x).stem for x in payload.paths[:4]) + (" …" if len(payload.paths) > 4 else ""))
+        save(r, f"{r['title']}: lessons approved")
+    return row(r)
+
+
+@router.post("/{review_id}/lessons/push")
+def push_lessons(review_id: str, payload: Lessons, user=Depends(studio.who)):
+    """Send approved lessons (one topic, a chapter, or any selection) to the platform. The manager or the content lead who owns the package can do this."""
+    from fastapi.responses import StreamingResponse
+    with _lock:
+        r = get(review_id, user)
+        if not is_manager(user) and r["ownerEmail"] != user["email"]:
+            raise HTTPException(403, "Only the manager or the content lead who owns this package can push lessons.")
+        if r["kind"] != "course" or r["status"] == PUBLISHED:
+            raise HTTPException(409, "Only lessons of a course that is not yet fully published can be pushed.")
+        digests, state = _lesson_digests(r), r.get("lessons", {})
+        whole = r["status"] == APPROVED and r.get("approvedVersion") == r["version"]
+        for p in payload.paths:
+            if p not in digests:
+                raise HTTPException(400, f"Not a lesson of this version: {p}")
+            if not whole and state.get(p, {}).get("approvedHash") != digests[p]:
+                raise HTTPException(409, f"{PurePosixPath(p).stem} is not approved in its current form. The manager approves it first.")
+        if review_id in _pushing:
+            raise HTTPException(409, "A push is already running for this package.")
+        if _api["m"] is None:
+            raise HTTPException(500, "The platform connection is not set up on this server.")
+        _pushing.add(review_id)
+    import json as _json
+    events = start_push(r, user, list(dict.fromkeys(payload.paths)))
 
     def stream():
         while (event := events.get()) is not None:

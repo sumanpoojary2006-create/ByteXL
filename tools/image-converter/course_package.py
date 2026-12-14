@@ -90,7 +90,7 @@ def lesson_digest(archive, names, path, markdown):
     return digest([path, markdown, images, EDITOR_FORMAT])
 
 
-def load(raw, selected=None):
+def load(raw, selected=None, only=None):
     from course_workbook import unpack
     raw = unpack(raw, selected)
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
@@ -119,6 +119,9 @@ def load(raw, selected=None):
                     else:
                         pending.append({"title": lesson["title"], "path": path})
             require(len({f["path"] for f in files}) == len(files), "A reading file is listed twice in the Course outline sheet")
+        if only is not None:  # a partial push: just these lessons, the rest of the series stays as it is
+            files = [f for f in files if f["path"] in only]
+            pending = []
         manifest["pendingLessons"] = pending
         taxonomy = data("taxonomy.json") if "questions" in stages else []
         questions = data("questions.json") if "questions" in stages else []
@@ -197,10 +200,10 @@ def same_title(a, b):
     return " ".join(str(a or "").split()).casefold() == " ".join(str(b or "").split()).casefold()
 
 
-async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=False, force=False, report=None, actor="", editors=True):
+async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=False, force=False, report=None, actor="", editors=True, only=None):
     """Sync the ZIP to ByteXL. With dry=True nothing is written and `report` lists what would happen.
     editors=False leaves code blocks as plain code instead of turning them into OneCompiler editors."""
-    manifest, files, taxonomy, questions, tests, unpacked = load(raw, selected)
+    manifest, files, taxonomy, questions, tests, unpacked = load(raw, selected, only)
     if not editors:
         for f in files:  # a different fingerprint, so switching the option re-syncs the lessons
             f["hash"] += "|plain"

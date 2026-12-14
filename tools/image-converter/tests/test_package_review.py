@@ -287,3 +287,32 @@ def test_approving_a_course_pushes_it_automatically(monkeypatch):
         time.sleep(0.1)
     assert c.get(f"/studio/api/packages/{pid}").json()["status"] == "Published" and calls == ["lead@x.test"]
     pr.configure(None)
+
+
+def test_approve_and_push_single_lessons(monkeypatch):
+    import json, types, course_package
+    c, who = make()
+    pid = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"title": "Part", "send": "true"}).json()["id"]
+    base = f"/studio/api/packages/{pid}"
+    calls = []
+
+    async def fake_run(api, raw, rid, progress, selected, owner, **kw):
+        calls.append((selected, kw.get("only")))
+    monkeypatch.setattr(course_package, "run", fake_run)
+    pr.configure(types.SimpleNamespace(package_uploader=lambda: {"_id": "u"}, summarize=lambda r: {}))
+    who["u"] = USERS["boss"]
+    reading = next(i for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading")
+    assert reading["approved"] is False and reading["pushed"] is False
+    # not approved yet: nobody can push it
+    assert c.post(f"{base}/lessons/push", json={"paths": [reading["path"]]}).status_code == 409
+    who["u"] = USERS["lead"]; assert c.post(f"{base}/lessons/approve", json={"paths": [reading["path"]]}).status_code == 403
+    who["u"] = USERS["boss"]
+    assert c.post(f"{base}/lessons/approve", json={"paths": [reading["path"]]}).status_code == 200
+    assert c.post(f"{base}/lessons/approve", json={"paths": ["reading/nope.md"]}).status_code == 400
+    # the lead can push what the manager approved; the package itself stays under review
+    who["u"] = USERS["lead"]
+    ev = [json.loads(x) for x in c.post(f"{base}/lessons/push", json={"paths": [reading["path"]]}).text.splitlines()]
+    assert ev[-1]["kind"] == "success" and calls == [(["reading"], {reading["path"]})]
+    got = next(i for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading")
+    assert got["approved"] and got["pushed"] and c.get(base).json()["status"] == "Under Review"
+    pr.configure(None)
