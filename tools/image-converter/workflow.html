@@ -237,12 +237,13 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
 .pbar textarea{flex:1;min-width:220px;border:1px solid #cfe0ec;border-radius:10px;padding:8px 10px;font:13px -apple-system,sans-serif;resize:vertical}
 .pbar button,.pr .btn{border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer;color:#fff;background:#176fae}.pbar .ok{background:#2bb583}.pbar .warn{background:#d9573b}
 .pbody{display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;margin-top:10px}
-.pnav{max-height:560px;overflow:auto;display:flex;flex-direction:column;gap:2px}.pnav .g{font-size:11px;font-weight:700;color:#7d92a1;margin:10px 4px 4px;text-transform:uppercase}
+.pnav{max-height:560px;overflow:auto;display:flex;flex-direction:column;gap:2px}.pnav>*{flex:none}.pnav .g{font-size:11px;font-weight:700;color:#7d92a1;margin:10px 4px 4px;text-transform:uppercase}
 .pnav a{display:flex;justify-content:space-between;gap:6px;padding:6px 10px;border-radius:9px;font-size:13px;color:#33495a;cursor:pointer}.pnav a:hover{background:#eef6fc}.pnav a.on{background:#dff0fb;color:#176fae;font-weight:600}
 .pnav a i{font-style:normal;background:#f0a93b;color:#fff;border-radius:99px;padding:0 7px;font-size:11px;font-weight:700}
 .pview{background:#fff;border:1px solid #e3edf4;border-radius:16px;padding:18px 22px;line-height:1.65;overflow-wrap:anywhere}.pview h1,.pview h2,.pview h3{margin:.9em 0 .4em}.pview pre{background:#f4f8fb;border-radius:10px;padding:12px;overflow:auto;font-size:12.5px}.pview code{background:#eef3f7;border-radius:5px;padding:1px 5px}.pview pre code{background:none;padding:0}.pview img{max-width:100%;border-radius:10px}
 .popt{border:1px solid #e3edf4;border-radius:10px;padding:8px 12px;margin:6px 0}.popt.good{background:#e4f6ee;border-color:#9fd9c0}
 .pcm{margin-top:14px;display:grid;gap:8px}.pc{border:1px solid #e3edf4;border-radius:12px;padding:10px 12px;font-size:13px;background:#fbfdff}.pc.done{opacity:.6}.pc.rep{margin-left:22px;background:#f7fafc}.pc .q{border-left:3px solid #f0a93b;padding-left:8px;color:#6f8594;margin:4px 0;font-style:italic}.pc small{color:#7d92a1}.pc[data-cid]{cursor:default}.pc.focus{border-color:#f0a93b;box-shadow:0 0 0 3px #fdeccb}
+.pnav .tn{box-shadow:none!important;background:none!important;border:0!important;height:auto;min-height:0;color:#34495e;display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;text-align:left;font:inherit;cursor:pointer;padding:7px 8px;border-radius:10px;color:#34495e}.pnav .tn:hover{background:#eef5fa!important}.pnav .tn.top{font-weight:700;margin-top:6px}.pnav .tn.ch{font-weight:600;padding-left:20px}.pnav .tn .ar{font-size:11px;width:12px;color:#7d92a1}.pnav .tn span{flex:1;min-width:0;overflow-wrap:anywhere}.pnav .tl2{padding-left:30px}
 .pwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}.pwrap .pcm{margin-top:0;position:sticky;top:8px}
 @media(max-width:1180px){.pwrap{grid-template-columns:minmax(0,1fr)}.pwrap .pcm{position:static;margin-top:14px}}
 mark.pcmark{background:#ffe9a8;border-radius:4px;padding:1px 0;cursor:pointer;color:inherit}mark.pcmark.done{background:#e8eef3}mark.pcmark.focus{background:#ffd25e}
@@ -726,7 +727,7 @@ function qbStepperDone(r){return '<div class="qsteps">'+QSTEPS.map(s=>'<div clas
 /* ---------- reviews ---------- */
 const PRCOL=[['Open','#9aa9b5'],['Under Review','#f0a93b'],['Changes Requested','#d9573b'],['Approved','#2bb583'],['Published','#5b6fd6']];
 const PRST={'Open':'c-kind','Under Review':'c-await','Changes Requested':'c-chg','Approved':'c-ok','Published':'c-pub'};
-let prRows=[],prCur=null,prData=null,prItems=null,prSel='',prVer=0,pubPkg=null,prMode=localStorage.getItem('prMode')||'board',prMeOnly=false;
+let prExp={},prRows=[],prCur=null,prData=null,prItems=null,prSel='',prVer=0,pubPkg=null,prMode=localStorage.getItem('prMode')||'board',prMeOnly=false;
 const isMgr=()=>user&&user.role==='reviewer',myRole=()=>isMgr()?'manager':'lead';
 const pl=(n,w)=>n+' '+w+(n===1?'':'s');
 const ini=n=>String(n||'?').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
@@ -746,7 +747,7 @@ function mdHtml(src){
  if(list)out.push('</'+list+'>');
  return out.join('').replace(/\u0000(\d+)\u0000/g,(m,i)=>blocks[i]).replace(/<p>(<pre>[\s\S]*?<\/pre>)<\/p>/g,'$1');
 }
-async function prLoadAssets(root){for(const img of root.querySelectorAll('img[data-asset]')){try{const r=await fetch(base+'/studio/api/packages/'+prCur+'/asset?version='+prVer+'&path='+encodeURIComponent(img.dataset.asset),{headers:await auth()});if(r.ok)img.src=URL.createObjectURL(await r.blob())}catch(e){}}}
+async function prLoadAssets(root){for(const img of root.querySelectorAll('img[data-asset]')){try{const r=await fetch(base+'/studio/api/packages/'+prCur+'/asset?version='+prVer+'&path='+encodeURIComponent(decodeURIComponent(img.dataset.asset)),{headers:await auth()});if(r.ok)img.src=URL.createObjectURL(await r.blob())}catch(e){}}}
 
 async function prRefresh(){
  try{prRows=await api('/studio/api/packages')}catch(e){el('prHome').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
@@ -766,7 +767,7 @@ function prHome(){
  }
  el('prHome').querySelectorAll('[data-id]').forEach(n=>n.onclick=()=>prOpen(n.dataset.id));
 }
-async function prOpen(id){prCur=id;prSel='';prVer=0;prItems=null;await prDetail(true)}
+async function prOpen(id){prExp={};prCur=id;prSel='';prVer=0;prItems=null;await prDetail(true)}
 function prClose(){prCur=null;prData=null;prItems=null;el('prMain').hidden=true;prRefresh()}
 async function prDetail(reload){
  if(!prCur)return;try{prData=await api('/studio/api/packages/'+prCur);if(!prVer||prVer>prData.version)prVer=prData.version;if(reload||!prItems||prItems.ver!==prVer)prItems=Object.assign(await api('/studio/api/packages/'+prCur+'/items?version='+prVer),{ver:prVer})}catch(e){el('prMain').hidden=false;el('prHome').hidden=true;el('prMain').innerHTML='<button class="pback" id="prBk">← Reviews</button><div class="err-box">'+esc(e.message)+'</div>';el('prBk').onclick=prClose;return}
@@ -783,7 +784,20 @@ function prRender(){
  el('prHome').hidden=true;el('prMain').hidden=false;el('prv').classList.add('detail');
  if(!prSel||(prSel!=='_overall'&&!items.some(i=>i.key===prSel)))prSel='_overall';
  const count=k=>r.comments.filter(c=>!c.parent&&!c.done&&c.version===prVer&&c.item===k).length;
- let nav='<a data-k="_overall" class="'+(prSel==='_overall'?'on':'')+'">Overview'+(count('')?'<i>'+count('')+'</i>':'')+'</a>',last=null;
+ const badge=n=>n?'<i>'+n+'</i>':'',lnk=i=>'<a data-k="'+esc(i.key)+'" class="'+(i.key===prSel?'on':'')+'"><span>'+esc(i.title)+'</span>'+badge(count(i.key))+'</a>';
+ let nav='<a data-k="_overall" class="'+(prSel==='_overall'?'on':'')+'">Overview'+badge(count(''))+'</a>',last=null;
+ const reads=items.filter(i=>i.type==='reading'),isOpen=(k,dflt)=>k in prExp?prExp[k]:dflt;
+ if(reads.length){
+  const cOpen=isOpen('course',true),chapters=[];
+  for(const i of reads){let c=chapters.find(x=>x.name===i.group);if(!c){c={name:i.group,list:[]};chapters.push(c)}c.list.push(i)}
+  nav+='<button class="tn top" data-t="course"><b class="ar">'+(cOpen?'▾':'▸')+'</b><span>'+esc(prItems.summary.title||r.title)+'</span></button>';
+  if(cOpen)for(const c of chapters){
+   const k='c:'+c.name,open=isOpen(k,c.list.some(i=>i.key===prSel)),n=c.list.reduce((a,i)=>a+count(i.key),0);
+   nav+='<button class="tn ch" data-t="'+esc(k)+'"><b class="ar">'+(open?'▾':'▸')+'</b><span>'+esc(c.name)+'</span>'+badge(n)+'</button>';
+   if(open)nav+=c.list.map(i=>'<div class="tl2">'+lnk(i)+'</div>').join('');
+  }
+ }
+ for(const i of items){if(i.type==='reading')continue;if(i.group!==last){last=i.group;nav+='<div class="g">'+esc(i.group)+'</div>'}nav+=lnk(i)}
  for(const i of items){if(i.group!==last){last=i.group;nav+='<div class="g">'+esc(i.group)+'</div>'}nav+='<a data-k="'+esc(i.key)+'" class="'+(i.key===prSel?'on':'')+'"><span>'+esc(i.title)+'</span>'+(count(i.key)?'<i>'+count(i.key)+'</i>':'')+'</a>'}
  const it=items.find(i=>i.key===prSel),sum=prItems.summary;
  let view='';
@@ -801,7 +815,7 @@ function prRender(){
  else if(!mgr&&r.status!=='Published')bar='<div class="pbar">'+((r.status==='Open'||r.status==='Changes Requested')?'<button class="ok" id="prSendNow">'+(r.status==='Open'?'Send for review':'Send back for review')+'</button>':'')+'<label class="ghost">Send new version<input id="prNew" type="file" accept=".zip" hidden></label>'+(r.status==='Approved'?'<button class="ok" id="prPub">Publish approved v'+r.approvedVersion+'</button>':'')+'</div>';
  el('prMain').innerHTML='<button class="pback" id="prBk">← Reviews</button><div class="phead"><h2>'+esc(r.title)+'</h2><div class="pctl"><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span>'+waitChip(rw)+'<input type="date" id="prDue" value="'+esc(r.due||'')+'" title="Due date"'+(r.status==='Published'?' disabled':'')+'> <select id="prV">'+r.versions.map(v=>'<option value="'+v.number+'"'+(v.number===prVer?' selected':'')+'>Version '+v.number+'</option>').join('')+'</select><button class="ghost" id="prDl" title="Download this version">↓</button></div></div>'+bar+
   '<div class="pbody"><div class="pnav">'+nav+'</div><div class="pwrap"><div class="pview" id="prView">'+view+'</div><div class="pcm">'+cm+(live?'<form id="prForm"><input id="prText" placeholder="'+(it&&prSel!=='_overall'?'Comment on this '+(it.type==='mcq'||it.type==='coding'?'question':it.type):'Comment on the whole package')+'" maxlength="4000"><button class="btn" id="prAdd">Comment</button></form>':'')+'<div id="prErr"></div></div></div></div>';
- const M=el('prMain');M.querySelectorAll('.pnav a').forEach(a=>a.onclick=()=>{prSel=a.dataset.k;prRender()});
+ const M=el('prMain');M.querySelectorAll('.pnav .tn').forEach(b=>b.onclick=()=>{const k=b.dataset.t,cur=b.querySelector('.ar').textContent==='▾';prExp[k]=!cur;prRender()});M.querySelectorAll('.pnav a').forEach(a=>a.onclick=()=>{prSel=a.dataset.k;prRender()});
  el('prBk').onclick=prClose;
  el('prV').onchange=async()=>{prVer=+el('prV').value;prItems=null;await prDetail(true)};
  el('prDl').onclick=()=>downloadBlob('/studio/api/packages/'+prCur+'/file?version='+prVer,r.versions[prVer-1].filename).catch(e=>alert(e.message));

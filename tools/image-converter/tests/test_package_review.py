@@ -53,7 +53,7 @@ def test_full_review_cycle_with_store_and_gate():
     who["u"] = USERS["boss"]
     assert len(c.get("/studio/api/packages").json()) == 1
     items = c.get(f"/studio/api/packages/{pid}/items").json()["items"]
-    assert items[0]["type"] == "reading" and "asset:reading/Unit 1 - Python basics/images/" in items[0]["markdown"]
+    assert items[0]["type"] == "reading" and "asset:reading/Unit%201%20-%20Python%20basics/images/" in items[0]["markdown"]
     assert {i["type"] for i in items} >= {"reading", "mcq", "coding", "test"}
     assert c.get(f"/studio/api/packages/{pid}/asset", params={"path": "reading/Unit 1 - Python basics/images/p06_good_bad_comments.png"}).content[:4] == b"\x89PNG"
     # nothing can be published before approval

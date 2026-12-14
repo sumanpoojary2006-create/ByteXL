@@ -10,6 +10,7 @@ import json
 import posixpath
 import re
 import threading
+import urllib.parse
 import uuid
 import zipfile
 from datetime import datetime, timezone
@@ -94,7 +95,7 @@ def md_assets(markdown, base):
         if not ref or re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:|//", ref):
             return m.group(0)
         path = posixpath.normpath(str(PurePosixPath(base) / ref.split("#")[0].split("?")[0]))
-        return m.group(1) + "asset:" + path + m.group(3)
+        return m.group(1) + "asset:" + urllib.parse.quote(path) + m.group(3)   # spaces in folder names must not end the link
     return re.sub(r"(!\[[^\]]*\]\()([^)\s]+)(\))", swap, markdown)
 
 
@@ -106,11 +107,7 @@ def build_items(kind, raw):
         manifest, files, _tax, questions, tests, _raw = course_package.load(raw)
         by_path = {f["path"]: f for f in files}
         for s in manifest.get("sections", []):
-            parts = []
-            for x in (s.get("unit"), s.get("chapter"), s.get("readingSection")):
-                if x and x not in parts:
-                    parts.append(x)
-            group = " › ".join(parts)
+            group = s.get("chapter") or "Readings"
             for lesson in s["lessons"]:
                 f = by_path.get(lesson["path"])
                 items.append(dict(key="reading:" + lesson["path"], group=group or "Readings", title=lesson["title"], type="reading",
@@ -261,7 +258,7 @@ def asset(review_id: str, path: str, version: int = 0, user=Depends(studio.who))
             data = z.read(hit)
     except (KeyError, zipfile.BadZipFile):
         raise HTTPException(404, "Image not found.")
-    kind = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}.get(path.rsplit(".", 1)[-1].lower())
+    kind = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp", "svg": "image/svg+xml"}.get(path.rsplit(".", 1)[-1].lower())
     if not kind:
         raise HTTPException(415, "Only picture files are served.")
     return Response(data, media_type=kind, headers={"Cache-Control": "private, max-age=300", "Content-Security-Policy": "default-src 'none'"})

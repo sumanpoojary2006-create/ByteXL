@@ -3,6 +3,7 @@
     python3 tools/btech_ai/make_course_zip.py "content/St Mary GNT BTech/Artificial Intelligence" [out.zip]
 
 Expected layout:  <course>/<N - Unit>/<NN - Chapter>/<NN - Lesson>.md  with images in <chapter>/images/.
+The ZIP is laid out as reading/<Course>/<NN - Chapter>/<NN - Lesson>.md; the units stay in the Course outline sheet.
 Lesson titles come from the README links when present, otherwise from the file name.
 The source files are never touched. Images are shrunk to 1280 px JPEG so the ZIP stays under the
 100 MB upload limit; the Markdown links are changed to match.
@@ -78,13 +79,14 @@ def main(course_dir, target=None, allow_missing=False):
                         missing.append(f"{key}: {ref}")
                         return ""      # only used with --allow-missing; otherwise the run stops below
                     if src.suffix.lower() == ".svg":      # small; the platform converts SVG itself
-                        files["reading/" + tidy(src.relative_to(folder).as_posix())] = src.read_bytes()
+                        files["reading/" + tidy(course + "/" + src.relative_to(unit_dir).as_posix())] = src.read_bytes()
                         return m.group(0)
-                    files["reading/" + tidy(src.relative_to(folder).with_suffix(".jpg").as_posix())] = src
+                    files["reading/" + tidy(course + "/" + src.relative_to(unit_dir).with_suffix(".jpg").as_posix())] = src
                     return m.group(1) + re.sub(r"\.\w+$", ".jpg", ref) + m.group(3)
 
-                files["reading/" + tidy(key)] = IMG.sub(swap, text)
-                outline.append([unit, label(chapter_dir.name), unit, titles.get(key) or label(md.stem), "reading/" + tidy(key), None])
+                path = "reading/" + tidy(f"{course}/{chapter_dir.name}/{md.name}")   # course > chapter > lesson, no unit folder
+                files[path] = IMG.sub(swap, text)
+                outline.append([unit, label(chapter_dir.name), unit, titles.get(key) or label(md.stem), path, None])
                 lessons += 1
 
     if missing and not allow_missing:
