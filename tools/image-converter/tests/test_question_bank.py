@@ -113,3 +113,19 @@ def test_zip_with_images():
     questions, report, images = qb.parse_workbook(out.getvalue(), tree)
     qb.attach_images(questions, lambda ref: "https://cdn/" + ref)
     assert "https://cdn/images/a.png" in questions[0]["description"] and not report[0]["problems"]
+
+
+def test_numbers_survive_a_restart_through_the_store(tmp_path, monkeypatch):
+    import review_store
+    monkeypatch.setitem(review_store._store, "s", review_store.LocalStore(tmp_path))
+    summary = dict(total=5, mcq=4, coding=1, descriptive=0, generatedAt="2026-12-14T10:00:00Z")
+    qb._save(summary)
+    saved, at = qb._saved()
+    assert saved["total"] == 5 and at > 0
+    monkeypatch.setitem(qb._stat, "summary", None)
+    monkeypatch.setitem(qb._stat, "running", False)
+    monkeypatch.setattr(qb, "_from_disk", lambda: (None, 0.0))
+    monkeypatch.setattr(qb.threading, "Thread", lambda *a, **k: type("T", (), {"start": lambda self: None})())
+    out = qb.analytics(refresh=False, user={"role": "author"})
+    assert out["ready"] and out["total"] == 5
+    qb._stat.update(running=False, summary=None)

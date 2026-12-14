@@ -5,6 +5,7 @@ exactly like the course workbook so the same columns work in both places. Subjec
 sub-topic are checked against the ByteXL taxonomy before anything is written.
 """
 import io
+import calendar
 import json
 import posixpath
 import re
@@ -283,7 +284,33 @@ def get_template(kind: str, user=Depends(studio.who)):
 
 _stat = {"summary": None, "at": 0.0, "running": False, "started": 0.0, "error": ""}
 _stat_lock = threading.Lock()
-STALE = 600
+STALE = 3600
+SAVED = "cache/qbank-summary.json"
+
+
+def _save(summary):
+    """Keep the finished numbers in the review store so a restart or deploy does not lose them (the full read takes minutes)."""
+    try:
+        import review_store
+        review_store.store().put(SAVED, json.dumps(summary, separators=(",", ":")).encode(), "Question bank numbers")
+    except Exception:
+        pass
+
+
+def _saved():
+    try:
+        import review_store
+        raw = review_store.store().get(SAVED)
+        summary = json.loads(raw) if raw else None
+        if summary and "total" in summary:
+            try:
+                at = float(calendar.timegm(time.strptime(summary["generatedAt"], "%Y-%m-%dT%H:%M:%SZ")))
+            except (KeyError, TypeError, ValueError):
+                at = 0.0
+            return summary, at
+    except Exception:
+        pass
+    return None, 0.0
 
 
 def _build():
@@ -293,6 +320,7 @@ def _build():
         summary = analytics_summary(snap)
         with _stat_lock:
             _stat.update(summary=summary, at=time.time(), error="")
+        _save(summary)
     except Exception as exc:
         with _stat_lock:
             _stat["error"] = "Could not read the question bank from ByteXL. " + str(getattr(exc, "detail", exc))
@@ -318,6 +346,8 @@ def analytics(refresh: bool = False, user=Depends(studio.who)):
     with _stat_lock:
         if _stat["summary"] is None and not _stat["running"]:
             summary, at = _from_disk()
+            if not summary:
+                summary, at = _saved()
             if summary:
                 _stat.update(summary=summary, at=at)
         if not _stat["running"] and (refresh or _stat["summary"] is None or time.time() - _stat["at"] > STALE):
