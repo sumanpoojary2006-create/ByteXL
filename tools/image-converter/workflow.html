@@ -256,7 +256,7 @@ function renderMine(){
 function closeResults(){el('results').hidden=true;el('search').setAttribute('aria-expanded','false');pick=-1}
 function renderResults(){
  const box=el('results');box.replaceChildren();const list=shown().slice(0,8);
- if(!list.length){const n=document.createElement('div');n.className='opt none';n.textContent='No courses found';box.append(n)}
+ if(!list.length){const n=document.createElement('div');n.className='opt none';n.textContent=catalogLoading?'Loading your courses… the first load can take up to a minute':'No courses found';box.append(n)}
  list.forEach((c,i)=>{const o=document.createElement('div');o.className='opt'+(i===pick?' on':'');o.setAttribute('role','option');const b=document.createElement('b');b.textContent=c.title;const m=document.createElement('small');m.textContent=c.topics+' readings';o.append(b,m);o.onmousedown=e=>{e.preventDefault();choose(c)};box.append(o)});
 }
 function openResults(){renderResults();el('results').hidden=false;el('search').setAttribute('aria-expanded','true')}

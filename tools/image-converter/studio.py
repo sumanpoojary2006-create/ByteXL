@@ -165,8 +165,16 @@ def board(force=False):
             return fresh
 
 
+def _safe(fn):
+    try:
+        fn()
+    except Exception:
+        pass
+
+
 def warm():
     """Start building fresh numbers when the server starts, so nobody opens a dashboard that is weeks old."""
+    threading.Thread(target=lambda: _safe(picker_lists), daemon=True).start()
     refresh_in_background()
 
 
@@ -262,12 +270,34 @@ def overall(refresh: bool = False, user=Depends(who)):
     return dict(freshness(data), totals=data["totals"], months=months, leads=leads, trend=trend)
 
 
+_picker = {"at": 0.0, "data": None}
+_picker_lock = threading.Lock()
+
+
+def picker_lists():
+    """The reading series and course titles behind the picker, fetched together and kept for a few minutes."""
+    with _picker_lock:
+        if _picker["data"] and time.time() - _picker["at"] < 300:
+            return _picker["data"]
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(2) as pool:
+            a = pool.submit(lambda: listing(_fetch["get"]("/api/content/v2/list?pageSize=10000")))
+            b = pool.submit(lambda: listing(_fetch["get"]("/api/courses")))
+            series, courses = a.result(), b.result()
+        titles = {" ".join(str(c.get("title") or "").split()).casefold() for c in courses}
+        _picker.update(at=time.time(), data=(series, titles))
+        return _picker["data"]
+
+
+def clear_picker():
+    with _picker_lock:
+        _picker["data"] = None
+
+
 @router.get("/courses")
 def courses_for_picker(scope: str = "mine", user=Depends(who)):
     """Reading series a person can sync into. 'mine' is the ones they authored on ByteXL."""
-    series = listing(_fetch["get"]("/api/content/v2/list?pageSize=10000"))
-    titles = {" ".join(str(c.get("title") or "").split()).casefold()
-              for c in listing(_fetch["get"]("/api/courses"))}
+    series, titles = picker_lists()
     creators = {(i.get("createdBy") or {}).get("name") for i in series}
     for item in series:
         creators.update(a.get("name") for a in item.get("authors") or [])

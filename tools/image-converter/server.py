@@ -956,6 +956,7 @@ def clear_list_cache():
     """Forget the remembered ByteXL lists; called after anything is written so the next check sees it."""
     with _LIST_LOCK:
         _LIST_CACHE.clear()
+    studio.clear_picker()
 
 
 def cached_list(key, build):
@@ -1421,7 +1422,7 @@ def get_bytexl_id() -> str:
     raise HTTPException(502, f"Could not create a ByteXL id after 3 attempts: {detail}")
 
 
-def svg_to_png(data: bytes, width: int = 1600) -> Optional[bytes]:
+def svg_to_png(data: bytes, width: int = 1200) -> Optional[bytes]:
     """Rasterise an SVG to PNG; None when no rasteriser is installed or it fails."""
     try:
         import resvg_py
@@ -1435,20 +1436,64 @@ def svg_to_png(data: bytes, width: int = 1600) -> Optional[bytes]:
         return None
 
 
+_IMAGE_LOCK = threading.Lock()
+
+
+def _image_cache_file() -> Path:
+    return Path(os.environ.get("SYNC_STATE_DIR") or Path(__file__).parent / "sync_state") / "image_urls.json"
+
+
+def image_cache_get(key: str) -> Optional[str]:
+    """URL of an identical image already uploaded, so a retried sync never repeats finished work."""
+    try:
+        with _IMAGE_LOCK:
+            return json.loads(_image_cache_file().read_text()).get(key)
+    except Exception:
+        return None
+
+
+def image_cache_put(key: str, url: str) -> None:
+    try:
+        with _IMAGE_LOCK:
+            path = _image_cache_file()
+            try:
+                table = json.loads(path.read_text())
+            except Exception:
+                table = {}
+            table[key] = url
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(table))
+    except Exception:
+        pass
+
+
 def upload_to_s3(filename: str, data: bytes, subtype: str) -> str:
     token = get_upload_token()
     if not token:
         raise RuntimeError("BYTEXL_UPLOAD_TOKEN is not configured")
 
     ext = Path(filename).suffix.lower()
+    cache_key = hashlib.sha256(subtype.encode() + b"|" + filename.encode() + b"|" + data).hexdigest()
+    cached = image_cache_get(cache_key)
+    if cached:
+        return cached
     try:
-        resp = requests.post(
-            BYTEXL_UPLOAD_URL,
-            data={"upload_file_type": "content", "upload_file_subtype": subtype},
-            files={"upload_file": (filename, io.BytesIO(data), MIME.get(ext, "application/octet-stream"))},
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=60,
-        )
+        resp = None
+        for attempt in range(4):
+            try:
+                resp = requests.post(
+                    BYTEXL_UPLOAD_URL,
+                    data={"upload_file_type": "content", "upload_file_subtype": subtype},
+                    files={"upload_file": (filename, io.BytesIO(data), MIME.get(ext, "application/octet-stream"))},
+                    headers={"Authorization": f"Bearer {token}"},
+                    timeout=(10, 90),
+                )
+                if resp.status_code < 500 and resp.status_code != 429:
+                    break
+            except (requests.Timeout, requests.ConnectionError):
+                if attempt == 3:
+                    raise
+            time.sleep(1.5 * (attempt + 1))
         resp.raise_for_status()
         result = resp.json()
     except requests.RequestException as exc:
@@ -1469,6 +1514,7 @@ def upload_to_s3(filename: str, data: bytes, subtype: str) -> str:
     if result.get("status") != "success" or not url:
         message = result.get("message") or result.get("error") or "no image URL was returned"
         raise HTTPException(502, f"ByteXL image upload failed: {message}")
+    image_cache_put(cache_key, url)
     return url
 
 
@@ -3147,7 +3193,7 @@ async def convert(file: UploadFile = File(...)):
 
     # Images are independent, so they go up several at a time.
     course_package.tally("images", len(img_files))
-    for img_path, url in course_package.pmap(send_image, img_files):
+    for img_path, url in course_package.pmap(send_image, img_files, course_package.WORKERS):
         if url:
             url_map[normalize_zip_path(img_path)] = url
             stats["uploaded"] += 1
