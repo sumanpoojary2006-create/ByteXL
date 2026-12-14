@@ -301,6 +301,21 @@ mark.pcmark{background:#ffe9a8;border-radius:4px;padding:1px 0;cursor:pointer;co
 }
 @media(max-width:520px){.top .me b{display:none}.top .me{padding:4px}.overall{padding:9px 12px}}
 .qbmode{display:inline-flex;background:#fff;border-radius:14px;padding:4px;gap:4px;box-shadow:0 2px 8px #2a60840f}.qbmode button{box-shadow:none;background:transparent;color:#5f7686;padding:8px 16px}.qbmode button.on{background:linear-gradient(100deg,#169bd6,#8b5fd6);color:#fff}
+
+/* one-page view: the page itself never scrolls; only panes inside it do */
+html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
+#app{height:100vh;height:100dvh;overflow:hidden;grid-template-rows:auto minmax(0,1fr)}
+#app>*{min-width:0;min-height:0}
+.main,.card,.qb,.pr{min-height:0}
+.qb,.pr,.main>.card,.main>.right{overflow:auto}
+@media(max-width:900px){
+ html,body{overflow:hidden!important}
+ #app{height:100vh;height:100dvh}
+ .main{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);overflow:hidden}
+ .boards{grid-template-columns:minmax(0,1fr);overflow:auto}
+ .main>.card,.main>.right{overflow:auto}
+ .pboard{grid-auto-flow:column;grid-auto-columns:minmax(220px,80%);overflow:auto}
+}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>
