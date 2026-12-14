@@ -330,6 +330,7 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
 .wait-t{display:grid}.wait-t b{font-size:15px}.wait-n{color:#5f7686;font-size:12px}
 .wait-bar{grid-column:1/-1;height:6px;border-radius:99px;background:#dde9f2;overflow:hidden}.wait-bar i{display:block;height:100%;width:35%;border-radius:99px;background:linear-gradient(90deg,#169bd6,#8b5fd6);animation:qt 1.4s ease-in-out infinite;transition:width .2s}
 .wait-mini{display:grid;gap:5px;margin:0 0 12px;color:#5f7686;font-size:12px}
+.wgt{margin:14px 0;border:1px solid #e3edf4;border-radius:14px;overflow:hidden;background:#fff}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>
@@ -772,7 +773,13 @@ function dueChip(r){if(!r.due||r.status==='Published')return '';const d=new Date
 function waitChip(r){if(!r.waitingOn)return '';const mine=r.waitingOn===myRole();const days=Math.floor((Date.now()-new Date(r.since))/864e5);return '<span class="'+(mine?'wme':'')+'">'+(mine?'Waiting on you':'Waiting on '+(r.waitingOn==='manager'?'manager':'lead'))+(days>0?' · '+days+'d':'')+'</span>'}
 async function post(path,body,form){const h=await auth();if(!form){h['Content-Type']='application/json'}const r=await fetch(base+path,{method:'POST',headers:h,body:form||JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
 function mdHtml(src){
- const blocks=[];let t=String(src||'').replace(/```(\w*)\n([\s\S]*?)```/g,(m,l,c)=>{blocks.push('<pre><code>'+esc(c)+'</code></pre>');return '\u0000'+(blocks.length-1)+'\u0000'});
+ const widgets=[];
+ src=String(src||'').replace(/(?:<!--\s*widget:[^>]*?-->\s*)?<iframe\b([^>]*?)srcdoc="([^"]*)"([^>]*)>\s*<\/iframe>/g,(m,pre,doc,post)=>{
+  const attrs=pre+' '+post,title=(attrs.match(/title="([^"]*)"/)||[])[1]||'Interactive widget',h=Math.min(1400,Math.max(240,+((attrs.match(/height="(\d+)"/)||[])[1]||600)));
+  /* sandbox without allow-same-origin: the widget runs in its own empty origin and cannot reach the studio page, its login or its data */
+  widgets.push('<div class="wgt"><iframe sandbox="allow-scripts" loading="lazy" title="'+title+'" style="width:100%;height:'+h+'px;border:0;display:block" srcdoc="'+doc+'"></iframe></div>');
+  return '\n\u0001'+(widgets.length-1)+'\u0001\n'});
+ const blocks=[];let t=src.replace(/```(\w*)\n([\s\S]*?)```/g,(m,l,c)=>{blocks.push('<pre><code>'+esc(c)+'</code></pre>');return '\u0000'+(blocks.length-1)+'\u0000'});
  t=esc(t);
  t=t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,(m,a,u)=>u.startsWith('asset:')?'<img alt="'+a+'" data-asset="'+u.slice(6)+'">':/^https?:/.test(u)?'<img alt="'+a+'" src="'+u+'">':'');
  t=t.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/(^|\W)\*([^*\n]+)\*/g,'$1<i>$2</i>');
@@ -783,7 +790,7 @@ function mdHtml(src){
   else if(m=line.match(/^&gt;\s?(.*)/)){if(list){out.push('</'+list+'>');list=null}out.push('<blockquote>'+m[1]+'</blockquote>')}
   else{if(list){out.push('</'+list+'>');list=null}out.push(line.trim()?'<p>'+line+'</p>':'')}}
  if(list)out.push('</'+list+'>');
- return out.join('').replace(/\u0000(\d+)\u0000/g,(m,i)=>blocks[i]).replace(/<p>(<pre>[\s\S]*?<\/pre>)<\/p>/g,'$1');
+ return out.join('').replace(/\u0000(\d+)\u0000/g,(m,i)=>blocks[i]).replace(/<p>(<pre>[\s\S]*?<\/pre>)<\/p>/g,'$1').replace(/(?:<p>)?\u0001(\d+)\u0001(?:<\/p>)?/g,(m,i)=>widgets[i]);
 }
 async function prLoadAssets(root){const imgs=[...root.querySelectorAll('img[data-asset]')];let n=0,bar=null;
  if(imgs.length){bar=document.createElement('div');bar.className='wait-mini';bar.innerHTML='<span>Loading pictures 0 of '+imgs.length+'</span><div class="wait-bar"><i style="width:0%;animation:none"></i></div>';root.prepend(bar)}
