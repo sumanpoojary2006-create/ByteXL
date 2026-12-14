@@ -1,0 +1,113 @@
+import io
+import sys
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import package_review as pr
+import review_store
+import studio
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from openpyxl import Workbook
+
+USERS = {"lead": {"email": "lead@x.test", "name": "Lead", "role": "author"},
+         "other": {"email": "other@x.test", "name": "Other", "role": "author"},
+         "boss": {"email": "boss@x.test", "name": "Boss", "role": "reviewer"}}
+
+
+def workbook(title="Q1"):
+    wb = Workbook(); s = wb.active; s.title = "MCQs"
+    s.append(["title", "description", "difficulty", "subjects", "topics", "subTopics", "option1", "option2", "option3", "option4", "answer"])
+    s.append([title, "Pick ![fig](images/a.png)", "easy", "s", "t", "u", "a", "b", "c", "d", 2])
+    out = io.BytesIO(); wb.save(out); return out.getvalue()
+
+
+def question_zip(title="Q1"):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("pack/questions.xlsx", workbook(title)); z.writestr("pack/images/a.png", b"\x89PNG")
+    return out.getvalue()
+
+
+def make():
+    review_store.use(review_store.LocalStore(Path(__import__("tempfile").mkdtemp())))
+    pr._records["data"] = None; pr._items_cache.clear()
+    app = FastAPI(); app.include_router(pr.router)
+    who = {"u": USERS["lead"]}
+    app.dependency_overrides[studio.who] = lambda: who["u"]
+    return TestClient(app), who
+
+
+def test_full_review_cycle_with_store_and_gate():
+    c, who = make()
+    r = c.post("/studio/api/packages", files={"file": ("pack.zip", question_zip(), "application/zip")}, data={"title": "Bank A"})
+    assert r.status_code == 201 and r.json()["kind"] == "questions" and r.json()["status"] == "Awaiting review"
+    pid = r.json()["id"]
+    # another lead cannot see it; the manager can
+    who["u"] = USERS["other"]; assert c.get(f"/studio/api/packages/{pid}").status_code == 404
+    assert c.get("/studio/api/packages").json() == []
+    who["u"] = USERS["boss"]
+    assert len(c.get("/studio/api/packages").json()) == 1
+    items = c.get(f"/studio/api/packages/{pid}/items").json()["items"]
+    assert items[0]["type"] == "mcq" and "asset:images/a.png" in items[0]["markdown"]
+    assert c.get(f"/studio/api/packages/{pid}/asset", params={"path": "images/a.png"}).content == b"\x89PNG"
+    # nothing can be published before approval
+    who["u"] = USERS["lead"]
+    assert c.get(f"/studio/api/packages/{pid}/file", params={"publish": "true"}).status_code == 409
+    who["u"] = USERS["boss"]
+    cm = c.post(f"/studio/api/packages/{pid}/comments", json={"text": "Fix option b", "item": items[0]["key"]}).json()
+    assert c.post(f"/studio/api/packages/{pid}/decision", json={"action": "approve"}).status_code == 409   # open comment
+    assert c.post(f"/studio/api/packages/{pid}/decision", json={"action": "request_changes", "text": "see comment"}).json()["status"] == "Changes requested"
+    # lead replies, closes, sends version 2
+    who["u"] = USERS["lead"]
+    assert c.post(f"/studio/api/packages/{pid}/comments", json={"text": "Done", "parent": cm["id"]}).status_code == 201
+    assert c.post(f"/studio/api/packages/{pid}/comments/{cm['id']}/done", json={"done": True}).json()["done"] is True
+    v2 = c.post(f"/studio/api/packages/{pid}/versions", files={"file": ("pack.zip", question_zip("Q1 fixed"), "application/zip")}, data={"note": "fixed"})
+    assert v2.json()["version"] == 2 and v2.json()["status"] == "Awaiting review"
+    who["u"] = USERS["boss"]
+    assert c.post(f"/studio/api/packages/{pid}/decision", json={"action": "approve"}).json()["status"] == "Approved"
+    who["u"] = USERS["lead"]
+    got = c.get(f"/studio/api/packages/{pid}/file", params={"publish": "true"})
+    assert got.status_code == 200 and got.content == question_zip("Q1 fixed")
+    assert c.get(f"/studio/api/packages/{pid}/file", params={"publish": "true", "version": 1}).status_code == 409
+    assert c.post(f"/studio/api/packages/{pid}/published").json()["status"] == "Published"
+    # records survive a restart because they are in the store
+    pr._records["data"] = None
+    assert c.get(f"/studio/api/packages/{pid}").json()["status"] == "Published"
+
+
+def test_manager_cannot_submit_and_bad_files_are_rejected():
+    c, who = make()
+    who["u"] = USERS["boss"]
+    assert c.post("/studio/api/packages", files={"file": ("a.zip", question_zip(), "application/zip")}).status_code == 403
+    who["u"] = USERS["lead"]
+    assert c.post("/studio/api/packages", files={"file": ("a.zip", b"nope", "application/zip")}).status_code == 400
+
+
+def test_github_store_talks_to_the_contents_api():
+    import base64
+    files = {}
+
+    class Resp:
+        def __init__(self, code, body=None, content=b""):
+            self.status_code, self._b, self.content, self.text = code, body or {}, content, ""
+        def json(self): return self._b
+
+    class Http:
+        headers = {}
+        def request(self, method, url, **kw):
+            path = url.split("/contents/")[-1]
+            if "/git/trees/" in url:
+                return Resp(200, {"tree": [{"type": "blob", "path": p} for p in files]})
+            if method == "GET":
+                if path not in files: return Resp(404)
+                return Resp(200, {"sha": "s" + str(len(files[path]))}, files[path])
+            files[path] = base64.b64decode(kw["json"]["content"])
+            return Resp(201)
+
+    g = review_store.GitHubStore("o/r", "t")
+    g.http = Http()
+    g.put("meta/a.json", b"{}", "m")
+    assert g.get("meta/a.json") == b"{}" and g.get("meta/none") is None
+    assert g.list("meta/") == ["meta/a.json"]

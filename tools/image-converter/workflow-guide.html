@@ -28,6 +28,14 @@ code{background:#eef3f7;border-radius:6px;padding:1px 6px;font-size:13px}
 <tr><td><code>courseTitle</code></td><td>Identifies the course and its reading series. Keep it the same on every upload.</td></tr>
 <tr><td><code>testPrefix</code></td><td>Starts the names of Set 1 tests: <code>Prefix - Quiz - Topic</code> or <code>Prefix - Lab - Topic</code>.</td></tr>
 <tr><td><code>buildCourse</code></td><td>TRUE builds or updates the course page. Leave FALSE while readings or tests are unfinished.</td></tr></table></div>
+<h2>Review before publishing</h2><div class="card"><table>
+<tr><th>Step</th><th>What happens</th></tr>
+<tr><td><b>1. Send</b></td><td>In Reviews, a content lead presses Send for review and chooses a course ZIP, a question .xlsx or a question ZIP. It is stored privately. Nothing goes to ByteXL.</td></tr>
+<tr><td><b>2. Review</b></td><td>The manager opens the package and reads each lesson, question or test as it will look. Comments go on one item or on the whole package.</td></tr>
+<tr><td><b>3. Request changes</b></td><td>The lead sees every comment, replies, marks each one done, and sends a new version. Earlier versions and their comments stay available.</td></tr>
+<tr><td><b>4. Approve</b></td><td>The manager approves a specific version once every comment is resolved. Approval is for that version only; a newer version needs a new approval.</td></tr>
+<tr><td><b>5. Publish</b></td><td>The lead presses Publish on the approved package. It loads into Course sync or Question bank exactly as approved, and the lead uploads it as usual. The package then shows Published.</td></tr>
+<tr><td><b>Storage</b></td><td>Packages and comments are kept in a private GitHub repository, so they survive restarts and keep a history.</td></tr></table></div>
 <h2>Question bank</h2><div class="card"><table>
 <tr><th>Topic</th><th>How it works</th></tr>
 <tr><td><b>What it is</b></td><td>Switch to Question bank at the top. It uploads MCQs and coding questions on their own, not linked to any course. Add them to tests or courses later.</td></tr>

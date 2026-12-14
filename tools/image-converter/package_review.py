@@ -1,0 +1,376 @@
+"""Review a package (course ZIP or question workbook) before anything is published to ByteXL.
+
+A content lead sends a package. The manager reads it here, comments on individual lessons or questions, and
+either requests changes or approves a specific version. Only then can the lead publish exactly that version.
+Packages and records are kept in review_store (a private GitHub repository, or a local folder when testing).
+"""
+import hashlib
+import io
+import json
+import posixpath
+import re
+import threading
+import uuid
+import zipfile
+from datetime import datetime, timezone
+from pathlib import PurePosixPath
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from pydantic import BaseModel, Field
+
+import review_store
+import studio
+
+router = APIRouter(prefix="/studio/api/packages")
+MAX_BYTES = 50_000_000
+OPEN, CHANGES, APPROVED, PUBLISHED = "Awaiting review", "Changes requested", "Approved", "Published"
+_records = {"data": None}
+_lock = threading.RLock()
+_items_cache = {}
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def records():
+    with _lock:
+        if _records["data"] is None:
+            found = {}
+            for path in review_store.store().list("meta/"):
+                raw = review_store.store().get(path)
+                if raw:
+                    r = json.loads(raw)
+                    found[r["id"]] = r
+            _records["data"] = found
+        return _records["data"]
+
+
+def save(r, message):
+    review_store.store().put(f"meta/{r['id']}.json", json.dumps(r, indent=1).encode(), message)
+    records()[r["id"]] = r
+
+
+def is_manager(user):
+    return user["role"] == "reviewer"
+
+
+def get(review_id, user):
+    r = records().get(review_id)
+    if not r or (not is_manager(user) and r["ownerEmail"] != user["email"]):
+        raise HTTPException(404, "Package not found.")
+    return r
+
+
+def row(r):
+    open_count = len([c for c in r["comments"] if not c.get("parent") and not c["done"] and c["version"] == r["version"]])
+    return dict(id=r["id"], title=r["title"], kind=r["kind"], status=r["status"], version=r["version"], owner=r["ownerName"],
+                ownerEmail=r["ownerEmail"], updated=r["updated"], summary=r["versions"][-1]["summary"], openComments=open_count,
+                approvedVersion=r.get("approvedVersion"))
+
+
+# ----------------------------------------------------------------------------- reading a package
+
+def detect(raw):
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            names = z.namelist()
+    except zipfile.BadZipFile:
+        raise HTTPException(400, "That file cannot be opened. Send a .zip or an .xlsx.")
+    if "[Content_Types].xml" in names:
+        return "questions"
+    if any(n.lower().endswith(".xlsx") and n.count("/") == 0 and "course" in n.lower() for n in names):
+        return "course"
+    return "questions"
+
+
+def md_assets(markdown, base):
+    """Relative image links become asset:<path> so the page can fetch them from the package."""
+    def swap(m):
+        ref = (m.group(2) or "").strip()
+        if not ref or re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:|//", ref):
+            return m.group(0)
+        path = posixpath.normpath(str(PurePosixPath(base) / ref.split("#")[0].split("?")[0]))
+        return m.group(1) + "asset:" + path + m.group(3)
+    return re.sub(r"(!\[[^\]]*\]\()([^)\s]+)(\))", swap, markdown)
+
+
+def build_items(kind, raw):
+    """(summary, items) for a package. Items are what the manager reads and comments on."""
+    items = []
+    if kind == "course":
+        import course_package
+        manifest, files, _tax, questions, tests, _raw = course_package.load(raw)
+        by_path = {f["path"]: f for f in files}
+        for s in manifest.get("sections", []):
+            group = " › ".join(x for x in (s.get("unit"), s.get("chapter"), s.get("readingSection")) if x)
+            for lesson in s["lessons"]:
+                f = by_path.get(lesson["path"])
+                items.append(dict(key="reading:" + lesson["path"], group=group or "Readings", title=lesson["title"], type="reading",
+                                  markdown=md_assets(f["markdown"], str(PurePosixPath(lesson["path"]).parent)) if f else "", missing=f is None))
+        for q in questions:
+            items.append(question_item(q, "Questions"))
+        for t in tests:
+            items.append(dict(key="test:" + t["title"], group="Tests", title=t["title"], type="test", questions=t["questions"], minutes=t.get("minutes"), destination="Course" if t.get("set") == 1 else "Assessment"))
+        summary = dict(readings=len(files), questions=len(questions), tests=len(tests), title=manifest.get("title", ""))
+    else:
+        questions, report = _loose_questions(raw)
+        for q in questions:
+            items.append(question_item(q, "MCQs" if q["type"] == "multipleChoice" else "Coding"))
+        summary = dict(questions=len(questions), mcq=len([q for q in questions if q["type"] == "multipleChoice"]),
+                       coding=len([q for q in questions if q["type"] == "coding"]), problems=len([r for r in report if r["problems"]]))
+    return summary, items
+
+
+def _loose_questions(raw):
+    """Parsed without the ByteXL taxonomy: reviewing needs no connection to ByteXL. The upload step checks the taxonomy."""
+    import course_workbook, question_bank
+    from openpyxl import load_workbook
+    raw, _ = question_bank.unpack(raw)
+    book = load_workbook(io.BytesIO(raw), read_only=True)
+    out, report = [], []
+    for name, kind, _label in question_bank.SHEETS:
+        if name in book.sheetnames:
+            for n, rowv in question_bank.sheet_rows(book, name):
+                try:
+                    out.append(course_workbook.question(rowv, kind))
+                    report.append(dict(problems=[]))
+                except (ValueError, TypeError) as exc:
+                    report.append(dict(problems=[str(exc)]))
+    return out, report
+
+
+def question_item(q, group):
+    base = dict(key="question:" + q["title"], group=group, title=q["title"], difficulty=q.get("difficulty"), score=q.get("score"),
+                markdown=md_assets(q.get("description", ""), ""), explanation=q.get("explanation", ""),
+                taxonomy=" › ".join([", ".join(q.get("subjects", [])), ", ".join(q.get("topics", [])), ", ".join(q.get("subTopics", []))]))
+    if q["type"] == "multipleChoice":
+        o = q["multipleChoiceOptions"]
+        return dict(base, type="mcq", options=o["options"], answer=o["answer"][0])
+    c = q["codeOptions"]
+    return dict(base, type="coding", languages=c["supportedLanguages"],
+                cases=[dict(input=t["input"], output=t["output"], visibility=t["visibility"]) for t in c["testCases"]],
+                solutions={k: v for k, v in c["codeSolutions"].items() if v})
+
+
+def items_for(r, version):
+    key = (r["id"], version)
+    if key not in _items_cache:
+        raw = review_store.store().get(file_path(r, version))
+        if raw is None:
+            raise HTTPException(404, "That version's file is missing from the store.")
+        try:
+            _items_cache[key] = build_items(r["kind"], raw)
+        except (ValueError, KeyError) as exc:
+            raise HTTPException(400, f"The package could not be read: {exc}")
+    return _items_cache[key]
+
+
+def file_path(r, version):
+    v = next((v for v in r["versions"] if v["number"] == version), None)
+    if not v:
+        raise HTTPException(404, "No such version.")
+    return f"files/{r['id']}/v{version}/{v['filename']}"
+
+
+def add_version(r, user, raw, filename):
+    version = len(r["versions"]) + 1
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", filename or "package")[:80] or "package"
+    kind = detect(raw)
+    if r["kind"] and kind != r["kind"]:
+        raise HTTPException(400, f"This review is for a {r['kind']} package; the new file looks like a {kind} package.")
+    try:
+        summary, _ = build_items(kind, raw)
+    except (ValueError, KeyError, zipfile.BadZipFile) as exc:
+        raise HTTPException(400, f"The package could not be read: {exc}")
+    entry = dict(number=version, at=now(), filename=safe, size=len(raw), sha256=hashlib.sha256(raw).hexdigest(), summary=summary, by=user["name"])
+    review_store.store().put(f"files/{r['id']}/v{version}/{safe}", raw, f"{r['title']}: version {version}")
+    r["versions"].append(entry)
+    r["version"] = version
+    r["kind"] = kind
+    r["updated"] = entry["at"]
+    return entry
+
+
+def history(r, user, action, text=""):
+    r["history"].append(dict(at=now(), by=user["name"], role=user["role"], action=action, text=text))
+
+
+# ----------------------------------------------------------------------------- endpoints
+
+@router.get("")
+def listing(user=Depends(studio.who)):
+    with _lock:
+        rows = [row(r) for r in records().values() if is_manager(user) or r["ownerEmail"] == user["email"]]
+    return sorted(rows, key=lambda x: x["updated"], reverse=True)
+
+
+@router.post("", status_code=201)
+async def submit(file: UploadFile = File(...), title: str = Form(""), user=Depends(studio.who)):
+    if is_manager(user):
+        raise HTTPException(403, "Only content leads send packages for review.")
+    raw = await file.read()
+    if len(raw) > MAX_BYTES:
+        raise HTTPException(400, "Packages up to 50 MB can be reviewed.")
+    with _lock:
+        r = dict(id=uuid.uuid4().hex[:12], title="", kind="", status=OPEN, version=0, versions=[], comments=[], history=[],
+                 ownerEmail=user["email"], ownerName=user["name"], updated=now())
+        entry = add_version(r, user, raw, file.filename)
+        r["title"] = (title.strip() or entry["summary"].get("title") or re.sub(r"\.(zip|xlsx)$", "", file.filename or "Package", flags=re.I))[:140]
+        history(r, user, "Sent for review", f"Version 1 · {r['kind']}")
+        save(r, f"New review: {r['title']}")
+    return row(r)
+
+
+@router.get("/{review_id}")
+def detail(review_id: str, user=Depends(studio.who)):
+    r = get(review_id, user)
+    return dict(r, row=row(r))
+
+
+@router.get("/{review_id}/items")
+def items(review_id: str, version: int = 0, user=Depends(studio.who)):
+    r = get(review_id, user)
+    return dict(zip(("summary", "items"), items_for(r, version or r["version"])))
+
+
+@router.get("/{review_id}/asset")
+def asset(review_id: str, path: str, version: int = 0, user=Depends(studio.who)):
+    r = get(review_id, user)
+    raw = review_store.store().get(file_path(r, version or r["version"]))
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            names = z.namelist()
+            hit = path if path in names else next((n for n in names if n.lower().endswith("/" + path.lower())), None)
+            data = z.read(hit)
+    except (KeyError, zipfile.BadZipFile):
+        raise HTTPException(404, "Image not found.")
+    kind = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}.get(path.rsplit(".", 1)[-1].lower())
+    if not kind:
+        raise HTTPException(415, "Only picture files are served.")
+    return Response(data, media_type=kind, headers={"Cache-Control": "private, max-age=300", "Content-Security-Policy": "default-src 'none'"})
+
+
+@router.get("/{review_id}/file")
+def download(review_id: str, version: int = 0, publish: bool = False, user=Depends(studio.who)):
+    r = get(review_id, user)
+    number = version or r["version"]
+    if publish:
+        if r["ownerEmail"] != user["email"]:
+            raise HTTPException(403, "Only the content lead who sent this can publish it.")
+        if r["status"] not in (APPROVED, PUBLISHED) or number != r.get("approvedVersion"):
+            raise HTTPException(409, "Only the version the manager approved can be published.")
+    raw = review_store.store().get(file_path(r, number))
+    if raw is None:
+        raise HTTPException(404, "File missing from the store.")
+    v = next(v for v in r["versions"] if v["number"] == number)
+    if hashlib.sha256(raw).hexdigest() != v["sha256"]:
+        raise HTTPException(409, "The stored file does not match what was sent. Send it again.")
+    return Response(raw, media_type="application/octet-stream", headers={"Content-Disposition": f'attachment; filename="{v["filename"]}"'})
+
+
+@router.post("/{review_id}/versions")
+async def new_version(review_id: str, file: UploadFile = File(...), note: str = Form(""), user=Depends(studio.who)):
+    raw = await file.read()
+    if len(raw) > MAX_BYTES:
+        raise HTTPException(400, "Packages up to 50 MB can be reviewed.")
+    with _lock:
+        r = get(review_id, user)
+        if is_manager(user) or r["ownerEmail"] != user["email"]:
+            raise HTTPException(403, "Only the content lead who sent this can send a new version.")
+        if r["status"] == PUBLISHED:
+            raise HTTPException(409, "This package is already published.")
+        add_version(r, user, raw, file.filename)
+        r["status"] = OPEN
+        r.pop("approvedVersion", None)
+        history(r, user, "Sent for review", f"Version {r['version']}" + (": " + note.strip() if note.strip() else ""))
+        save(r, f"{r['title']}: version {r['version']} sent for review")
+    return row(r)
+
+
+class NewComment(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    item: str = Field(default="", max_length=400)
+    version: int = 0
+    parent: str = ""
+    quote: str = Field(default="", max_length=600)
+
+
+@router.post("/{review_id}/comments", status_code=201)
+def comment(review_id: str, payload: NewComment, user=Depends(studio.who)):
+    with _lock:
+        r = get(review_id, user)
+        if r["status"] == PUBLISHED:
+            raise HTTPException(409, "This package is already published.")
+        parent = next((c for c in r["comments"] if c["id"] == payload.parent), None) if payload.parent else None
+        if payload.parent and not parent:
+            raise HTTPException(404, "That comment no longer exists.")
+        c = dict(id=uuid.uuid4().hex[:10], item=parent["item"] if parent else payload.item, version=parent["version"] if parent else (payload.version or r["version"]),
+                 parent=payload.parent, by=user["name"], email=user["email"], role=user["role"], text=payload.text.strip(), quote=payload.quote.strip(),
+                 at=now(), done=False)
+        r["comments"].append(c)
+        save(r, f"{r['title']}: comment")
+    return c
+
+
+class Done(BaseModel):
+    done: bool = True
+
+
+@router.post("/{review_id}/comments/{comment_id}/done")
+def mark_done(review_id: str, comment_id: str, payload: Done, user=Depends(studio.who)):
+    """The lead marks a requested change done; the manager resolves it. Either way the thread closes."""
+    with _lock:
+        r = get(review_id, user)
+        c = next((c for c in r["comments"] if c["id"] == comment_id and not c.get("parent")), None)
+        if not c:
+            raise HTTPException(404, "Comment not found.")
+        c["done"] = payload.done
+        c["doneBy"] = user["name"] if payload.done else ""
+        save(r, f"{r['title']}: comment {'closed' if payload.done else 'reopened'}")
+    return c
+
+
+class Decision(BaseModel):
+    action: str = Field(pattern="^(approve|request_changes)$")
+    text: str = Field(default="", max_length=4000)
+
+
+@router.post("/{review_id}/decision")
+def decide(review_id: str, payload: Decision, user=Depends(studio.who)):
+    if not is_manager(user):
+        raise HTTPException(403, "Only the manager can approve or request changes.")
+    with _lock:
+        r = get(review_id, user)
+        if r["status"] not in (OPEN,):
+            raise HTTPException(409, "This package is not waiting for a decision.")
+        open_comments = [c for c in r["comments"] if not c.get("parent") and not c["done"] and c["version"] == r["version"]]
+        if payload.action == "approve":
+            if open_comments:
+                raise HTTPException(409, f"{len(open_comments)} comment(s) are still open. Resolve them first.")
+            r["status"], r["approvedVersion"] = APPROVED, r["version"]
+            r["approvedSha256"] = r["versions"][-1]["sha256"]
+            history(r, user, "Approved", payload.text.strip() or f"Version {r['version']}")
+        else:
+            if not open_comments and not payload.text.strip():
+                raise HTTPException(400, "Add a comment or a note saying what needs to change.")
+            r["status"] = CHANGES
+            history(r, user, "Requested changes", payload.text.strip())
+        r["updated"] = now()
+        save(r, f"{r['title']}: {r['status']}")
+    return row(r)
+
+
+@router.post("/{review_id}/published")
+def published(review_id: str, user=Depends(studio.who)):
+    with _lock:
+        r = get(review_id, user)
+        if r["ownerEmail"] != user["email"]:
+            raise HTTPException(403, "Only the content lead who sent this can publish it.")
+        if r["status"] != APPROVED:
+            raise HTTPException(409, "Only an approved package can be published.")
+        r["status"] = PUBLISHED
+        r["updated"] = now()
+        history(r, user, "Published to ByteXL", f"Version {r['approvedVersion']}")
+        save(r, f"{r['title']}: published")
+    return row(r)

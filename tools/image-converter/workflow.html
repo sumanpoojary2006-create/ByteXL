@@ -212,13 +212,35 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
 .qb .actions .go{flex:1;min-width:220px}
 .qb .drop{flex:none;height:auto;flex-direction:row}.qb .drop svg{display:none}
 .main.bank{grid-template-columns:minmax(0,1fr)}.main.bank .right{display:none}
+.pr{display:flex;flex-direction:column;padding:18px 20px;gap:14px;overflow:auto}.pr[hidden]{display:none!important}.pr h1.t{margin:0;font-size:22px;letter-spacing:-.5px}
+.pr .ghost{background:#fff;border:1px solid #cfe0ec;color:#176fae;box-shadow:none;padding:8px 14px;border-radius:12px;font-weight:600;cursor:pointer;font-size:14px}.pr .ghost:hover{background:#eef6fc}
+.prgrid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px;min-height:0}
+#prList{display:flex;flex-direction:column;gap:8px}
+.pitem{border:1px solid #e3edf4;border-radius:14px;padding:10px 12px;cursor:pointer;background:#fff;display:grid;gap:4px}.pitem:hover{border-color:#9ccbe8}.pitem.on{border-color:#169bd6;box-shadow:0 0 0 3px #159bd620}
+.pitem b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pitem small{color:#7d92a1;font-size:12px}
+.chip2{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:700;width:max-content}
+.c-await{background:#fff0d9;color:#9a5a00}.c-chg{background:#fde1d9;color:#a2402b}.c-ok{background:#dff3ea;color:#21735a}.c-pub{background:#e3e9ff;color:#3948a8}.c-kind{background:#eceff2;color:#5c6f7c}
+.phead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.phead h2{margin:0;font-size:19px}
+.pbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;background:#f4f8fb;border-radius:14px;padding:12px 14px}
+.pbar textarea{flex:1;min-width:220px;border:1px solid #cfe0ec;border-radius:10px;padding:8px 10px;font:13px -apple-system,sans-serif;resize:vertical}
+.pbar button,.pr .btn{border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer;color:#fff;background:#176fae}.pbar .ok{background:#2bb583}.pbar .warn{background:#d9573b}
+.pbody{display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;margin-top:10px}
+.pnav{max-height:560px;overflow:auto;display:flex;flex-direction:column;gap:2px}.pnav .g{font-size:11px;font-weight:700;color:#7d92a1;margin:10px 4px 4px;text-transform:uppercase}
+.pnav a{display:flex;justify-content:space-between;gap:6px;padding:6px 10px;border-radius:9px;font-size:13px;color:#33495a;cursor:pointer}.pnav a:hover{background:#eef6fc}.pnav a.on{background:#dff0fb;color:#176fae;font-weight:600}
+.pnav a i{font-style:normal;background:#f0a93b;color:#fff;border-radius:99px;padding:0 7px;font-size:11px;font-weight:700}
+.pview{background:#fff;border:1px solid #e3edf4;border-radius:16px;padding:18px 22px;line-height:1.65;overflow-wrap:anywhere}.pview h1,.pview h2,.pview h3{margin:.9em 0 .4em}.pview pre{background:#f4f8fb;border-radius:10px;padding:12px;overflow:auto;font-size:12.5px}.pview code{background:#eef3f7;border-radius:5px;padding:1px 5px}.pview pre code{background:none;padding:0}.pview img{max-width:100%;border-radius:10px}
+.popt{border:1px solid #e3edf4;border-radius:10px;padding:8px 12px;margin:6px 0}.popt.right{background:#e4f6ee;border-color:#9fd9c0}
+.pcm{margin-top:14px;display:grid;gap:8px}.pc{border:1px solid #e3edf4;border-radius:12px;padding:10px 12px;font-size:13px;background:#fbfdff}.pc.done{opacity:.6}.pc.rep{margin-left:22px;background:#f7fafc}.pc .q{border-left:3px solid #f0a93b;padding-left:8px;color:#6f8594;margin:4px 0;font-style:italic}.pc small{color:#7d92a1}
+.pcm form{display:flex;gap:8px}.pcm input{flex:1;border:1px solid #cfe0ec;border-radius:10px;padding:8px 10px;font:13px -apple-system,sans-serif}
+.phist{font-size:12px;color:#7d92a1;display:grid;gap:3px;margin-top:6px}
+@media(max-width:900px){.prgrid,.pbody{grid-template-columns:1fr}}
 .qbmode{display:inline-flex;background:#fff;border-radius:14px;padding:4px;gap:4px;box-shadow:0 2px 8px #2a60840f}.qbmode button{box-shadow:none;background:transparent;color:#5f7686;padding:8px 16px}.qbmode button.on{background:linear-gradient(100deg,#169bd6,#8b5fd6);color:#fff}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>
  <div id="authMount"></div><div id="authError" hidden></div></div></div>
 <div id="app" hidden>
- <div class="top"><span class="logo">byte<span>XL</span></span><div class="qbmode" role="tablist" aria-label="Section"><button id="modeSync" class="on" role="tab">Course sync</button><button id="modeBank" role="tab">Question bank</button></div><span class="sp"></span>
+ <div class="top"><span class="logo">byte<span>XL</span></span><div class="qbmode" role="tablist" aria-label="Section"><button id="modeSync" class="on" role="tab">Course sync</button><button id="modeBank" role="tab">Question bank</button><button id="modeReview" role="tab">Reviews</button></div><span class="sp"></span>
   <div class="me"><span class="av" id="avatar"></span><b id="meName"></b></div>
   <button class="overall" id="overallBtn">◔ Overall</button>
   <a class="icon" href="/workflow/guide" target="_blank" rel="noopener" title="How it works" aria-label="How it works">?</a>
@@ -253,6 +275,10 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
    <div class="actions"><button class="go" id="qbRun" disabled>Upload</button><label class="opt"><input type="checkbox" id="qbUpdate"> Update existing</label></div>
   </div>
  </section>
+  <section class="card pr" id="prv" hidden aria-label="Reviews">
+   <div class="qbh"><h1 class="t">Reviews</h1><label class="ghost" id="prSend" hidden>Send for review<input id="prFile" type="file" accept=".zip,.xlsx" hidden></label></div>
+   <div class="prgrid"><aside id="prList"></aside><div id="prMain"></div></div>
+  </section>
   <div class="right">
    <div class="tiles" id="tiles">
     <div class="tile t-q skel" data-k="questions"><div class="l"><span>Questions</span><span class="rank" id="rankQ" hidden></span></div><div class="v">0</div><div class="s" id="subQ">&nbsp;</div></div>
@@ -517,6 +543,7 @@ function saveLog(){const url=URL.createObjectURL(new Blob([log.join('\n')],{type
 el('celebrationLog').onclick=saveLog;
 
 function showCompletion(data){
+ pubDone();
  const list=data.report||[],rows=[];
  for(const[key,label]of STAGES){const sub=list.filter(i=>i.stage===key);if(!sub.length)continue;const c=counts(sub),parts=[];
   if(c.created)parts.push(c.created+' added');if(c.updated)parts.push(c.updated+' updated');if(c.skipped)parts.push(c.skipped+' unchanged');
@@ -630,13 +657,95 @@ el('qbRun').onclick=async()=>{
   let h=qbStepperDone(result)+'<div class="'+(result.failed?'err-box':'ok-box')+'">'+(result.failed?result.failed+' failed. ':'')+esc(parts.join(' · '))+'</div>';
   if(result.problems.length)h+='<div class="list">'+result.problems.map(p=>'<div class="row err"><b>'+esc(p.title)+'</b><span class="tag t-err">Failed</span><div class="why">'+esc(p.reason)+'</div></div>').join('')+'</div>';
   box.innerHTML=h;qbChecked=null;el('qbFile').value='';el('qbDropTitle').textContent='Drop an .xlsx or .zip here';el('qbDropMeta').textContent='or click to choose one';
-  qaLoad(true);
+  if(!result.failed)pubDone();qaLoad(true);
  }else{box.insertAdjacentHTML('beforeend','<div class="err-box">'+esc(failure||'The upload stopped.')+'</div>');const cur=document.querySelector('#qbSteps .active');if(cur)qbStage(cur.dataset.s,'fail')}
  qbSync();
 };
 function qbStepperDone(r){return '<div class="qsteps">'+QSTEPS.map(s=>'<div class="qs '+(s[0]==='upload'&&r.failed?'fail':'done')+'"><span class="dot">'+(s[0]==='upload'&&r.failed?'!':'✓')+'</span>'+s[1]+'</div>').join('')+'</div>'}
 
-function setMode(m){const bank=m==="bank";el("qbank").hidden=!bank;document.querySelector(".card.sync").hidden=bank;document.querySelector(".main").classList.toggle("bank",bank);if(bank&&!qaLoaded)qaLoad();el("modeSync").classList.toggle("on",!bank);el("modeBank").classList.toggle("on",bank)}
-el("modeSync").onclick=()=>setMode("sync");el("modeBank").onclick=()=>setMode("bank");
+/* ---------- reviews ---------- */
+const PRST={'Awaiting review':'c-await','Changes requested':'c-chg','Approved':'c-ok','Published':'c-pub'};
+let prRows=[],prCur=null,prData=null,prItems=null,prSel='',prVer=0,pubPkg=null;
+const isMgr=()=>user&&user.role==='reviewer';
+async function post(path,body,form){const h=await auth();if(!form){h['Content-Type']='application/json'}const r=await fetch(base+path,{method:'POST',headers:h,body:form||JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
+function mdHtml(src){
+ const blocks=[];let t=String(src||'').replace(/```(\w*)\n([\s\S]*?)```/g,(m,l,c)=>{blocks.push('<pre><code>'+esc(c)+'</code></pre>');return '\u0000'+(blocks.length-1)+'\u0000'});
+ t=esc(t);
+ t=t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,(m,a,u)=>u.startsWith('asset:')?'<img alt="'+a+'" data-asset="'+u.slice(6)+'">':/^https?:/.test(u)?'<img alt="'+a+'" src="'+u+'">':'');
+ t=t.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/(^|\W)\*([^*\n]+)\*/g,'$1<i>$2</i>');
+ const out=[];let list=null;
+ for(const line of t.split('\n')){let m;
+  if(m=line.match(/^(#{1,4})\s+(.*)/)){if(list){out.push('</'+list+'>');list=null}out.push('<h'+m[1].length+'>'+m[2]+'</h'+m[1].length+'>')}
+  else if(m=line.match(/^\s*([-*]|\d+\.)\s+(.*)/)){const tag=/\d/.test(m[1])?'ol':'ul';if(list!==tag){if(list)out.push('</'+list+'>');out.push('<'+tag+'>');list=tag}out.push('<li>'+m[2]+'</li>')}
+  else{if(list){out.push('</'+list+'>');list=null}out.push(line.trim()?'<p>'+line+'</p>':'')}}
+ if(list)out.push('</'+list+'>');
+ return out.join('').replace(/\u0000(\d+)\u0000/g,(m,i)=>blocks[i]).replace(/<p>(<pre>[\s\S]*?<\/pre>)<\/p>/g,'$1');
+}
+async function prLoadAssets(root){for(const img of root.querySelectorAll('img[data-asset]')){try{const r=await fetch(base+'/studio/api/packages/'+prCur+'/asset?version='+prVer+'&path='+encodeURIComponent(img.dataset.asset),{headers:await auth()});if(r.ok)img.src=URL.createObjectURL(await r.blob())}catch(e){}}}
+async function prRefresh(){
+ try{prRows=await api('/studio/api/packages')}catch(e){el('prList').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
+ el('prSend').hidden=isMgr();
+ el('prList').innerHTML=prRows.length?prRows.map(r=>'<div class="pitem'+(r.id===prCur?' on':'')+'" data-id="'+r.id+'"><b title="'+esc(r.title)+'">'+esc(r.title)+'</b><span><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span> <span class="chip2 c-kind">'+(r.kind==='course'?'Course':'Questions')+' · v'+r.version+'</span></span><small>'+(isMgr()?esc(r.owner)+' · ':'')+(r.openComments?r.openComments+' open · ':'')+new Date(r.updated).toLocaleDateString()+'</small></div>').join(''):'<div class="hintx">No packages yet.</div>';
+ el('prList').querySelectorAll('.pitem').forEach(n=>n.onclick=()=>prOpen(n.dataset.id));
+ if(!prCur&&prRows[0])prOpen(prRows[0].id);else if(prCur)prDetail(false)
+}
+async function prOpen(id){prCur=id;prSel='';prVer=0;prItems=null;await prDetail(true);el('prList').querySelectorAll('.pitem').forEach(n=>n.classList.toggle('on',n.dataset.id===id))}
+async function prDetail(reload){
+ if(!prCur)return;try{prData=await api('/studio/api/packages/'+prCur);if(!prVer||prVer>prData.version)prVer=prData.version;if(reload||!prItems||prItems.ver!==prVer)prItems=Object.assign(await api('/studio/api/packages/'+prCur+'/items?version='+prVer),{ver:prVer})}catch(e){el('prMain').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
+ prRender();
+}
+function prRender(){
+ const r=prData,items=prItems.items,mgr=isMgr(),open=r.comments.filter(c=>!c.parent&&!c.done&&c.version===r.version).length;
+ if(!prSel||(prSel!=='_overall'&&!items.some(i=>i.key===prSel)))prSel=items[0]?items[0].key:'_overall';
+ const count=k=>r.comments.filter(c=>!c.parent&&!c.done&&c.version===prVer&&c.item===k).length;
+ let nav='<a data-k="_overall" class="'+(prSel==='_overall'?'on':'')+'">Overall'+(count('')?'<i>'+count('')+'</i>':'')+'</a>',last=null;
+ for(const i of items){if(i.group!==last){last=i.group;nav+='<div class="g">'+esc(i.group)+'</div>'}nav+='<a data-k="'+esc(i.key)+'" class="'+(i.key===prSel?'on':'')+'"><span>'+esc(i.title)+'</span>'+(count(i.key)?'<i>'+count(i.key)+'</i>':'')+'</a>'}
+ const it=items.find(i=>i.key===prSel),sum=prItems.summary;
+ let view='';
+ if(prSel==='_overall')view='<h3 style="margin-top:0">'+esc(r.title)+'</h3><p>'+(r.kind==='course'?sum.readings+' readings · '+sum.questions+' questions · '+sum.tests+' tests':sum.questions+' questions · '+sum.mcq+' MCQ · '+sum.coding+' coding')+'</p><div class="phist">'+r.history.slice().reverse().map(h=>'<span>'+new Date(h.at).toLocaleString()+' · '+esc(h.by)+' · '+esc(h.action)+(h.text?' — '+esc(h.text):'')+'</span>').join('')+'</div>';
+ else if(it){view='<h3 style="margin-top:0">'+esc(it.title)+'</h3>';
+  if(it.type==='reading')view+=it.missing?'<div class="hintx">This lesson is listed but its file is not in the ZIP.</div>':mdHtml(it.markdown);
+  else if(it.type==='mcq')view+='<small>'+esc(it.taxonomy||'')+' · '+esc(it.difficulty||'')+'</small>'+mdHtml(it.markdown)+it.options.map((o,n)=>'<div class="popt'+(n+1===it.answer?' right':'')+'">'+(n+1===it.answer?'✓ ':'')+mdHtml(o)+'</div>').join('')+(it.explanation?'<p><b>Explanation</b></p>'+mdHtml(it.explanation):'');
+  else if(it.type==='coding')view+='<small>'+esc(it.taxonomy||'')+' · '+esc(it.difficulty||'')+' · '+esc(it.languages.join(', '))+'</small>'+mdHtml(it.markdown)+'<p><b>Test cases</b></p>'+it.cases.map((c,n)=>'<div class="popt"><small>Case '+(n+1)+' · '+c.visibility+'</small><pre><code>'+esc(c.input)+'</code></pre><pre><code>'+esc(c.output)+'</code></pre></div>').join('')+Object.entries(it.solutions).map(([l,c])=>'<p><b>Solution ('+esc(l)+')</b></p><pre><code>'+esc(c)+'</code></pre>').join('')+(it.explanation?'<p><b>Explanation</b></p>'+mdHtml(it.explanation):'');
+  else view+='<p>'+esc(it.destination)+' test · '+(it.minutes||'')+' min</p><ol>'+it.questions.map(q=>'<li>'+esc(q)+'</li>').join('')+'</ol>'}
+ const key=prSel==='_overall'?'':prSel,mine=r.comments.filter(c=>c.item===key&&c.version===prVer);
+ const tops=mine.filter(c=>!c.parent);
+ const cm=tops.map(c=>{const reps=mine.filter(x=>x.parent===c.id);return '<div class="pc'+(c.done?' done':'')+'"><b>'+esc(c.by)+'</b> <small>'+(c.role==='reviewer'?'Manager':'Lead')+' · '+new Date(c.at).toLocaleString()+'</small>'+(c.quote?'<div class="q">'+esc(c.quote)+'</div>':'')+'<div>'+esc(c.text)+'</div><div><button class="ghost" data-done="'+c.id+'" data-v="'+(c.done?0:1)+'">'+(c.done?'Reopen':mgr?'Resolve':'Mark done')+'</button> <button class="ghost" data-reply="'+c.id+'">Reply</button></div></div>'+reps.map(x=>'<div class="pc rep"><b>'+esc(x.by)+'</b> <small>'+new Date(x.at).toLocaleString()+'</small><div>'+esc(x.text)+'</div></div>').join('')}).join('');
+ const live=r.status!=='Published'&&prVer===r.version;
+ let bar='';
+ if(mgr&&r.status==='Awaiting review')bar='<div class="pbar"><textarea id="prNote" rows="2" placeholder="Note to the content lead"></textarea><button class="warn" id="prChg">Request changes</button><button class="ok" id="prOk">Approve v'+r.version+'</button></div>';
+ else if(!mgr&&r.status!=='Published')bar='<div class="pbar"><label class="ghost">Send new version<input id="prNew" type="file" accept=".zip,.xlsx" hidden></label>'+(r.status==='Approved'?'<button class="ok" id="prPub">Publish approved v'+r.approvedVersion+'</button>':'')+'</div>';
+ el('prMain').innerHTML='<div class="phead"><h2>'+esc(r.title)+'</h2><span><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span> <select id="prV">'+r.versions.map(v=>'<option value="'+v.number+'"'+(v.number===prVer?' selected':'')+'>Version '+v.number+'</option>').join('')+'</select> <button class="ghost" id="prDl">↓</button></span></div>'+bar+
+  '<div class="pbody"><div class="pnav">'+nav+'</div><div><div class="pview" id="prView">'+view+'</div><div class="pcm">'+cm+(live?'<form id="prForm"><input id="prText" placeholder="'+(it&&prSel!=='_overall'?'Comment on this '+it.type:'Comment on the whole package')+'" maxlength="4000"><button class="btn" id="prAdd">Comment</button></form>':'')+'<div id="prErr"></div></div></div></div>';
+ const mainEl=el('prMain');
+ mainEl.querySelectorAll('.pnav a').forEach(a=>a.onclick=()=>{prSel=a.dataset.k;prRender()});
+ el('prV').onchange=async()=>{prVer=+el('prV').value;prItems=null;await prDetail(true)};
+ el('prDl').onclick=()=>downloadBlob('/studio/api/packages/'+prCur+'/file?version='+prVer,r.versions[prVer-1].filename).catch(e=>alert(e.message));
+ const fail=e=>{el('prErr').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'};
+ if(el('prForm'))el('prForm').onsubmit=async e=>{e.preventDefault();const text=el('prText').value.trim();if(!text)return;try{await post('/studio/api/packages/'+prCur+'/comments',{text,item:key,version:prVer});await prDetail(false);prRefreshRows()}catch(x){fail(x)}};
+ mainEl.querySelectorAll('[data-done]').forEach(b=>b.onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/comments/'+b.dataset.done+'/done',{done:b.dataset.v==='1'});await prDetail(false);prRefreshRows()}catch(x){fail(x)}});
+ mainEl.querySelectorAll('[data-reply]').forEach(b=>b.onclick=async()=>{const text=prompt('Reply');if(!text)return;try{await post('/studio/api/packages/'+prCur+'/comments',{text,parent:b.dataset.reply});await prDetail(false)}catch(x){fail(x)}});
+ if(el('prChg'))el('prChg').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/decision',{action:'request_changes',text:el('prNote').value});await prDetail(false);prRefreshRows()}catch(x){fail(x)}};
+ if(el('prOk'))el('prOk').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/decision',{action:'approve',text:el('prNote').value});await prDetail(false);prRefreshRows()}catch(x){fail(x)}};
+ if(el('prNew'))el('prNew').onchange=async()=>{const f=new FormData();f.append('file',el('prNew').files[0]);try{await post('/studio/api/packages/'+prCur+'/versions',null,f);prVer=0;prItems=null;await prDetail(true);prRefreshRows()}catch(x){fail(x)}};
+ if(el('prPub'))el('prPub').onclick=prPublish;
+ prLoadAssets(el('prView'));
+}
+async function prRefreshRows(){try{prRows=await api('/studio/api/packages');el('prList').querySelectorAll('.pitem').forEach(n=>{});await prRefresh()}catch(e){}}
+async function prPublish(){
+ try{
+  const rec=prData,res=await fetch(base+'/studio/api/packages/'+prCur+'/file?publish=true&version='+rec.approvedVersion,{headers:await auth()});
+  if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(d.detail||'Could not load the approved file')}
+  const blob=await res.blob(),file=new File([blob],rec.versions[rec.approvedVersion-1].filename),dt=new DataTransfer();dt.items.add(file);
+  pubPkg=prCur;
+  if(rec.kind==='course'){setMode('sync');el('file').files=dt.files;checkFile()}
+  else{setMode('bank');el('qbFile').files=dt.files;qbCheck()}
+ }catch(e){el('prErr').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}
+}
+async function pubDone(){if(!pubPkg)return;const id=pubPkg;pubPkg=null;try{await post('/studio/api/packages/'+id+'/published');prCur=id;prRefresh()}catch(e){}}
+el('prFile').onchange=async()=>{const f=new FormData();f.append('file',el('prFile').files[0]);el('prSend').firstChild.textContent='Sending…';try{const r=await post('/studio/api/packages',null,f);el('prFile').value='';prCur=r.id;prItems=null;prVer=0;await prRefresh();await prOpen(r.id)}catch(e){alert(e.message)}el('prSend').firstChild.textContent='Send for review'};
+
+function setMode(m){const bank=m==="bank",rev=m==="review";el("qbank").hidden=!bank;el("prv").hidden=!rev;document.querySelector(".card.sync").hidden=bank||rev;document.querySelector(".main").classList.toggle("bank",bank||rev);if(bank&&!qaLoaded)qaLoad();if(rev)prRefresh();el("modeSync").classList.toggle("on",m==="sync");el("modeBank").classList.toggle("on",bank);el("modeReview").classList.toggle("on",rev)}
+el("modeSync").onclick=()=>setMode("sync");el("modeBank").onclick=()=>setMode("bank");el("modeReview").onclick=()=>setMode("review");
 boot();
 </script></html>
