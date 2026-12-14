@@ -33,6 +33,9 @@ app = FastAPI()
 app.include_router(review_source.router)
 app.include_router(reviews.router)
 app.include_router(studio.router)
+import question_bank
+app.include_router(question_bank.router)
+question_bank.configure(sys.modules[__name__])
 studio.configure(get=lambda path: bytexl_get(path), stream=lambda path: bytexl_stream_items(path))
 
 
