@@ -212,3 +212,57 @@ def test_slack_dm_and_email_channels(monkeypatch):
     monkeypatch.setattr(review_notify.requests, "get", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("down")))
     monkeypatch.setenv("SLACK_BOT_TOKEN", "x-test")
     assert review_notify.deliver("lead@x.test", "S", "B") == ["email"]
+
+
+def test_manager_edits_uploads_accepts_and_pushes(monkeypatch):
+    import json, types, course_package
+    c, who = make()
+    pid = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"title": "Course A", "send": "true"}).json()["id"]
+    base = f"/studio/api/packages/{pid}"
+    who["u"] = USERS["boss"]
+    items = c.get(f"{base}/items").json()["items"]
+    key = items[0]["key"]
+    # only the manager can read or edit the raw lesson
+    got = c.get(f"{base}/reading", params={"key": key}).json()
+    assert got["markdown"] and got["path"].startswith("reading/")
+    who["u"] = USERS["lead"]; assert c.get(f"{base}/reading", params={"key": key}).status_code == 403
+    who["u"] = USERS["boss"]
+    edited = c.post(f"{base}/reading", json={"key": key, "markdown": got["markdown"] + "\n\nManager line.", "note": "typo"}).json()
+    assert edited["version"] == 2 and edited["status"] == "Under Review"
+    assert "Manager line." in c.get(f"{base}/items").json()["items"][0]["markdown"]
+    # manager uploads a whole new version
+    up = c.post(f"{base}/versions", files={"file": ("p.zip", question_zip("v3"), "application/zip")}).json()
+    assert up["version"] == 3 and up["status"] == "Under Review"
+    assert c.post(f"{base}/push").status_code == 409              # not approved yet
+    assert c.post(f"{base}/decision", json={"action": "approve"}).json()["status"] == "Approved"
+    # the lead cannot push
+    who["u"] = USERS["lead"]; assert c.post(f"{base}/push").status_code == 403
+    who["u"] = USERS["boss"]
+    calls = []
+
+    async def fake_run(api, raw, reading_id, progress, selected, owner, **kw):
+        calls.append((len(raw), owner, kw["actor"]))
+        course_package.reporter.get()("Lessons", 1, 2)
+        return None
+    monkeypatch.setattr(course_package, "run", fake_run)
+    fake = types.SimpleNamespace(package_uploader=lambda: {"_id": "u1", "name": "Uploader"}, summarize=lambda report: {"n": len(report)})
+    pr.configure(fake)
+    r = c.post(f"{base}/push")
+    events = [json.loads(x) for x in r.text.splitlines()]
+    assert events[-1]["kind"] == "success" and calls and calls[0][2] == "lead@x.test"
+    assert c.get(base).json()["status"] == "Published"
+    assert c.post(f"{base}/push").status_code == 409              # already published
+
+    # a failed push leaves the package approved so it can be retried
+    who["u"] = USERS["lead"]
+    pid2 = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip("b"), "application/zip")}, data={"title": "Course B", "send": "true"}).json()["id"]
+    who["u"] = USERS["boss"]
+    c.post(f"/studio/api/packages/{pid2}/decision", json={"action": "approve"})
+
+    async def broken(*a, **k):
+        raise RuntimeError("ByteXL said no")
+    monkeypatch.setattr(course_package, "run", broken)
+    events = [json.loads(x) for x in c.post(f"/studio/api/packages/{pid2}/push").text.splitlines()]
+    assert events[-1]["kind"] == "error" and "said no" in events[-1]["reason"]
+    assert c.get(f"/studio/api/packages/{pid2}").json()["status"] == "Approved"
+    pr.configure(None)

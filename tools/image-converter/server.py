@@ -38,6 +38,7 @@ app.include_router(question_bank.router)
 import package_review
 app.include_router(package_review.router)
 question_bank.configure(sys.modules[__name__])
+package_review.configure(sys.modules[__name__])
 studio.configure(get=lambda path: bytexl_get(path), stream=lambda path: bytexl_stream_items(path))
 
 

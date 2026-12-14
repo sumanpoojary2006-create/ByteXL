@@ -28,8 +28,15 @@ MAX_BYTES = 50_000_000
 DRAFT, OPEN, CHANGES, APPROVED, PUBLISHED = "Open", "Under Review", "Changes Requested", "Approved", "Published"
 WAITING = {DRAFT: "lead", OPEN: "manager", CHANGES: "lead", APPROVED: "lead", PUBLISHED: ""}
 _records = {"data": None}
+_api = {"m": None}
+_pushing = set()
 _lock = threading.RLock()
 _items_cache = {}
+
+
+def configure(module):
+    """server.py hands over itself so a push can use its ByteXL helpers without a circular import."""
+    _api["m"] = module
 
 
 def now():
@@ -299,10 +306,12 @@ async def new_version(review_id: str, file: UploadFile = File(...), note: str = 
         raise HTTPException(400, f"This ZIP is {len(raw) // 1_000_000} MB and reviews accept up to 50 MB. Shrink the pictures and upload again.")
     with _lock:
         r = get(review_id, user)
-        if is_manager(user) or r["ownerEmail"] != user["email"]:
-            raise HTTPException(403, "Only the content lead who sent this can send a new version.")
+        if not is_manager(user) and r["ownerEmail"] != user["email"]:
+            raise HTTPException(403, "Only the content lead who sent this, or the manager, can send a new version.")
         if r["status"] == PUBLISHED:
             raise HTTPException(409, "This package is already published.")
+        if is_manager(user):
+            return manager_version(r, user, raw, file.filename, note)
         add_version(r, user, raw, file.filename)
         was_draft = r["status"] == DRAFT
         r["status"] = DRAFT if was_draft else OPEN
@@ -312,6 +321,70 @@ async def new_version(review_id: str, file: UploadFile = File(...), note: str = 
         if not was_draft:
             review_notify.notify("sent", r, user)
     return row(r)
+
+
+def manager_version(r, user, raw, filename, note):
+    """The manager's own edit of the package. It goes back under review, so it must be accepted like any other version."""
+    add_version(r, user, raw, filename)
+    r["status"] = OPEN
+    r.pop("approvedVersion", None)
+    r.pop("approvedSha256", None)
+    history(r, user, "Manager uploaded a new version", f"Version {r['version']}" + (": " + note.strip() if note.strip() else ""))
+    save(r, f"{r['title']}: manager version {r['version']}")
+    review_notify.notify("edited", r, user)
+    return row(r)
+
+
+def _entry(names, path):
+    return path if path in names else next((n for n in names if n.lower().endswith("/" + path.lower()) or n.lower() == path.lower()), None)
+
+
+@router.get("/{review_id}/reading")
+def reading_source(review_id: str, key: str, user=Depends(studio.who)):
+    """The lesson exactly as written in the ZIP, for the manager to edit."""
+    if not is_manager(user):
+        raise HTTPException(403, "Only the manager can edit a lesson.")
+    r = get(review_id, user)
+    raw = review_store.store().get(file_path(r, r["version"]))
+    if raw is None or not key.startswith("reading:"):
+        raise HTTPException(404, "Lesson not found.")
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        hit = _entry(z.namelist(), key[8:])
+        if not hit:
+            raise HTTPException(404, "This lesson has no file in the ZIP.")
+        return {"key": key, "path": hit, "markdown": z.read(hit).decode("utf-8", "replace")}
+
+
+class Edit(BaseModel):
+    key: str
+    markdown: str = Field(max_length=2_000_000)
+    note: str = Field(default="", max_length=400)
+
+
+@router.post("/{review_id}/reading")
+def edit_reading(review_id: str, payload: Edit, user=Depends(studio.who)):
+    """The manager changes one lesson. The ZIP is rewritten with that file replaced and stored as the next version."""
+    if not is_manager(user):
+        raise HTTPException(403, "Only the manager can edit a lesson.")
+    with _lock:
+        r = get(review_id, user)
+        if r["status"] == PUBLISHED:
+            raise HTTPException(409, "This package is already published.")
+        if not payload.key.startswith("reading:"):
+            raise HTTPException(400, "Only reading lessons can be edited here.")
+        raw = review_store.store().get(file_path(r, r["version"]))
+        if raw is None:
+            raise HTTPException(404, "File missing from the store.")
+        out, hit = io.BytesIO(), None
+        with zipfile.ZipFile(io.BytesIO(raw)) as src, zipfile.ZipFile(out, "w") as dst:
+            hit = _entry(src.namelist(), payload.key[8:])
+            if not hit:
+                raise HTTPException(404, "This lesson has no file in the ZIP.")
+            for info in src.infolist():
+                data = payload.markdown.encode("utf-8") if info.filename == hit else src.read(info)
+                dst.writestr(info, data, compress_type=info.compress_type)
+        name = r["versions"][-1]["filename"]
+        return manager_version(r, user, out.getvalue(), name, f"Edited {hit.rsplit('/', 1)[-1]}" + (": " + payload.note.strip() if payload.note.strip() else ""))
 
 
 @router.post("/{review_id}/send")
@@ -454,3 +527,81 @@ def published(review_id: str, user=Depends(studio.who)):
         save(r, f"{r['title']}: published")
         review_notify.notify("published", r, user)
     return row(r)
+
+
+@router.post("/{review_id}/push")
+def push(review_id: str, user=Depends(studio.who)):
+    """The manager sends the approved version to the platform, streaming what happens. A failure leaves it Approved so it can be tried again."""
+    import asyncio
+    import threading as th
+    from queue import Queue
+    from fastapi.responses import StreamingResponse
+    if not is_manager(user):
+        raise HTTPException(403, "Only the manager can push a package to the platform.")
+    with _lock:
+        r = get(review_id, user)
+        if r["status"] != APPROVED or not r.get("approvedVersion"):
+            raise HTTPException(409, "Only an approved package can be pushed to the platform.")
+        if r["kind"] != "course":
+            raise HTTPException(400, "Only a course package can be pushed from here. Question banks are published from the Question bank tab.")
+        if review_id in _pushing:
+            raise HTTPException(409, "This package is already being pushed.")
+        raw = review_store.store().get(file_path(r, r["approvedVersion"]))
+        v = next(v for v in r["versions"] if v["number"] == r["approvedVersion"])
+        if raw is None or hashlib.sha256(raw).hexdigest() != v["sha256"]:
+            raise HTTPException(409, "The stored file does not match what was approved. Upload it again.")
+        _pushing.add(review_id)
+    m = _api["m"]
+    if m is None:
+        _pushing.discard(review_id)
+        raise HTTPException(500, "The platform connection is not set up on this server.")
+    try:
+        owner = m.package_uploader()
+    except Exception:
+        _pushing.discard(review_id)
+        raise
+    events = Queue()
+
+    def work():
+        import course_package
+        completed, report = [], []
+        state = dict(done=0, total=0, current="Checking the ZIP")
+        counter = th.Lock()
+
+        def progress(message, advance=0, planned=None):
+            with counter:
+                state["current"] = message
+                state["done"] += advance
+                if planned is not None:
+                    state["total"] = planned
+                events.put(dict(kind="activity", message=message, done=state["done"], total=state["total"]))
+
+        tokens = (course_package.reporter.set(progress), course_package.item_reporter.set(lambda item: events.put(dict(kind="item", **item))),
+                  course_package.tick_reporter.set(lambda event: events.put(event)))
+        try:
+            progress(state["current"])
+            asyncio.run(course_package.run(m, raw, "", completed, None, owner, report=report, actor=r["ownerEmail"]))
+            with _lock:
+                r["status"] = PUBLISHED
+                r["updated"] = now()
+                history(r, user, "Published to ByteXL", f"Version {r['approvedVersion']}, pushed by {user['name']}")
+                save(r, f"{r['title']}: pushed to the platform")
+            review_notify.notify("pushed", r, user)
+            events.put(dict(kind="success", completed=completed, report=report, summary=m.summarize(report)))
+        except Exception as exc:
+            events.put(dict(kind="error", message=state["current"], reason=str(getattr(exc, "detail", exc)), completed=completed, report=report))
+        finally:
+            course_package.reporter.reset(tokens[0])
+            course_package.item_reporter.reset(tokens[1])
+            course_package.tick_reporter.reset(tokens[2])
+            _pushing.discard(review_id)
+            events.put(None)
+
+    th.Thread(target=work, daemon=True).start()
+
+    def stream():
+        while (event := events.get()) is not None:
+            yield json.dumps(event) + "\n"
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no", "Content-Encoding": "identity"})

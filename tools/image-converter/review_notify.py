@@ -53,6 +53,11 @@ def compose(event, r, actor):
         return r["ownerEmail"], f"Changes requested: {title}", body + f"\n\nOpen it: {link}"
     if event == "published":
         return manager and manager["email"], f"Published: {title}", f"{actor['name']} published \"{title}\" (version {r.get('approvedVersion', version)}) to ByteXL.\n\nOpen it: {link}"
+    if event == "edited":
+        note = next((h.get("text") for h in reversed(r.get("history", [])) if h.get("action") == "Manager uploaded a new version"), "") or ""
+        return r["ownerEmail"], f"Manager edited: {title}", f"{actor['name']} changed \"{title}\" and saved it as version {version}. {note}\n\nOpen it: {link}"
+    if event == "pushed":
+        return r["ownerEmail"], f"Published: {title}", f"{actor['name']} accepted \"{title}\" and pushed version {r.get('approvedVersion', version)} to the platform.\n\nOpen it: {link}"
     return None
 
 
