@@ -3,7 +3,7 @@
 Nothing here can break a review. Every send runs in a background thread and failures are only logged.
 A channel is on only when its settings exist:
 
-  Slack direct messages   SLACK_BOT_TOKEN        (bot scopes chat:write, im:write, users:read.email)
+  Slack direct messages   SLACK_BOT_TOKEN        (bot scopes chat:write, im:write, users:read, users:read.email)
   Slack channel           SLACK_WEBHOOK_URL      (an incoming webhook, one shared channel)
   Email                   SMTP_HOST, SMTP_PORT (587), SMTP_USER, SMTP_PASSWORD, SMTP_FROM
   Link in every message   STUDIO_URL             (defaults to the Vercel site)

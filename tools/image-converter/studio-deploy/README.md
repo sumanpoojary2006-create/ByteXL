@@ -31,7 +31,7 @@ A message goes out when a lead sends a package or a new version for review (to t
 
 Slack direct messages (recommended, nothing to miss in an inbox):
 1. api.slack.com/apps, Create New App, From scratch, pick the ByteXL workspace.
-2. OAuth & Permissions, Bot Token Scopes: `chat:write`, `im:write`, `users:read.email`. Install to Workspace.
+2. OAuth & Permissions, Bot Token Scopes: `chat:write`, `im:write`, `users:read`, `users:read.email`. Install to Workspace.
 3. Render environment: `SLACK_BOT_TOKEN` (the `xoxb-...` token). People are found by their ByteXL email, so it must match their Slack email.
 
 Slack channel instead of DMs: create an Incoming Webhook for a channel and set `SLACK_WEBHOOK_URL`.
