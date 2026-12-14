@@ -104,7 +104,7 @@ def build_items(kind, raw):
     items = []
     if kind == "course":
         import course_package
-        manifest, files, _tax, questions, tests, _raw = course_package.load(raw)
+        manifest, files, tax, questions, tests, _raw = course_package.load(raw)
         by_path = {f["path"]: f for f in files}
         for s in manifest.get("sections", []):
             group = s.get("chapter") or "Readings"
@@ -117,7 +117,13 @@ def build_items(kind, raw):
             items.append(question_item(q, f"Questions: Unit {m.group(1)}, Set {m.group(2)}" if m else "Questions"))
         for t in tests:
             items.append(dict(key="test:" + t["title"], group="Tests", title=t["title"], type="test", questions=t["questions"], minutes=t.get("minutes"), destination="Course" if t.get("set") == 1 else "Assessment"))
-        summary = dict(readings=len(files), questions=len(questions), tests=len(tests), title=manifest.get("title", ""))
+        for subject, topic in dict.fromkeys((r["subject"], r["topic"]) for r in tax):
+            rows = []
+            for sub in dict.fromkeys(r["subtopic"] for r in tax if r["subject"] == subject and r["topic"] == topic):
+                mine = [q for q in questions if subject in q["subjects"] and topic in q["topics"] and sub in q["subTopics"]]
+                rows.append(dict(subtopic=sub, count=len(mine), **{d: len([q for q in mine if q["difficulty"] == d]) for d in ("easy", "medium", "hard")}))
+            items.append(dict(key=f"taxonomy:{subject}/{topic}", group=subject, title=topic, type="taxonomy", path=f"{subject} › {topic}", rows=rows))
+        summary = dict(taxonomy=len(tax), readings=len(files), questions=len(questions), tests=len(tests), title=manifest.get("title", ""))
     else:
         questions, report = _loose_questions(raw)
         for q in questions:

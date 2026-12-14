@@ -244,6 +244,8 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
 .popt{border:1px solid #e3edf4;border-radius:10px;padding:8px 12px;margin:6px 0}.popt.good{background:#e4f6ee;border-color:#9fd9c0}
 .pcm{margin-top:14px;display:grid;gap:8px}.pc{border:1px solid #e3edf4;border-radius:12px;padding:10px 12px;font-size:13px;background:#fbfdff}.pc.done{opacity:.6}.pc.rep{margin-left:22px;background:#f7fafc}.pc .q{border-left:3px solid #f0a93b;padding-left:8px;color:#6f8594;margin:4px 0;font-style:italic}.pc small{color:#7d92a1}.pc[data-cid]{cursor:default}.pc.focus{border-color:#f0a93b;box-shadow:0 0 0 3px #fdeccb}
 .pnav .tn{box-shadow:none!important;background:none!important;border:0!important;height:auto;min-height:0;color:#34495e;display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;text-align:left;font:inherit;cursor:pointer;padding:7px 8px;border-radius:10px;color:#34495e}.pnav .tn:hover{background:#eef5fa!important}.pnav .tn.top{font-weight:700;margin-top:6px}.pnav .tn.ch{font-weight:600;padding-left:20px}.pnav .tn .ar{font-size:11px;width:12px;color:#7d92a1}.pnav .tn span{flex:1;min-width:0;overflow-wrap:anywhere}.pnav .tl2{padding-left:30px}
+.psec{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.psec button{display:inline-flex;align-items:center;gap:5px;background:#eef4f9;box-shadow:none;border-radius:999px;padding:6px 12px;font-size:12.5px;color:#5f7686}.psec button.on{background:#dff0fb;color:#176fae}.psec small{opacity:.7;font-weight:500}.psec i{font-style:normal;background:#f0a93b;color:#fff;border-radius:99px;padding:0 6px;font-size:10.5px}
+.pview blockquote{margin:8px 0;padding:8px 14px;border-left:4px solid #bcd9ee;background:#f4f9fd;border-radius:0 10px 10px 0;color:#456}.pview img.missing{display:none}
 .pwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}.pwrap .pcm{margin-top:0;position:sticky;top:8px}
 @media(max-width:1180px){.pwrap{grid-template-columns:minmax(0,1fr)}.pwrap .pcm{position:static;margin-top:14px}}
 mark.pcmark{background:#ffe9a8;border-radius:4px;padding:1px 0;cursor:pointer;color:inherit}mark.pcmark.done{background:#e8eef3}mark.pcmark.focus{background:#ffd25e}
@@ -727,7 +729,7 @@ function qbStepperDone(r){return '<div class="qsteps">'+QSTEPS.map(s=>'<div clas
 /* ---------- reviews ---------- */
 const PRCOL=[['Open','#9aa9b5'],['Under Review','#f0a93b'],['Changes Requested','#d9573b'],['Approved','#2bb583'],['Published','#5b6fd6']];
 const PRST={'Open':'c-kind','Under Review':'c-await','Changes Requested':'c-chg','Approved':'c-ok','Published':'c-pub'};
-let prExp={},prRows=[],prCur=null,prData=null,prItems=null,prSel='',prVer=0,pubPkg=null,prMode=localStorage.getItem('prMode')||'board',prMeOnly=false;
+let prSec='',prExp={},prRows=[],prCur=null,prData=null,prItems=null,prSel='',prVer=0,pubPkg=null,prMode=localStorage.getItem('prMode')||'board',prMeOnly=false;
 const isMgr=()=>user&&user.role==='reviewer',myRole=()=>isMgr()?'manager':'lead';
 const pl=(n,w)=>n+' '+w+(n===1?'':'s');
 const ini=n=>String(n||'?').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
@@ -743,11 +745,12 @@ function mdHtml(src){
  for(const line of t.split('\n')){let m;
   if(m=line.match(/^(#{1,4})\s+(.*)/)){if(list){out.push('</'+list+'>');list=null}out.push('<h'+m[1].length+'>'+m[2]+'</h'+m[1].length+'>')}
   else if(m=line.match(/^\s*([-*]|\d+\.)\s+(.*)/)){const tag=/\d/.test(m[1])?'ol':'ul';if(list!==tag){if(list)out.push('</'+list+'>');out.push('<'+tag+'>');list=tag}out.push('<li>'+m[2]+'</li>')}
+  else if(m=line.match(/^&gt;\s?(.*)/)){if(list){out.push('</'+list+'>');list=null}out.push('<blockquote>'+m[1]+'</blockquote>')}
   else{if(list){out.push('</'+list+'>');list=null}out.push(line.trim()?'<p>'+line+'</p>':'')}}
  if(list)out.push('</'+list+'>');
  return out.join('').replace(/\u0000(\d+)\u0000/g,(m,i)=>blocks[i]).replace(/<p>(<pre>[\s\S]*?<\/pre>)<\/p>/g,'$1');
 }
-async function prLoadAssets(root){for(const img of root.querySelectorAll('img[data-asset]')){try{const r=await fetch(base+'/studio/api/packages/'+prCur+'/asset?version='+prVer+'&path='+encodeURIComponent(decodeURIComponent(img.dataset.asset)),{headers:await auth()});if(r.ok)img.src=URL.createObjectURL(await r.blob())}catch(e){}}}
+async function prLoadAssets(root){for(const img of root.querySelectorAll('img[data-asset]')){const raw=img.dataset.asset;let path=raw;try{path=decodeURIComponent(raw)}catch(e){}try{const r=await fetch(base+'/studio/api/packages/'+prCur+'/asset?version='+prVer+'&path='+encodeURIComponent(path),{headers:await auth()});if(r.ok)img.src=URL.createObjectURL(await r.blob());else img.classList.add('missing')}catch(e){img.classList.add('missing')}}}
 
 async function prRefresh(){
  try{prRows=await api('/studio/api/packages')}catch(e){el('prHome').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
@@ -785,23 +788,27 @@ function prRender(){
  if(!prSel||(prSel!=='_overall'&&!items.some(i=>i.key===prSel)))prSel='_overall';
  const count=k=>r.comments.filter(c=>!c.parent&&!c.done&&c.version===prVer&&c.item===k).length;
  const badge=n=>n?'<i>'+n+'</i>':'',lnk=i=>'<a data-k="'+esc(i.key)+'" class="'+(i.key===prSel?'on':'')+'"><span>'+esc(i.title)+'</span>'+badge(count(i.key))+'</a>';
- let nav='<a data-k="_overall" class="'+(prSel==='_overall'?'on':'')+'">Overview'+badge(count(''))+'</a>',last=null;
- const reads=items.filter(i=>i.type==='reading'),isOpen=(k,dflt)=>k in prExp?prExp[k]:dflt;
- if(reads.length){
+ const SECS=[['reading','Readings'],['mcq','MCQs'],['coding','Coding'],['test','Tests'],['taxonomy','Taxonomy']].map(([id,name])=>({id,name,list:items.filter(i=>i.type===id)})).filter(x=>x.list.length);
+ const cur0=items.find(i=>i.key===prSel);if(cur0)prSec=cur0.type;if(!SECS.some(x=>x.id===prSec))prSec=SECS.length?SECS[0].id:'';
+ const isOpen=(k,dflt)=>k in prExp?prExp[k]:dflt,sec=SECS.find(x=>x.id===prSec);
+ let nav='<a data-k="_overall" class="'+(prSel==='_overall'?'on':'')+'">Overview'+badge(count(''))+'</a>';
+ const tabs=SECS.length>1?'<div class="psec">'+SECS.map(x=>'<button data-sec="'+x.id+'" class="'+(x.id===prSec?'on':'')+'">'+x.name+' <small>'+x.list.length+'</small>'+badge(x.list.reduce((a,i)=>a+count(i.key),0))+'</button>').join('')+'</div>':'';
+ if(sec&&sec.id==='reading'){
   const cOpen=isOpen('course',true),chapters=[];
-  for(const i of reads){let c=chapters.find(x=>x.name===i.group);if(!c){c={name:i.group,list:[]};chapters.push(c)}c.list.push(i)}
+  for(const i of sec.list){let c=chapters.find(x=>x.name===i.group);if(!c){c={name:i.group,list:[]};chapters.push(c)}c.list.push(i)}
   nav+='<button class="tn top" data-t="course"><b class="ar">'+(cOpen?'▾':'▸')+'</b><span>'+esc(prItems.summary.title||r.title)+'</span></button>';
   if(cOpen)for(const c of chapters){
    const k='c:'+c.name,open=isOpen(k,c.list.some(i=>i.key===prSel)),n=c.list.reduce((a,i)=>a+count(i.key),0);
    nav+='<button class="tn ch" data-t="'+esc(k)+'"><b class="ar">'+(open?'▾':'▸')+'</b><span>'+esc(c.name)+'</span>'+badge(n)+'</button>';
    if(open)nav+=c.list.map(i=>'<div class="tl2">'+lnk(i)+'</div>').join('');
   }
+ }else if(sec){
+  const groups=[];for(const i of sec.list){let g=groups.find(x=>x.name===i.group);if(!g){g={name:i.group,list:[]};groups.push(g)}g.list.push(i)}
+  for(const g of groups){const k='g:'+g.name,open=isOpen(k,g.list.some(i=>i.key===prSel)||groups.length<=2),n=g.list.reduce((a,i)=>a+count(i.key),0);
+   nav+='<button class="tn top" data-t="'+esc(k)+'"><b class="ar">'+(open?'▾':'▸')+'</b><span>'+esc(g.name)+' <small style="font-weight:500;color:#7d92a1">('+g.list.length+')</small></span>'+badge(n)+'</button>';
+   if(open)nav+=g.list.map(i=>'<div class="tl2">'+lnk(i)+'</div>').join('')}
  }
- const others=[];for(const i of items){if(i.type==='reading')continue;let g=others.find(x=>x.name===i.group);if(!g){g={name:i.group,list:[]};others.push(g)}g.list.push(i)}
- for(const g of others){const k='g:'+g.name,open=isOpen(k,g.list.some(i=>i.key===prSel)||others.length===1),n=g.list.reduce((a,i)=>a+count(i.key),0);
-  nav+='<button class="tn top" data-t="'+esc(k)+'"><b class="ar">'+(open?'▾':'▸')+'</b><span>'+esc(g.name)+' <small style="font-weight:500;color:#7d92a1">('+g.list.length+')</small></span>'+badge(n)+'</button>';
-  if(open)nav+=g.list.map(i=>'<div class="tl2">'+lnk(i)+'</div>').join('')}
- for(const i of items){if(i.group!==last){last=i.group;nav+='<div class="g">'+esc(i.group)+'</div>'}nav+='<a data-k="'+esc(i.key)+'" class="'+(i.key===prSel?'on':'')+'"><span>'+esc(i.title)+'</span>'+(count(i.key)?'<i>'+count(i.key)+'</i>':'')+'</a>'}
+ nav=tabs+nav;
  const it=items.find(i=>i.key===prSel),sum=prItems.summary;
  let view='';
  if(prSel==='_overall')view='<h3 style="margin-top:0">'+esc(r.title)+'</h3><p>'+(r.kind==='course'?pl(sum.readings,'reading')+' · '+pl(sum.questions,'question')+' · '+pl(sum.tests,'test'):pl(sum.questions,'question')+' · '+sum.mcq+' MCQ · '+sum.coding+' coding')+'</p><h4>Activity</h4>'+prTimeline(r,items);
@@ -809,6 +816,7 @@ function prRender(){
   if(it.type==='reading')view+=it.missing?'<div class="hintx">This lesson is listed but its file is not in the ZIP.</div>':mdHtml(it.markdown);
   else if(it.type==='mcq')view+='<small>'+esc(it.taxonomy||'')+' · '+esc(it.difficulty||'')+'</small>'+mdHtml(it.markdown)+it.options.map((o,n)=>'<div class="popt'+(n+1===it.answer?' good':'')+'">'+(n+1===it.answer?'<b style="color:#1d7a58">✓</b>':'')+'<div>'+mdHtml(o)+'</div></div>').join('')+(it.explanation?'<p><b>Explanation</b></p>'+mdHtml(it.explanation):'');
   else if(it.type==='coding')view+='<small>'+esc(it.taxonomy||'')+' · '+esc(it.difficulty||'')+' · '+esc(it.languages.join(', '))+'</small>'+mdHtml(it.markdown)+'<p><b>Test cases</b></p>'+it.cases.map((c,n)=>'<div class="popt"><small>Case '+(n+1)+' · '+c.visibility+'</small><pre><code>'+esc(c.input)+'</code></pre><pre><code>'+esc(c.output)+'</code></pre></div>').join('')+Object.entries(it.solutions).map(([l,c])=>'<p><b>Solution ('+esc(l)+')</b></p><pre><code>'+esc(c)+'</code></pre>').join('')+(it.explanation?'<p><b>Explanation</b></p>'+mdHtml(it.explanation):'');
+  else if(it.type==='taxonomy')view+='<p>'+esc(it.path)+'</p><table class="ptable"><tr><th>Sub-topic</th><th>Questions</th><th>Easy</th><th>Medium</th><th>Hard</th></tr>'+it.rows.map(x=>'<tr><td>'+esc(x.subtopic)+'</td><td>'+x.count+'</td><td>'+x.easy+'</td><td>'+x.medium+'</td><td>'+x.hard+'</td></tr>').join('')+'</table>';
   else view+='<p>'+esc(it.destination)+' test · '+(it.minutes||'')+' min</p><ol>'+it.questions.map(q=>'<li>'+esc(q)+'</li>').join('')+'</ol>'}
  const key=prSel==='_overall'?'':prSel,mine=r.comments.filter(c=>c.item===key&&c.version===prVer),tops=mine.filter(c=>!c.parent);
  const cm=tops.map(c=>{const reps=mine.filter(x=>x.parent===c.id);return '<div class="pc'+(c.done?' done':'')+'" data-cid="'+c.id+'"><b>'+esc(c.by)+'</b> <small>'+(c.role==='reviewer'?'Manager':'Lead')+' · '+new Date(c.at).toLocaleString()+'</small>'+(c.quote?'<div class="q">'+esc(c.quote)+'</div>':'')+'<div>'+esc(c.text)+'</div><div><button class="ghost" data-done="'+c.id+'" data-v="'+(c.done?0:1)+'">'+(c.done?'Reopen':mgr?'Resolve':'Mark done')+'</button> <button class="ghost" data-reply="'+c.id+'">Reply</button></div></div>'+reps.map(x=>'<div class="pc rep"><b>'+esc(x.by)+'</b> <small>'+new Date(x.at).toLocaleString()+'</small><div>'+esc(x.text)+'</div></div>').join('')}).join('');
@@ -818,7 +826,7 @@ function prRender(){
  else if(!mgr&&r.status!=='Published')bar='<div class="pbar">'+((r.status==='Open'||r.status==='Changes Requested')?'<button class="ok" id="prSendNow">'+(r.status==='Open'?'Send for review':'Send back for review')+'</button>':'')+'<label class="ghost">Send new version<input id="prNew" type="file" accept=".zip" hidden></label>'+(r.status==='Approved'?'<button class="ok" id="prPub">Publish approved v'+r.approvedVersion+'</button>':'')+'</div>';
  el('prMain').innerHTML='<button class="pback" id="prBk">← Reviews</button><div class="phead"><h2>'+esc(r.title)+'</h2><div class="pctl"><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span>'+waitChip(rw)+'<input type="date" id="prDue" value="'+esc(r.due||'')+'" title="Due date"'+(r.status==='Published'?' disabled':'')+'> <select id="prV">'+r.versions.map(v=>'<option value="'+v.number+'"'+(v.number===prVer?' selected':'')+'>Version '+v.number+'</option>').join('')+'</select><button class="ghost" id="prDl" title="Download this version">↓</button></div></div>'+bar+
   '<div class="pbody"><div class="pnav">'+nav+'</div><div class="pwrap"><div class="pview" id="prView">'+view+'</div><div class="pcm">'+cm+(live?'<form id="prForm"><input id="prText" placeholder="'+(it&&prSel!=='_overall'?'Comment on this '+(it.type==='mcq'||it.type==='coding'?'question':it.type):'Comment on the whole package')+'" maxlength="4000"><button class="btn" id="prAdd">Comment</button></form>':'')+'<div id="prErr"></div></div></div></div>';
- const M=el('prMain');M.querySelectorAll('.pnav .tn').forEach(b=>b.onclick=()=>{const k=b.dataset.t,cur=b.querySelector('.ar').textContent==='▾';prExp[k]=!cur;prRender()});M.querySelectorAll('.pnav a').forEach(a=>a.onclick=()=>{prSel=a.dataset.k;prRender()});
+ const M=el('prMain');M.querySelectorAll('.psec button').forEach(b=>b.onclick=()=>{prSec=b.dataset.sec;const f=SECS.find(x=>x.id===prSec).list[0];prSel=f?f.key:'_overall';prRender()});M.querySelectorAll('.pnav .tn').forEach(b=>b.onclick=()=>{const k=b.dataset.t,cur=b.querySelector('.ar').textContent==='▾';prExp[k]=!cur;prRender()});M.querySelectorAll('.pnav a').forEach(a=>a.onclick=()=>{prSel=a.dataset.k;prRender()});
  el('prBk').onclick=prClose;
  el('prV').onchange=async()=>{prVer=+el('prV').value;prItems=null;await prDetail(true)};
  el('prDl').onclick=()=>downloadBlob('/studio/api/packages/'+prCur+'/file?version='+prVer,r.versions[prVer-1].filename).catch(e=>alert(e.message));

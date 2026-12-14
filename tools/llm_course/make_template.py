@@ -73,11 +73,11 @@ def main(src, target=None):
     mcq_head = [c.value for c in book["MCQs"][1]]
     files, problems = {}, []
     qcount = 0
+    seen = set()
 
     for number, (unit_title, lessons) in enumerate(syllabus, 1):
         unit = f"Unit {number:02d} - {unit_title}"
-        topic_slug = f"unit-{number:02d}-{slug(unit_title)}"
-        book["Taxonomy"].append([SUBJECT, topic_slug, topic_slug])
+        topic_slug = slug(unit_title)      # the platform already has these 12 topics under the subject
         folder = f"content/unit-{number:02d}/"
         md_files = sorted(n[len(prefix):] for n in names if n.startswith(prefix + folder) and n.endswith(".md"))
         if len(md_files) != len(lessons):
@@ -119,8 +119,11 @@ def main(src, target=None):
                         return m.group(1) + new + m.group(3)
                     return IMG.sub(sw, text)
                 row = {"title": title, "description": fix(stem), "explanation": fix(expl), "difficulty": diff, "status": "published",
-                       "tags": f"set {set_no}", "subjects": SUBJECT, "topics": topic_slug, "subTopics": topic_slug,
+                       "tags": f"set {set_no}", "subjects": SUBJECT, "topics": topic_slug, "subTopics": slug(topic),
                        "option1": fix(opts[0]), "option2": fix(opts[1]), "option3": fix(opts[2]), "option4": fix(opts[3]), "answer": answer}
+                if (topic_slug, slug(topic)) not in seen:
+                    seen.add((topic_slug, slug(topic)))
+                    book["Taxonomy"].append([SUBJECT, topic_slug, slug(topic)])
                 book["MCQs"].append([row.get(h) for h in mcq_head])
                 book["Tests"].append([test, unit, dest, minutes, title])
                 qcount += 1
