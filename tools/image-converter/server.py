@@ -33,7 +33,7 @@ app = FastAPI()
 app.include_router(review_source.router)
 app.include_router(reviews.router)
 app.include_router(studio.router)
-studio.configure(get=lambda path: bytexl_get(path), stream=lambda path: bytexl_stream_large(path))
+studio.configure(get=lambda path: bytexl_get(path), stream=lambda path: bytexl_stream_items(path))
 
 
 @app.on_event("startup")
@@ -551,6 +551,38 @@ def postgresql_files(code: str, extra_files: Any) -> list[dict[str, str]]:
     if init_sql:
         files.append({"name": "init.sql", "content": init_sql})
     return files
+
+
+def bytexl_stream_items(path: str):
+    """Yield list items one at a time, so a 125k-row answer never sits in memory all at once."""
+    import ijson
+
+    class Chunks:
+        """A file-like view of the streamed body, reading it in small pieces."""
+        def __init__(self, chunks):
+            self.chunks, self.rest = chunks, b""
+
+        def read(self, size=-1):
+            while len(self.rest) < max(size, 1):
+                piece = next(self.chunks, b"")
+                if not piece:
+                    break
+                self.rest += piece
+            out, self.rest = (self.rest, b"") if size < 0 else (self.rest[:size], self.rest[size:])
+            return out
+
+    try:
+        with requests.get(f"{BYTEXL_API_BASE}{path}", headers=auth_headers(), timeout=(15, 120), stream=True) as resp:
+            resp.raise_for_status()
+            body = Chunks(resp.iter_content(chunk_size=1 << 16))
+            head = body.read(64)
+            body.rest = head + body.rest
+            prefix = "item" if head.lstrip()[:1] == b"[" else "items.item"
+            for item in ijson.items(body, prefix, use_float=True):
+                if isinstance(item, dict):
+                    yield item
+    except requests.RequestException as exc:
+        raise HTTPException(502, f"ByteXL read failed: {exc}") from exc
 
 
 def bytexl_get(path: str) -> Any:

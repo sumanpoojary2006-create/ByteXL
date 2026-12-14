@@ -30,7 +30,7 @@ def client(monkeypatch):
         if "content" in path:
             return {"items": [{"createdBy": asha, "topicCount": 7}]}
         return [{"createdBy": {"_id": "u1"}}, {"createdBy": {"_id": "u1"}}, {"createdBy": {"_id": "u2"}}]
-    studio.configure(get=fetch, stream=lambda path: [])
+    studio.configure(get=fetch, stream=lambda path: iter(fetch(path)))
     return TestClient(server.app)
 
 

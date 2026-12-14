@@ -95,8 +95,9 @@ def build_board():
             entry["names"].add(creator["name"])
         return entry
 
-    questions = listing(_fetch["get"]("/api/questions?status=published&summaryScreen=true"))
-    for question in questions:
+    question_total = 0
+    for question in _fetch["stream"]("/api/questions?status=published&summaryScreen=true"):
+        question_total += 1
         entry = person(question.get("createdBy"))
         entry["questions"] += 1
         if question.get("type") == "multipleChoice":
@@ -119,7 +120,7 @@ def build_board():
         creator = course.get("createdBy")
         entry = people[(creator.get("_id") if isinstance(creator, dict) else creator) or "unattributed"]
         entry["courses"] += 1
-    return dict(people=people, totals=dict(questions=len(questions), courses=len(courses), tests=len(tests), readings=readings),
+    return dict(people=people, totals=dict(questions=question_total, courses=len(courses), tests=len(tests), readings=readings),
                 builtAt=time.time(), asOf=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
 
 
@@ -129,7 +130,8 @@ _refreshing = {"on": False}
 def refresh_in_background():
     def work():
         try:
-            fresh = build_board()
+            with _build_lock:
+                fresh = build_board()
             with _lock:
                 _cache.update(data=fresh, at=time.time())
         except Exception:
@@ -141,6 +143,9 @@ def refresh_in_background():
         threading.Thread(target=work, daemon=True).start()
 
 
+_build_lock = threading.Lock()
+
+
 def board(force=False):
     """Instant from cache. Stale numbers are served at once while a fresh build runs behind them."""
     with _lock:
@@ -150,9 +155,14 @@ def board(force=False):
         if data:
             refresh_in_background()
             return data
-        _cache.update(data=build_board(), at=time.time())
-        refresh_in_background()
-        return _cache["data"]
+    with _build_lock:  # one build at a time: two at once would double the memory
+        with _lock:
+            if _cache["data"]:
+                return _cache["data"]
+        fresh = build_board()
+        with _lock:
+            _cache.update(data=fresh, at=time.time())
+            return fresh
 
 
 def warm():
