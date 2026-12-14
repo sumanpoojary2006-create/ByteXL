@@ -797,7 +797,10 @@ function prRender(){
    if(open)nav+=c.list.map(i=>'<div class="tl2">'+lnk(i)+'</div>').join('');
   }
  }
- for(const i of items){if(i.type==='reading')continue;if(i.group!==last){last=i.group;nav+='<div class="g">'+esc(i.group)+'</div>'}nav+=lnk(i)}
+ const others=[];for(const i of items){if(i.type==='reading')continue;let g=others.find(x=>x.name===i.group);if(!g){g={name:i.group,list:[]};others.push(g)}g.list.push(i)}
+ for(const g of others){const k='g:'+g.name,open=isOpen(k,g.list.some(i=>i.key===prSel)||others.length===1),n=g.list.reduce((a,i)=>a+count(i.key),0);
+  nav+='<button class="tn top" data-t="'+esc(k)+'"><b class="ar">'+(open?'▾':'▸')+'</b><span>'+esc(g.name)+' <small style="font-weight:500;color:#7d92a1">('+g.list.length+')</small></span>'+badge(n)+'</button>';
+  if(open)nav+=g.list.map(i=>'<div class="tl2">'+lnk(i)+'</div>').join('')}
  for(const i of items){if(i.group!==last){last=i.group;nav+='<div class="g">'+esc(i.group)+'</div>'}nav+='<a data-k="'+esc(i.key)+'" class="'+(i.key===prSel?'on':'')+'"><span>'+esc(i.title)+'</span>'+(count(i.key)?'<i>'+count(i.key)+'</i>':'')+'</a>'}
  const it=items.find(i=>i.key===prSel),sum=prItems.summary;
  let view='';

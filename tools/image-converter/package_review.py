@@ -113,7 +113,8 @@ def build_items(kind, raw):
                 items.append(dict(key="reading:" + lesson["path"], group=group or "Readings", title=lesson["title"], type="reading",
                                   markdown=md_assets(f["markdown"], str(PurePosixPath(lesson["path"]).parent)) if f else "", missing=f is None))
         for q in questions:
-            items.append(question_item(q, "Questions"))
+            m = re.search(r"(\d+)\.(\d+)\.\d+$", q["title"])
+            items.append(question_item(q, f"Questions: Unit {m.group(1)}, Set {m.group(2)}" if m else "Questions"))
         for t in tests:
             items.append(dict(key="test:" + t["title"], group="Tests", title=t["title"], type="test", questions=t["questions"], minutes=t.get("minutes"), destination="Course" if t.get("set") == 1 else "Assessment"))
         summary = dict(readings=len(files), questions=len(questions), tests=len(tests), title=manifest.get("title", ""))
