@@ -153,3 +153,62 @@ def test_lead_can_delete_own_package_but_not_a_published_one():
     c.get(f"/studio/api/packages/{r2['id']}/file", params={"publish": "true"})
     assert c.post(f"/studio/api/packages/{r2['id']}/published").json()["status"] == "Published"
     assert c.delete(f"/studio/api/packages/{r2['id']}").status_code == 409
+
+
+def test_review_events_notify_the_right_person(monkeypatch):
+    import json
+    import review_notify
+    monkeypatch.setenv("REVIEW_TEAM_JSON", json.dumps({"manager": {"name": "Boss", "email": "boss@x.test"},
+                                                        "contentLeads": [{"name": "Lead", "email": "lead@x.test"}]}))
+    sent = []
+    monkeypatch.setattr(review_notify, "deliver", lambda to, subject, text: sent.append((to, subject, text)))
+    monkeypatch.setattr(review_notify.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda self: target(*args)})())
+    c, who = make()
+    pid = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"title": "Bank A", "send": "true"}).json()["id"]
+    assert [(to, s) for to, s, _ in sent] == [("boss@x.test", "Review requested: Bank A")] and "Lead sent" in sent[0][2]
+    who["u"] = USERS["boss"]
+    c.post(f"/studio/api/packages/{pid}/decision", json={"action": "request_changes", "text": "Fix the intro"})
+    assert sent[-1][0] == "lead@x.test" and sent[-1][1] == "Changes requested: Bank A" and "Fix the intro" in sent[-1][2]
+    who["u"] = USERS["lead"]
+    c.post(f"/studio/api/packages/{pid}/versions", files={"file": ("p.zip", question_zip("v2"), "application/zip")})
+    assert sent[-1][0] == "boss@x.test"
+    who["u"] = USERS["boss"]
+    c.post(f"/studio/api/packages/{pid}/decision", json={"action": "approve"})
+    assert sent[-1][0] == "lead@x.test" and sent[-1][1] == "Approved: Bank A"
+    who["u"] = USERS["lead"]
+    c.post(f"/studio/api/packages/{pid}/published")
+    assert sent[-1][0] == "boss@x.test" and sent[-1][1] == "Published: Bank A"
+    assert len(sent) == 5
+
+
+def test_slack_dm_and_email_channels(monkeypatch):
+    import review_notify
+    calls = []
+
+    class Reply:
+        def __init__(self, data): self.data, self.status_code = data, 200
+        def json(self): return self.data
+
+    monkeypatch.setenv("SLACK_BOT_TOKEN", "x-test")
+    monkeypatch.setattr(review_notify.requests, "get", lambda url, **k: calls.append(("get", url, k["params"])) or Reply({"ok": True, "user": {"id": "U1"}}))
+    monkeypatch.setattr(review_notify.requests, "post", lambda url, **k: calls.append(("post", url, k["json"])) or Reply({"ok": True}))
+    assert review_notify.deliver("boss@x.test", "Subject", "Body") == ["slack-dm"]
+    assert calls[0][2] == {"email": "boss@x.test"} and calls[1][2]["channel"] == "U1" and "Subject" in calls[1][2]["text"]
+    monkeypatch.delenv("SLACK_BOT_TOKEN")
+    mails = []
+
+    class Smtp:
+        def __init__(self, host, port, timeout): mails.append(("connect", host, port))
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self): pass
+        def login(self, u, p): mails.append(("login", u))
+        def send_message(self, m): mails.append(("to", m["To"], m["Subject"]))
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.test"); monkeypatch.setenv("SMTP_USER", "bot@x.test"); monkeypatch.setenv("SMTP_PASSWORD", "p")
+    monkeypatch.setattr(review_notify.smtplib, "SMTP", Smtp)
+    assert review_notify.deliver("lead@x.test", "Subject", "Body") == ["email"]
+    assert ("to", "lead@x.test", "Subject") in mails
+    monkeypatch.setattr(review_notify.requests, "get", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("down")))
+    monkeypatch.setenv("SLACK_BOT_TOKEN", "x-test")
+    assert review_notify.deliver("lead@x.test", "S", "B") == ["email"]

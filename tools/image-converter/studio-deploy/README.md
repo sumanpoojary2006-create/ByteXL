@@ -25,3 +25,17 @@ npx vercel login
 npx vercel --prod      # answer: new project, name e.g. bytexl-content-studio
 ```
 Then put the Vercel address in Render's `FRONTEND_ORIGINS` and add it to Clerk's allowed origins.
+
+## 3. Review notifications (optional, each channel turns on by itself)
+A message goes out when a lead sends a package or a new version for review (to the manager), when the manager approves or asks for changes (to the owner), and when the lead publishes (to the manager). A failed message never blocks the review.
+
+Slack direct messages (recommended, nothing to miss in an inbox):
+1. api.slack.com/apps, Create New App, From scratch, pick the ByteXL workspace.
+2. OAuth & Permissions, Bot Token Scopes: `chat:write`, `im:write`, `users:read.email`. Install to Workspace.
+3. Render environment: `SLACK_BOT_TOKEN` (the `xoxb-...` token). People are found by their ByteXL email, so it must match their Slack email.
+
+Slack channel instead of DMs: create an Incoming Webhook for a channel and set `SLACK_WEBHOOK_URL`.
+
+Email: `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`. For Google Workspace use `smtp.gmail.com` and an app password of a sender account.
+
+`STUDIO_URL` is the link put in every message (default `https://bytexl-content-studio.vercel.app`).

@@ -19,6 +19,7 @@ from pathlib import PurePosixPath
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 
+import review_notify
 import review_store
 import studio
 
@@ -239,6 +240,8 @@ async def submit(file: UploadFile = File(...), title: str = Form(""), due: str =
         if send:
             history(r, user, "Sent for review", "Version 1")
         save(r, f"New review: {r['title']}")
+        if send:
+            review_notify.notify("sent", r, user)
     return row(r)
 
 
@@ -306,6 +309,8 @@ async def new_version(review_id: str, file: UploadFile = File(...), note: str = 
         r.pop("approvedVersion", None)
         history(r, user, "New version" if was_draft else "Sent for review", f"Version {r['version']}" + (": " + note.strip() if note.strip() else ""))
         save(r, f"{r['title']}: version {r['version']} sent for review")
+        if not was_draft:
+            review_notify.notify("sent", r, user)
     return row(r)
 
 
@@ -322,6 +327,7 @@ def send(review_id: str, user=Depends(studio.who)):
         r["updated"] = now()
         history(r, user, "Sent for review", f"Version {r['version']}")
         save(r, f"{r['title']}: sent for review")
+        review_notify.notify("sent", r, user)
     return row(r)
 
 
@@ -430,6 +436,7 @@ def decide(review_id: str, payload: Decision, user=Depends(studio.who)):
             history(r, user, "Requested changes", payload.text.strip())
         r["updated"] = now()
         save(r, f"{r['title']}: {r['status']}")
+        review_notify.notify("approved" if r["status"] == APPROVED else "changes", r, user)
     return row(r)
 
 
@@ -445,4 +452,5 @@ def published(review_id: str, user=Depends(studio.who)):
         r["updated"] = now()
         history(r, user, "Published to ByteXL", f"Version {r['approvedVersion']}")
         save(r, f"{r['title']}: published")
+        review_notify.notify("published", r, user)
     return row(r)
