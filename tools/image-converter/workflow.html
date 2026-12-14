@@ -193,7 +193,7 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
 .qring{width:34px;height:34px;border-radius:50%;border:4px solid #dbe9f3;border-top-color:#169bd6;animation:qr 1s linear infinite;grid-row:1/3}
 .qtrack{grid-column:1/-1;height:6px;border-radius:99px;background:#dde9f2;overflow:hidden}.qtrack i{display:block;height:100%;width:35%;border-radius:99px;background:linear-gradient(90deg,#169bd6,#8b5fd6);animation:qt 1.4s ease-in-out infinite}
 @keyframes qr{to{transform:rotate(360deg)}}@keyframes qt{0%{margin-left:-35%}100%{margin-left:100%}}
-.qb .ghost.spin{animation:qr 1s linear infinite}
+.qb .ghost.spin .ri{display:inline-block;animation:qr 1s linear infinite}.ri{display:inline-block;margin-right:4px}
 .qshim{height:84px;border-radius:16px;background:linear-gradient(90deg,#eef4f9 25%,#f8fbfd 50%,#eef4f9 75%);background-size:200% 100%;animation:qs 1.2s infinite}
 @keyframes qs{to{background-position:-200% 0}}
 .qup{display:flex;flex-direction:column;gap:12px}
@@ -221,9 +221,9 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
 .pcol h4{margin:2px 4px 4px;font-size:12px;display:flex;align-items:center;gap:6px;letter-spacing:.3px;text-transform:uppercase}.pcol h4 i{font-style:normal;color:#7d92a1}.pcol h4:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
 .pcard{background:#fff;border:1px solid #e3edf4;border-radius:12px;padding:10px 12px;cursor:pointer;display:grid;gap:7px;box-shadow:0 1px 3px #2a60840d}.pcard:hover{border-color:#9ccbe8;box-shadow:0 4px 12px #2a608418}.pcard b{font-size:13px;line-height:1.3}
 .pmeta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:11px;color:#7d92a1}
-.av{width:22px;height:22px;border-radius:50%;background:#8b5fd6;color:#fff;display:inline-grid;place-items:center;font-size:10px;font-weight:700}
+.pav{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,#169bd6,#8b5fd6);color:#fff;display:inline-grid;place-items:center;font-size:10px;font-weight:700}
 .due{border-radius:6px;padding:1px 7px;background:#eef4f9;color:#46606f;font-weight:600}.due.late{background:#fde1d9;color:#a2402b}.due.soon{background:#fff0d9;color:#9a5a00}
-.me{background:#dff0fb;color:#176fae;border-radius:6px;padding:1px 7px;font-weight:700}
+.wme{background:#dff0fb;color:#176fae;border-radius:6px;padding:1px 7px;font-weight:700}
 .ptable{width:100%;border-collapse:collapse;font-size:13px}.ptable td,.ptable th{text-align:left;padding:10px 8px;border-top:1px solid #e9f0f5}.ptable th{border:0;color:#7d92a1;font-size:11px;text-transform:uppercase}.ptable tr.row2{cursor:pointer}.ptable tr.row2:hover{background:#f4f8fb}
 .pback{background:none;border:0;color:#176fae;font-weight:700;cursor:pointer;padding:0 0 6px;font-size:13px}
 .pr input[type=date]{border:1px solid #cfe0ec;border-radius:9px;padding:5px 8px;font:13px -apple-system,sans-serif}
@@ -241,11 +241,53 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
 .pnav a{display:flex;justify-content:space-between;gap:6px;padding:6px 10px;border-radius:9px;font-size:13px;color:#33495a;cursor:pointer}.pnav a:hover{background:#eef6fc}.pnav a.on{background:#dff0fb;color:#176fae;font-weight:600}
 .pnav a i{font-style:normal;background:#f0a93b;color:#fff;border-radius:99px;padding:0 7px;font-size:11px;font-weight:700}
 .pview{background:#fff;border:1px solid #e3edf4;border-radius:16px;padding:18px 22px;line-height:1.65;overflow-wrap:anywhere}.pview h1,.pview h2,.pview h3{margin:.9em 0 .4em}.pview pre{background:#f4f8fb;border-radius:10px;padding:12px;overflow:auto;font-size:12.5px}.pview code{background:#eef3f7;border-radius:5px;padding:1px 5px}.pview pre code{background:none;padding:0}.pview img{max-width:100%;border-radius:10px}
-.popt{border:1px solid #e3edf4;border-radius:10px;padding:8px 12px;margin:6px 0}.popt.right{background:#e4f6ee;border-color:#9fd9c0}
+.popt{border:1px solid #e3edf4;border-radius:10px;padding:8px 12px;margin:6px 0}.popt.good{background:#e4f6ee;border-color:#9fd9c0}
 .pcm{margin-top:14px;display:grid;gap:8px}.pc{border:1px solid #e3edf4;border-radius:12px;padding:10px 12px;font-size:13px;background:#fbfdff}.pc.done{opacity:.6}.pc.rep{margin-left:22px;background:#f7fafc}.pc .q{border-left:3px solid #f0a93b;padding-left:8px;color:#6f8594;margin:4px 0;font-style:italic}.pc small{color:#7d92a1}
 .pcm form{display:flex;gap:8px}.pcm input{flex:1;border:1px solid #cfe0ec;border-radius:10px;padding:8px 10px;font:13px -apple-system,sans-serif}
 .phist{font-size:12px;color:#7d92a1;display:grid;gap:3px;margin-top:6px}
 @media(max-width:900px){.prgrid,.pbody{grid-template-columns:1fr}}
+
+/* layout polish */
+.pr .qbh,.qb .qbh{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pr.detail .qbh{display:none}
+.popt{display:flex;gap:10px;align-items:baseline}.popt p{margin:0}.popt>div,.popt>span{min-width:0}
+#prHome{flex:1;min-height:0;display:flex;flex-direction:column}#prHome[hidden]{display:none}
+.pboard{flex:1;min-height:200px;align-items:stretch}
+.pcol{min-height:0}
+.pempty{border:1.5px dashed #d3e2ee;border-radius:12px;display:grid;place-items:center;color:#9db0be;font-size:12px;font-weight:600;height:72px}
+.phead{gap:12px}.phead h2{margin:0;font-size:20px;letter-spacing:-.4px}
+.pctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pctl .chip2,.pctl .me,.pctl span{white-space:nowrap}.pctl .wme,.pctl>span:not(.chip2){border-radius:999px;padding:3px 10px;background:#eef4f9;font-size:11px;font-weight:700;color:#46606f}.pctl .wme{background:#dff0fb;color:#176fae}
+.pr select,.pr input[type=date]{border:1px solid #cfe0ec;border-radius:10px;padding:6px 10px;height:34px;font:13px -apple-system,sans-serif;background:#fff;color:#33495a;outline:none}
+.pr select:focus,.pr input[type=date]:focus,.pr .pcm input:focus,.pbar textarea:focus{border-color:#159bd6;box-shadow:0 0 0 3px #159bd622}
+.pr .ghost{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px}
+.pbar{border-radius:16px;align-items:center}.pbar button,.pr .btn{height:36px;padding:0 18px;border-radius:12px}
+.pcm input{height:38px;border-radius:12px}.pcm .btn{height:38px;border-radius:12px}
+.pview,.pc,.popt{border-radius:14px}.pview pre{border-radius:12px}
+.pnav{padding:4px}.pnav a{border-radius:10px}
+.qb .qbh .ghost{height:34px;padding:0 14px;border-radius:12px}
+.qpanel{display:flex;flex-direction:column;border-radius:16px}.qpanel h4{flex:none}
+.qpanel .qrows{flex:1;display:flex;flex-direction:column;justify-content:space-around}
+.qpanel .qcols{flex:1;height:auto;min-height:132px}
+.qtile{border-radius:16px}
+
+.bars:empty:before,#syncRows:empty:before{content:"Nothing yet";display:grid;place-items:center;flex:1;width:100%;min-height:54px;border:1.5px dashed #d3e2ee;border-radius:12px;color:#9db0be;font-size:12px;font-weight:600}
+.hintx{border-radius:12px}
+.err-box,.ok-box{border-radius:12px}
+
+@media(max-width:900px){
+ #app{grid-template-rows:auto auto;padding:10px 12px 16px}
+ .top{flex-wrap:wrap;row-gap:8px}.top .sp{display:none}.qbmode{order:-1;width:100%}.qbmode button{flex:1;padding:8px 6px}
+ .main>*{min-width:0}.card{max-width:100%}
+ .pboard{grid-auto-flow:row;grid-auto-columns:auto;overflow:visible}.pcol{min-height:0}
+ .pr,.qb{padding:14px}
+ .phead{align-items:flex-start}
+ .pnav{max-height:220px}
+ .qpanel .qrows{justify-content:flex-start}
+ .ptable{display:block;overflow-x:auto;white-space:nowrap}
+ .qbar{grid-template-columns:84px 1fr 48px}
+}
+@media(max-width:520px){.top .me b{display:none}.top .me{padding:4px}.overall{padding:9px 12px}}
 .qbmode{display:inline-flex;background:#fff;border-radius:14px;padding:4px;gap:4px;box-shadow:0 2px 8px #2a60840f}.qbmode button{box-shadow:none;background:transparent;color:#5f7686;padding:8px 16px}.qbmode button.on{background:linear-gradient(100deg,#169bd6,#8b5fd6);color:#fff}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
@@ -278,7 +320,7 @@ dialog{border:0;border-radius:26px;padding:0;color:#233341;box-shadow:0 30px 120
    <div class="foot"><button class="go" id="run" disabled>Sync</button></div>
   </section>
   <section class="card qb" id="qbank" hidden aria-label="Question bank">
-  <div class="qbh"><h1 class="t">Question bank</h1><button id="qaRefresh" class="ghost" title="Refresh">↻</button></div>
+  <div class="qbh"><h1 class="t">Question bank</h1><button id="qaRefresh" class="ghost" title="Refresh the numbers"><span class="ri">↻</span> Refresh</button></div>
   <div class="qa" id="qa"><div class="qtiles" id="qaTiles"></div><div class="qpanels" id="qaPanels"></div></div>
   <div class="qup">
    <div class="qtpl"><button class="ghost" id="tplMcq">↓ MCQ template</button><button class="ghost" id="tplCoding">↓ Coding template</button></div>
@@ -590,8 +632,8 @@ function qaRender(d){
  el('qaTiles').innerHTML=tiles.map(t=>'<div class="qtile" style="--c:'+t[2]+'"><span>'+t[0]+'</span><b>'+fmt(t[1])+'</b><i>'+t[3]+'</i></div>').join('');
  const dc={easy:'#2bb583',medium:'#f0a93b',hard:'#d9573b',unspecified:'#9fb2c0'};
  const mm=Math.max(1,...d.months.map(m=>m.value));
- el('qaPanels').innerHTML='<div class="qpanel"><h4>Difficulty</h4>'+qaBars(d.difficulty,r=>dc[r.label])+'</div>'+
-  '<div class="qpanel"><h4>Top subjects <small>('+fmt(d.subjectCount)+' total)</small></h4>'+qaBars(d.subjects,()=>'#169bd6')+'</div>'+
+ el('qaPanels').innerHTML='<div class="qpanel"><h4>Difficulty</h4><div class="qrows">'+qaBars(d.difficulty,r=>dc[r.label])+'</div></div>'+
+  '<div class="qpanel"><h4>Top subjects <small>('+fmt(d.subjectCount)+' total)</small></h4>'+'<div class="qrows">'+qaBars(d.subjects,()=>'#169bd6')+'</div></div>'+
   '<div class="qpanel"><h4>Added per month</h4><div class="qcols">'+d.months.map(m=>'<div title="'+esc(m.label)+': '+m.value+'"><span>'+fmt(m.value)+'</span><i style="height:'+Math.max(3,m.value/mm*92)+'px"></i><span>'+esc(m.label.slice(5))+'</span></div>').join('')+'</div></div>';
 }
 let qaTimer=null;
@@ -680,9 +722,10 @@ const PRCOL=[['Open','#9aa9b5'],['Under Review','#f0a93b'],['Changes Requested',
 const PRST={'Open':'c-kind','Under Review':'c-await','Changes Requested':'c-chg','Approved':'c-ok','Published':'c-pub'};
 let prRows=[],prCur=null,prData=null,prItems=null,prSel='',prVer=0,pubPkg=null,prMode=localStorage.getItem('prMode')||'board',prMeOnly=false;
 const isMgr=()=>user&&user.role==='reviewer',myRole=()=>isMgr()?'manager':'lead';
+const pl=(n,w)=>n+' '+w+(n===1?'':'s');
 const ini=n=>String(n||'?').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
 function dueChip(r){if(!r.due||r.status==='Published')return '';const d=new Date(r.due+'T23:59:59'),days=Math.ceil((d-Date.now())/864e5);const cls=days<0?'late':days<=2?'soon':'';return '<span class="due '+cls+'">'+(days<0?'Overdue ':'Due ')+new Date(r.due+'T00:00').toLocaleDateString(undefined,{day:'numeric',month:'short'})+'</span>'}
-function waitChip(r){if(!r.waitingOn)return '';const mine=r.waitingOn===myRole();const days=Math.floor((Date.now()-new Date(r.since))/864e5);return '<span class="'+(mine?'me':'')+'">'+(mine?'Waiting on you':'Waiting on '+(r.waitingOn==='manager'?'manager':'lead'))+(days>0?' · '+days+'d':'')+'</span>'}
+function waitChip(r){if(!r.waitingOn)return '';const mine=r.waitingOn===myRole();const days=Math.floor((Date.now()-new Date(r.since))/864e5);return '<span class="'+(mine?'wme':'')+'">'+(mine?'Waiting on you':'Waiting on '+(r.waitingOn==='manager'?'manager':'lead'))+(days>0?' · '+days+'d':'')+'</span>'}
 async function post(path,body,form){const h=await auth();if(!form){h['Content-Type']='application/json'}const r=await fetch(base+path,{method:'POST',headers:h,body:form||JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
 function mdHtml(src){
  const blocks=[];let t=String(src||'').replace(/```(\w*)\n([\s\S]*?)```/g,(m,l,c)=>{blocks.push('<pre><code>'+esc(c)+'</code></pre>');return '\u0000'+(blocks.length-1)+'\u0000'});
@@ -706,14 +749,14 @@ async function prRefresh(){
  prHome()
 }
 function prHome(){
- el('prMain').hidden=true;el('prHome').hidden=false;
+ el('prMain').hidden=true;el('prHome').hidden=false;el('prv').classList.remove('detail');
  const rows=prRows.filter(r=>!prMeOnly||r.waitingOn===myRole());
  if(!rows.length){el('prHome').innerHTML='<div class="hintx">'+(prMeOnly?'Nothing is waiting on you.':'No packages yet.')+'</div>';return}
  if(prMode==='list'){
   el('prHome').innerHTML='<table class="ptable"><tr><th>Name</th><th>Status</th><th>Waiting on</th><th>Owner</th><th>Due</th><th>Version</th></tr>'+rows.map(r=>'<tr class="row2" data-id="'+r.id+'"><td><b>'+esc(r.title)+'</b> <span class="chip2 c-kind">'+(r.kind==='course'?'Course':'Questions')+'</span></td><td><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span></td><td>'+waitChip(r)+'</td><td>'+esc(r.owner)+'</td><td>'+(dueChip(r)||'—')+'</td><td>v'+r.version+(r.openComments?' · '+r.openComments+' open':'')+'</td></tr>').join('')+'</table>';
  }else{
   const cols=PRCOL.filter(c=>!(isMgr()&&c[0]==='Open'));
-  el('prHome').innerHTML='<div class="pboard">'+cols.map(([name,color])=>{const list=rows.filter(r=>r.status===name);return '<div class="pcol" style="--c:'+color+'"><h4>'+name+' <i>'+list.length+'</i></h4>'+list.map(r=>'<div class="pcard" data-id="'+r.id+'"><b>'+esc(r.title)+'</b><div class="pmeta"><span class="chip2 c-kind">'+(r.kind==='course'?'Course':'Questions')+' · v'+r.version+'</span>'+dueChip(r)+'</div><div class="pmeta"><span class="av" title="'+esc(r.owner)+'">'+ini(r.owner)+'</span>'+waitChip(r)+(r.openComments?'<span>💬 '+r.openComments+'</span>':'')+'</div></div>').join('')+'</div>'}).join('')+'</div>';
+  el('prHome').innerHTML='<div class="pboard">'+cols.map(([name,color])=>{const list=rows.filter(r=>r.status===name);return '<div class="pcol" style="--c:'+color+'"><h4>'+name+' <i>'+list.length+'</i></h4>'+(list.length?'':'<div class="pempty">Empty</div>')+list.map(r=>'<div class="pcard" data-id="'+r.id+'"><b>'+esc(r.title)+'</b><div class="pmeta"><span class="chip2 c-kind">'+(r.kind==='course'?'Course':'Questions')+' · v'+r.version+'</span>'+dueChip(r)+'</div><div class="pmeta"><span class="pav" title="'+esc(r.owner)+'">'+ini(r.owner)+'</span>'+waitChip(r)+(r.openComments?'<span>💬 '+r.openComments+'</span>':'')+'</div></div>').join('')+'</div>'}).join('')+'</div>';
  }
  el('prHome').querySelectorAll('[data-id]').forEach(n=>n.onclick=()=>prOpen(n.dataset.id));
 }
@@ -731,17 +774,17 @@ function prTimeline(r,items){
 }
 function prRender(){
  const r=prData,items=prItems.items,mgr=isMgr(),rw=r.row;
- el('prHome').hidden=true;el('prMain').hidden=false;
+ el('prHome').hidden=true;el('prMain').hidden=false;el('prv').classList.add('detail');
  if(!prSel||(prSel!=='_overall'&&!items.some(i=>i.key===prSel)))prSel='_overall';
  const count=k=>r.comments.filter(c=>!c.parent&&!c.done&&c.version===prVer&&c.item===k).length;
  let nav='<a data-k="_overall" class="'+(prSel==='_overall'?'on':'')+'">Overview'+(count('')?'<i>'+count('')+'</i>':'')+'</a>',last=null;
  for(const i of items){if(i.group!==last){last=i.group;nav+='<div class="g">'+esc(i.group)+'</div>'}nav+='<a data-k="'+esc(i.key)+'" class="'+(i.key===prSel?'on':'')+'"><span>'+esc(i.title)+'</span>'+(count(i.key)?'<i>'+count(i.key)+'</i>':'')+'</a>'}
  const it=items.find(i=>i.key===prSel),sum=prItems.summary;
  let view='';
- if(prSel==='_overall')view='<h3 style="margin-top:0">'+esc(r.title)+'</h3><p>'+(r.kind==='course'?sum.readings+' readings · '+sum.questions+' questions · '+sum.tests+' tests':sum.questions+' questions · '+sum.mcq+' MCQ · '+sum.coding+' coding')+'</p><h4>Activity</h4>'+prTimeline(r,items);
+ if(prSel==='_overall')view='<h3 style="margin-top:0">'+esc(r.title)+'</h3><p>'+(r.kind==='course'?pl(sum.readings,'reading')+' · '+pl(sum.questions,'question')+' · '+pl(sum.tests,'test'):pl(sum.questions,'question')+' · '+sum.mcq+' MCQ · '+sum.coding+' coding')+'</p><h4>Activity</h4>'+prTimeline(r,items);
  else if(it){view='<h3 style="margin-top:0">'+esc(it.title)+'</h3>';
   if(it.type==='reading')view+=it.missing?'<div class="hintx">This lesson is listed but its file is not in the ZIP.</div>':mdHtml(it.markdown);
-  else if(it.type==='mcq')view+='<small>'+esc(it.taxonomy||'')+' · '+esc(it.difficulty||'')+'</small>'+mdHtml(it.markdown)+it.options.map((o,n)=>'<div class="popt'+(n+1===it.answer?' right':'')+'">'+(n+1===it.answer?'✓ ':'')+mdHtml(o)+'</div>').join('')+(it.explanation?'<p><b>Explanation</b></p>'+mdHtml(it.explanation):'');
+  else if(it.type==='mcq')view+='<small>'+esc(it.taxonomy||'')+' · '+esc(it.difficulty||'')+'</small>'+mdHtml(it.markdown)+it.options.map((o,n)=>'<div class="popt'+(n+1===it.answer?' good':'')+'">'+(n+1===it.answer?'<b style="color:#1d7a58">✓</b>':'')+'<div>'+mdHtml(o)+'</div></div>').join('')+(it.explanation?'<p><b>Explanation</b></p>'+mdHtml(it.explanation):'');
   else if(it.type==='coding')view+='<small>'+esc(it.taxonomy||'')+' · '+esc(it.difficulty||'')+' · '+esc(it.languages.join(', '))+'</small>'+mdHtml(it.markdown)+'<p><b>Test cases</b></p>'+it.cases.map((c,n)=>'<div class="popt"><small>Case '+(n+1)+' · '+c.visibility+'</small><pre><code>'+esc(c.input)+'</code></pre><pre><code>'+esc(c.output)+'</code></pre></div>').join('')+Object.entries(it.solutions).map(([l,c])=>'<p><b>Solution ('+esc(l)+')</b></p><pre><code>'+esc(c)+'</code></pre>').join('')+(it.explanation?'<p><b>Explanation</b></p>'+mdHtml(it.explanation):'');
   else view+='<p>'+esc(it.destination)+' test · '+(it.minutes||'')+' min</p><ol>'+it.questions.map(q=>'<li>'+esc(q)+'</li>').join('')+'</ol>'}
  const key=prSel==='_overall'?'':prSel,mine=r.comments.filter(c=>c.item===key&&c.version===prVer),tops=mine.filter(c=>!c.parent);
@@ -750,8 +793,8 @@ function prRender(){
  let bar='';
  if(mgr&&r.status==='Under Review')bar='<div class="pbar"><textarea id="prNote" rows="2" placeholder="Note to the content lead"></textarea><button class="warn" id="prChg">Request changes</button><button class="ok" id="prOk">Approve v'+r.version+'</button></div>';
  else if(!mgr&&r.status!=='Published')bar='<div class="pbar">'+((r.status==='Open'||r.status==='Changes Requested')?'<button class="ok" id="prSendNow">'+(r.status==='Open'?'Send for review':'Send back for review')+'</button>':'')+'<label class="ghost">Send new version<input id="prNew" type="file" accept=".zip,.xlsx" hidden></label>'+(r.status==='Approved'?'<button class="ok" id="prPub">Publish approved v'+r.approvedVersion+'</button>':'')+'</div>';
- el('prMain').innerHTML='<button class="pback" id="prBk">← Reviews</button><div class="phead"><h2>'+esc(r.title)+'</h2><span><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span> '+waitChip(rw)+' <input type="date" id="prDue" value="'+esc(r.due||'')+'" title="Due date"'+(r.status==='Published'?' disabled':'')+'> <select id="prV">'+r.versions.map(v=>'<option value="'+v.number+'"'+(v.number===prVer?' selected':'')+'>Version '+v.number+'</option>').join('')+'</select> <button class="ghost" id="prDl">↓</button></span></div>'+bar+
-  '<div class="pbody"><div class="pnav">'+nav+'</div><div><div class="pview" id="prView">'+view+'</div><div class="pcm">'+cm+(live?'<form id="prForm"><input id="prText" placeholder="'+(it&&prSel!=='_overall'?'Comment on this '+it.type:'Comment on the whole package')+'" maxlength="4000"><button class="btn" id="prAdd">Comment</button></form>':'')+'<div id="prErr"></div></div></div></div>';
+ el('prMain').innerHTML='<button class="pback" id="prBk">← Reviews</button><div class="phead"><h2>'+esc(r.title)+'</h2><div class="pctl"><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span>'+waitChip(rw)+'<input type="date" id="prDue" value="'+esc(r.due||'')+'" title="Due date"'+(r.status==='Published'?' disabled':'')+'> <select id="prV">'+r.versions.map(v=>'<option value="'+v.number+'"'+(v.number===prVer?' selected':'')+'>Version '+v.number+'</option>').join('')+'</select><button class="ghost" id="prDl" title="Download this version">↓</button></div></div>'+bar+
+  '<div class="pbody"><div class="pnav">'+nav+'</div><div><div class="pview" id="prView">'+view+'</div><div class="pcm">'+cm+(live?'<form id="prForm"><input id="prText" placeholder="'+(it&&prSel!=='_overall'?'Comment on this '+(it.type==='mcq'||it.type==='coding'?'question':it.type):'Comment on the whole package')+'" maxlength="4000"><button class="btn" id="prAdd">Comment</button></form>':'')+'<div id="prErr"></div></div></div></div>';
  const M=el('prMain');M.querySelectorAll('.pnav a').forEach(a=>a.onclick=()=>{prSel=a.dataset.k;prRender()});
  el('prBk').onclick=prClose;
  el('prV').onchange=async()=>{prVer=+el('prV').value;prItems=null;await prDetail(true)};
