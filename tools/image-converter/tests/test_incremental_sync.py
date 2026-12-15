@@ -244,3 +244,15 @@ def test_choosing_a_different_series_forgets_what_was_sent_to_the_old_one():
         assert go("sample") == ["created"]
         assert go("sample") == ["skipped"]            # same series: unchanged, left alone
         assert go("another") == ["updated"]           # a different series: the old record does not apply, so it is brought up to date
+
+
+def test_a_unit_updated_in_place_keeps_its_place_and_a_new_one_goes_by_number():
+    existing = [{"_id": "a", "title": "1.2 - Second"}, {"_id": "b", "title": "2.1 - Third"}, {"_id": "c", "title": "Loose notes"}]
+    updated = existing[1]
+    new = {"_id": "n", "title": "1.1 - First"}
+    merged = server.merge_sections(existing, [updated, new])
+    assert [s["_id"] for s in merged] == ["n", "a", "b", "c"]            # the new 1.1 goes first, nothing else moves
+    assert [s["_id"] for s in server.merge_sections(existing, [existing[0]])] == ["a", "b", "c"]   # re-uploading a unit leaves it where it was
+    assert [s["_id"] for s in server.merge_sections([], [new, {"_id": "m", "title": "Plain"}])] == ["n", "m"]
+    stranded = [{"_id": "a", "title": "1.2 - Second"}, {"_id": "b", "title": "2.1 - Third"}, {"_id": "z", "title": "1.1 - First"}]   # an earlier upload left 1.1 at the bottom
+    assert [s["_id"] for s in server.merge_sections(stranded, [stranded[2]])] == ["z", "a", "b"]

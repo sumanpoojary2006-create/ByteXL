@@ -116,6 +116,7 @@ def test_github_store_talks_to_the_contents_api():
     g.put("meta/a.json", b"{}", "m")
     assert g.get("meta/a.json") == b"{}" and g.get("meta/none") is None
     assert g.list("meta/") == ["meta/a.json"]
+    assert g.flush(5) and g.get("meta/a.json") == b"{}"
 
 
 def test_draft_is_private_until_sent_and_has_a_waiting_owner():
@@ -507,3 +508,45 @@ def test_push_without_a_series_must_confirm_a_new_one_and_typos_are_suggested(mo
     assert c.post(f"{base}/lessons/push", json={"paths": [path], "newSeries": True}).status_code == 200
     assert seen == [""]
     pr.configure(None)
+
+
+def test_a_comment_can_be_deleted_only_by_its_author_with_its_replies():
+    c, who = make()
+    pid = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"title": "Del", "send": "true"}).json()["id"]
+    base = f"/studio/api/packages/{pid}"
+    who["u"] = USERS["boss"]
+    top = c.post(f"{base}/comments", json={"text": "Change title", "item": "", "version": 1}).json()
+    who["u"] = USERS["lead"]
+    reply = c.post(f"{base}/comments", json={"text": "ok", "parent": top["id"]}).json()
+    assert c.delete(f"{base}/comments/{top['id']}").status_code == 403           # not the lead's comment
+    who["u"] = USERS["boss"]
+    assert c.delete(f"{base}/comments/nope").status_code == 404
+    assert c.delete(f"{base}/comments/{top['id']}").status_code == 200
+    assert c.get(base).json()["comments"] == []                                    # the reply went with it
+
+
+def test_github_store_answers_at_once_and_writes_in_the_background():
+    import threading, review_store
+    gate, calls = threading.Event(), []
+
+    class Resp:
+        def __init__(self, code, body=None):
+            self.status_code, self._b, self.content, self.text = code, body or {}, b"", ""
+        def json(self):
+            return self._b
+
+    class Slow:
+        headers = {}
+        def request(self, method, url, **kw):
+            if method == "PUT":
+                gate.wait(5)
+                calls.append(url)
+                return Resp(201, {"content": {"sha": "s"}})
+            return Resp(404)
+
+    g = review_store.GitHubStore("o/r", "t")
+    g.http = Slow()
+    g.put("files/a.zip", b"zip-bytes", "m")                    # returns while GitHub is still busy
+    assert g.get("files/a.zip") == b"zip-bytes" and calls == []   # and reads see it straight away
+    gate.set()
+    assert g.flush(5) and len(calls) == 1

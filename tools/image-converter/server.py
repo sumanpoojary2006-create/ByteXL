@@ -2752,6 +2752,34 @@ async def preview_product_upload(payload: dict[str, Any] = Body(...)):
     return {"status": "success", "plan": plan}
 
 
+def merge_sections(existing, plan_ordered):
+    """Sections already on the series stay exactly where they are (they were updated in place); a section that is new
+    goes where its number says, so editing one lesson never sends its unit to the bottom."""
+    existing_ids = {s.get("_id") for s in existing}
+    merged = list(existing)
+
+    def number_of(title, fallback=None):
+        m = re.match(r"\s*(\d+)(?:\.(\d+))?", str(title or ""))
+        if m:
+            return (int(m.group(1)), int(m.group(2) or 0))
+        return (fallback, 0) if fallback is not None else None
+
+    for section in plan_ordered:
+        unit = section.get("_unitNumber")
+        want = number_of(section.get("title"), unit if unit not in (None, 9999) else None)
+        if section.get("_id") in existing_ids:
+            if want is None:
+                continue                      # an unnumbered unit stays where it is
+            merged = [x for x in merged if x.get("_id") != section.get("_id")]
+        at = len(merged)
+        if want is not None:
+            after = [i for i, other in enumerate(merged) if (number_of(other.get("title")) or (10**9, 0)) <= want]
+            before = [i for i, other in enumerate(merged) if number_of(other.get("title")) is not None and number_of(other.get("title")) > want]
+            at = (after[-1] + 1) if after else (before[0] if before else len(merged))
+        merged.insert(at, section)
+    return merged
+
+
 @app.post("/upload-to-product")
 async def upload_to_product(payload: dict[str, Any] = Body(...)):
     if payload.get("confirm") is not True:
@@ -2876,11 +2904,7 @@ async def upload_to_product(payload: dict[str, Any] = Body(...)):
     else:
         # Merge mode: preserve existing sections that are NOT in this upload
         # (e.g. other semester units), then append new sections in ZIP order.
-        existing_not_in_plan = [
-            s for s in content.get("contentSections", [])
-            if s.get("_id") not in seen_ids
-        ]
-        content["contentSections"] = existing_not_in_plan + plan_ordered
+        content["contentSections"] = merge_sections(content.get("contentSections", []), plan_ordered)
 
     for section in content.get("contentSections", []) or []:
         section.pop("_unitNumber", None)

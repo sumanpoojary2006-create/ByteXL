@@ -357,6 +357,8 @@ dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
 
 .pnav a i,.pnav .tn i{flex:none;align-self:center;font-style:normal;font-weight:700;font-size:11px;line-height:18px;min-width:20px;height:18px;padding:0 6px;box-sizing:border-box;text-align:center;border-radius:99px;background:#f0a93b;color:#fff}
 .tgs{display:grid;gap:6px;margin-top:8px}.tgs .tgi.sug{border-color:#9fd9c0;background:#f1fbf6}.tg .c-ok{margin-left:4px}
+.pc .dng{color:#b3402a}#prMain.refreshing{opacity:.72;cursor:progress;transition:opacity .15s}
+.cf{display:grid;gap:6px;margin:10px 0}.cf>div{display:flex;justify-content:space-between;gap:16px;background:#f4f8fb;border-radius:10px;padding:8px 12px;font-size:13px}.cf span{color:#5f7686}#prUp .lane{margin-top:10px;min-height:70px;max-height:220px}#prUp .meters{margin-top:10px}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>
@@ -435,6 +437,7 @@ const TAG={plan:{created:'Add',updated:'Update',skipped:'Unchanged',pending:'Wai
   for(let i=0;n&&n!==document.body&&i<6;i++,n=n.parentElement){if(n.disabled||n.id==='bell')break;if(n.tagName==='BUTTON'||n.tagName==='A'||getComputedStyle(n).cursor==='pointer'){b=n;break}}
   last=b&&{b,t:Date.now()};
  },true);
+ document.addEventListener('submit',e=>{const b=e.target.querySelector&&e.target.querySelector('button:not([type=button]):not(.ghost)');if(b)last={b,t:Date.now()}},true);
  window.fetch=function(url,init){
   const quiet=(init&&init.quiet)||/\/asset\?/.test(String(url));
   if(quiet)return real(url,init);
@@ -450,7 +453,7 @@ function waitHtml(title,note){return '<div class="wait"><div class="wait-ring"><
 function showWait(host,title,steps,keep){const t0=Date.now();if(!keep)host.innerHTML=waitHtml(title,steps[0][1]);const timer=setInterval(()=>{const n=host.querySelector('.wait-n');if(!n){clearInterval(timer);return}const s=(Date.now()-t0)/1000,cur=[...steps].reverse().find(x=>s>=x[0])||steps[0];n.textContent=cur[1]+' · '+Math.floor(s)+' s'},500);return()=>clearInterval(timer)}
 const fmt=n=>Number(n||0).toLocaleString();
 async function auth(){const h={};if(devEmail)h['X-Studio-Email']=devEmail;else if(clerk&&clerk.session)h.Authorization='Bearer '+await clerk.session.getToken();return h}
-async function api(path,quiet){const r=await fetch(base+path,{headers:await auth(),quiet});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
+async function api(path,quiet){const r=await fetch(base+path,{headers:await auth(),quiet,cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
 
 /* ---------- sign in ---------- */
 function loadScript(src,attrs={}){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.crossOrigin='anonymous';for(const[k,v]of Object.entries(attrs))s.setAttribute(k,v);s.onload=ok;s.onerror=()=>no(Error('Email sign-in could not load. Check your connection.'));document.head.append(s)})}
@@ -823,6 +826,7 @@ const pl=(n,w)=>n+' '+w+(n===1?'':'s');
 const ini=n=>String(n||'?').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
 function dueChip(r){if(!r.due||r.status==='Published')return '';const d=new Date(r.due+'T23:59:59'),days=Math.ceil((d-Date.now())/864e5);const cls=days<0?'late':days<=2?'soon':'';return '<span class="due '+cls+'">'+(days<0?'Overdue ':'Due ')+new Date(r.due+'T00:00').toLocaleDateString(undefined,{day:'numeric',month:'short'})+'</span>'}
 function waitChip(r){if(!r.waitingOn)return '';const mine=r.waitingOn===myRole();const days=Math.floor((Date.now()-new Date(r.since))/864e5);return '<span class="'+(mine?'wme':'')+'">'+(mine?'Waiting on you':'Waiting on '+(r.waitingOn==='manager'?'manager':'lead'))+(days>0?' · '+days+'d':'')+'</span>'}
+async function api_del(path){const r=await fetch(base+path,{method:'DELETE',headers:await auth()});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
 async function post(path,body,form){const h=await auth();if(!form){h['Content-Type']='application/json'}const r=await fetch(base+path,{method:'POST',headers:h,body:form||JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
 function mdHtml(src){
  const widgets=[];
@@ -854,7 +858,11 @@ function mdHtml(src){
 async function prLoadAssets(root){const imgs=[...root.querySelectorAll('img[data-asset]')];let n=0,bar=null;
  if(imgs.length){bar=document.createElement('div');bar.className='wait-mini';bar.innerHTML='<span>Loading pictures 0 of '+imgs.length+'</span><div class="wait-bar"><i style="width:0%;animation:none"></i></div>';root.prepend(bar)}
  const tick=()=>{if(!bar)return;n++;bar.querySelector('span').textContent='Loading pictures '+n+' of '+imgs.length;bar.querySelector('i').style.width=Math.round(n/imgs.length*100)+'%';if(n>=imgs.length)setTimeout(()=>bar.remove(),400)};
- for(const img of imgs){const raw=img.dataset.asset;let path=raw;try{path=decodeURIComponent(raw)}catch(e){}try{const r=await fetch(base+'/studio/api/packages/'+prCur+'/asset?version='+prVer+'&path='+encodeURIComponent(path),{headers:await auth()});if(r.ok)img.src=URL.createObjectURL(await r.blob());else img.classList.add('missing')}catch(e){img.classList.add('missing')}tick()}}
+ const hd=imgs.length?await auth():null,work=imgs.slice(),id=prCur,ver=prVer;
+ const one=async()=>{for(let img=work.shift();img;img=work.shift()){const raw=img.dataset.asset;let path=raw;try{path=decodeURIComponent(raw)}catch(e){}const k=id+'|'+ver+'|'+path;
+  try{let u=assetUrls.get(k);if(!u){const r=await fetch(base+'/studio/api/packages/'+id+'/asset?version='+ver+'&path='+encodeURIComponent(path),{headers:hd});if(r.ok){u=URL.createObjectURL(await r.blob());assetUrls.set(k,u)}}if(u)img.src=u;else img.classList.add('missing')}catch(e){img.classList.add('missing')}tick()}};
+ await Promise.all([one(),one(),one(),one(),one(),one()])}
+const assetUrls=new Map();
 
 async function prRefresh(){
  let stopB=()=>{};if(!prLoaded&&!prCur)stopB=showWait(el('prHome'),'Loading the reviews',[[0,'Asking the server'],[5,'The server is waking up, this can take up to a minute']]);
@@ -889,7 +897,8 @@ async function prOpen(id){prExp={};prCur=id;prSel='';prVer=0;prItems=null;
  const stop=showWait(el('prWaitBox'),'Opening the package',[[0,'Fetching it from the store'],[4,'Reading the lessons, questions and tests'],[20,'Big courses take a minute. Nothing is stuck']]);
  try{await prDetail(true)}finally{stop()}}
 function prClose(){prCur=null;prData=null;prItems=null;el('prMain').hidden=true;prRefresh()}
-async function prDetail(reload){
+async function prDetail(reload){const M=el('prMain');M.classList.add('refreshing');try{await prDetail0(reload)}finally{M.classList.remove('refreshing')}}
+async function prDetail0(reload){
  if(!prCur)return;try{prData=await api('/studio/api/packages/'+prCur);if(!prVer||prVer>prData.version)prVer=prData.version;if(reload||!prItems||prItems.ver!==prVer)prItems=Object.assign(await api('/studio/api/packages/'+prCur+'/items?version='+prVer),{ver:prVer})}catch(e){el('prMain').hidden=false;el('prHome').hidden=true;el('prMain').innerHTML='<button class="pback" id="prBk">← Reviews</button><div class="err-box">'+esc(e.message)+'</div>';el('prBk').onclick=prClose;return}
  prRender();
 }
@@ -912,11 +921,12 @@ function prRender(){
  const tabs=SECS.length>1?'<div class="psec">'+SECS.map(x=>'<button data-sec="'+x.id+'" class="'+(x.id===prSec?'on':'')+'">'+x.name+' <small>'+x.list.length+'</small>'+badge(x.list.reduce((a,i)=>a+count(i.key),0))+'</button>').join('')+'</div>':'';
  if(sec&&sec.id==='reading'){
   const cOpen=isOpen('course',true),chapters=[];
-  for(const i of sec.list){let c=chapters.find(x=>x.name===i.group);if(!c){c={name:i.group,list:[]};chapters.push(c)}c.list.push(i)}
+  const units=[],perUnit={};
+  for(const i of sec.list){const u=i.unit||'';if(!units.includes(u)){units.push(u);perUnit[u]=0}let c=chapters.find(x=>x.name===i.group&&x.unit===u);if(!c){c={name:i.group,unit:u,list:[],num:(units.indexOf(u)+1)+'.'+(++perUnit[u])};chapters.push(c)}c.list.push(i)}
   nav+='<button class="tn top" data-t="course"><b class="ar">'+(cOpen?'▾':'▸')+'</b><span>'+esc(prItems.summary.title||r.title)+'</span></button>';
   if(cOpen)for(const c of chapters){
-   const k='c:'+c.name,open=isOpen(k,c.list.some(i=>i.key===prSel)),n=c.list.reduce((a,i)=>a+count(i.key),0);
-   nav+='<button class="tn ch" data-t="'+esc(k)+'"><b class="ar">'+(open?'▾':'▸')+'</b><span>'+esc(c.name)+'</span>'+badge(n)+'</button>';
+   const k='c:'+c.unit+'|'+c.name,open=isOpen(k,c.list.some(i=>i.key===prSel)),n=c.list.reduce((a,i)=>a+count(i.key),0);
+   nav+='<button class="tn ch" data-t="'+esc(k)+'"><b class="ar">'+(open?'▾':'▸')+'</b><span>'+esc(c.num+' - '+c.name.replace(/^\s*\d+(\.\d+)?\s*[-–:.]\s*/,''))+'</span>'+badge(n)+'</button>';
    if(open)nav+=c.list.map(i=>'<div class="tl2">'+lnk(i)+'</div>').join('');
   }
  }else if(sec){
@@ -948,7 +958,7 @@ function prRender(){
   else if(it.type==='taxonomy')view+='<p>'+esc(it.path)+'</p><table class="ptable"><tr><th>Sub-topic</th><th>Questions</th><th>Easy</th><th>Medium</th><th>Hard</th></tr>'+it.rows.map(x=>'<tr><td>'+esc(x.subtopic)+'</td><td>'+x.count+'</td><td>'+x.easy+'</td><td>'+x.medium+'</td><td>'+x.hard+'</td></tr>').join('')+'</table>';
   else view+='<p>'+esc(it.destination)+' test · '+(it.minutes||'')+' min</p><ol>'+it.questions.map(q=>'<li>'+esc(q)+'</li>').join('')+'</ol>'}
  const key=prSel==='_overall'?'':prSel,mine=r.comments.filter(c=>c.item===key&&c.version===prVer),tops=mine.filter(c=>!c.parent);
- const cm=tops.map(c=>{const reps=mine.filter(x=>x.parent===c.id);return '<div class="pc'+(c.done?' done':'')+'" data-cid="'+c.id+'"><b>'+esc(c.by)+'</b> <small>'+(c.role==='reviewer'?'Manager':'Lead')+' · '+new Date(c.at).toLocaleString()+'</small>'+(c.quote?'<div class="q">'+esc(c.quote)+'</div>':'')+'<div>'+esc(c.text)+'</div><div><button class="ghost" data-done="'+c.id+'" data-v="'+(c.done?0:1)+'">'+(c.done?'Reopen':mgr?'Resolve':'Mark done')+'</button> <button class="ghost" data-reply="'+c.id+'">Reply</button></div></div>'+reps.map(x=>'<div class="pc rep"><b>'+esc(x.by)+'</b> <small>'+new Date(x.at).toLocaleString()+'</small><div>'+esc(x.text)+'</div></div>').join('')}).join('');
+ const cm=tops.map(c=>{const reps=mine.filter(x=>x.parent===c.id);return '<div class="pc'+(c.done?' done':'')+'" data-cid="'+c.id+'"><b>'+esc(c.by)+'</b> <small>'+(c.role==='reviewer'?'Manager':'Lead')+' · '+new Date(c.at).toLocaleString()+'</small>'+(c.quote?'<div class="q">'+esc(c.quote)+'</div>':'')+'<div>'+esc(c.text)+'</div><div><button class="ghost" data-done="'+c.id+'" data-v="'+(c.done?0:1)+'">'+(c.done?'Reopen':mgr?'Resolve':'Mark done')+'</button> <button class="ghost" data-reply="'+c.id+'">Reply</button>'+(c.email===user.email?' <button class="ghost dng" data-del="'+c.id+'">Delete</button>':'')+'</div></div>'+reps.map(x=>'<div class="pc rep"><b>'+esc(x.by)+'</b> <small>'+new Date(x.at).toLocaleString()+'</small><div>'+esc(x.text)+'</div>'+(x.email===user.email?'<div><button class="ghost dng" data-del="'+x.id+'">Delete</button></div>':'')+'</div>').join('')}).join('');
  const live=r.status!=='Published'&&prVer===r.version;
  let bar='';
  const upl='<label class="ghost">Upload new version<input id="prNew" type="file" accept=".zip" hidden></label>';
@@ -967,17 +977,18 @@ function prRender(){
  el('prDue').onchange=async()=>{try{await post('/studio/api/packages/'+prCur+'/due',{due:el('prDue').value});await after()}catch(x){fail(x)}};
  if(el('prForm'))el('prForm').onsubmit=async e=>{e.preventDefault();const text=el('prText').value.trim();if(!text)return;try{await post('/studio/api/packages/'+prCur+'/comments',{text,item:key,version:prVer});await after()}catch(x){fail(x)}};
  M.querySelectorAll('[data-done]').forEach(b=>b.onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/comments/'+b.dataset.done+'/done',{done:b.dataset.v==='1'});await after()}catch(x){fail(x)}});
+ M.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this comment? Replies under it go too.'))return;try{await api_del('/studio/api/packages/'+prCur+'/comments/'+b.dataset.del);await after()}catch(x){fail(x)}});
  M.querySelectorAll('[data-reply]').forEach(b=>b.onclick=async()=>{const text=prompt('Reply');if(!text)return;try{await post('/studio/api/packages/'+prCur+'/comments',{text,parent:b.dataset.reply});await after()}catch(x){fail(x)}});
  if(el('prChg'))el('prChg').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/decision',{action:'request_changes',text:el('prNote').value});await after()}catch(x){fail(x)}};
  if(el('prOk'))el('prOk').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/decision',{action:'approve',text:el('prNote').value});await after()}catch(x){fail(x)}};
  if(el('prSendNow'))el('prSendNow').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/send');await after()}catch(x){fail(x)}};
  if(el('prNew'))el('prNew').onchange=()=>{const file=el('prNew').files[0];el('prNew').value='';if(file)prUpload('/studio/api/packages/'+prCur+'/versions',file,async()=>{prVer=0;prItems=null;await prDetail(true)},'Sending the new version')};
  if(el('prPub'))el('prPub').onclick=prPublish;
- if(el('prPush'))el('prPush').onclick=prChoose;
+ if(el('prPush'))el('prPush').onclick=()=>prChoose();
  if(el('prEdit'))el('prEdit').onclick=()=>prEdit(prSel,it.title);
  const lsRun=(list,label)=>{const dlg=el('prUp'),box=el('prUpB');el('prUpT').textContent='Push '+label;
-  box.innerHTML='<div class="pu-file"><b>'+esc(r.title)+'</b></div><div id="tgBox"></div><div class="pu-act" style="gap:8px"><button class="ghost" id="lpX">Cancel</button><button class="ok" id="lpGo">Push</button></div>';if(!dlg.open)dlg.showModal();dlg.oncancel=e=>{e.preventDefault();dlg.close()};
-  el('lpX').onclick=()=>dlg.close();el('lpGo').onclick=()=>{if(!tgState.ready){el('tgBox').insertAdjacentHTML('afterend','<div class="err-box" id="tgE">Choose which series this goes into, or create a new one, before pushing.</div>');setTimeout(()=>{const e=el('tgE');if(e)e.remove()},4000);return}prPush(list.map(x=>x.path))};prTarget(el('tgBox'))};
+  box.innerHTML='<div class="pu-file"><b>'+esc(r.title)+'</b></div><div id="tgBox"></div><label class="sw" style="margin-top:10px"><input type="checkbox" id="lpEd"'+(localStorage.getItem('studioEditors')!=='off'?' checked':'')+'><i></i><span>Convert code to OneCompiler editors</span></label><div class="pu-act" style="gap:8px"><button class="ghost" id="lpX">Cancel</button><button class="ok" id="lpGo">Push</button></div>';if(!dlg.open)dlg.showModal();dlg.oncancel=e=>{e.preventDefault();dlg.close()};
+  el('lpX').onclick=()=>dlg.close();el('lpGo').onclick=()=>{if(!tgState.ready){el('tgBox').insertAdjacentHTML('afterend','<div class="err-box" id="tgE">Choose which series this goes into, or create a new one, before pushing.</div>');setTimeout(()=>{const e=el('tgE');if(e)e.remove()},4000);return}localStorage.setItem('studioEditors',el('lpEd').checked?'on':'off');prPush(list.map(x=>x.path),null,el('lpEd').checked)};prTarget(el('tgBox'))};
  const lsOk=async list=>{try{await post('/studio/api/packages/'+prCur+'/lessons/approve',{paths:list.map(x=>x.path)});await after()}catch(x){fail(x)}};
  if(el('lsOne'))el('lsOne').onclick=()=>lsRun([it],'this lesson');
  if(el('lsGrp'))el('lsGrp').onclick=()=>lsRun(lsCtx.pend,lsCtx.pend.length+' lessons');
@@ -1036,30 +1047,54 @@ async function prTarget(host){
     el('tgR').querySelectorAll('.tgi').forEach(b=>b.onclick=()=>pick(b.dataset.id).catch(e=>{el('tgR').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}))}catch(e){el('tgR').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}},300)};
  };draw();
 }
-async function prChoose(){
+async function prChoose(keep){
  const dlg=el('prUp'),box=el('prUpB');el('prUpT').textContent='What do you want to push?';
  box.innerHTML='<div class="pu-note">Looking at the approved version…</div>';if(!dlg.open)dlg.showModal();dlg.oncancel=e=>{e.preventDefault();dlg.close()};
  let d;try{d=await api('/studio/api/packages/'+prCur+'/push-options')}catch(e){box.innerHTML='<div class="err-box">'+esc(e.message)+'</div><div class="pu-act"><button class="ghost" id="chX">Close</button></div>';el('chX').onclick=()=>dlg.close();return}
- const open=d.parts.some(x=>!x.pushed);
- box.innerHTML='<div class="pu-file"><b>'+esc(prData.title)+'</b><span>version '+d.version+'</span></div><div id="tgBox"></div><div class="chs">'+d.parts.map(x=>'<label class="ch"><input type="checkbox" value="'+esc(x.key)+'"'+(!open||!x.pushed?' checked':'')+'><span><b>'+esc(x.label)+'</b>'+(x.key==='course'?'':' · '+x.count)+(x.pushed?' <em class="chip2 c-pub">On the platform</em>':'')+'</span></label>').join('')+'</div><div id="chE"></div><div class="pu-act" style="gap:8px"><button class="ghost" id="chX">Cancel</button><button class="ok" id="chGo">Push selected</button></div>';
+ const open=d.parts.some(x=>!x.pushed),ticked=k=>keep?keep.parts.includes(k):(!open||!d.parts.find(x=>x.key===k).pushed);
+ const edOn=keep?keep.editors:localStorage.getItem('studioEditors')!=='off';
+ box.innerHTML='<div class="pu-file"><b>'+esc(prData.title)+'</b><span>version '+d.version+'</span></div><div id="tgBox"></div><div class="chs">'+d.parts.map(x=>'<label class="ch"><input type="checkbox" value="'+esc(x.key)+'"'+(ticked(x.key)?' checked':'')+'><span><b>'+esc(x.label)+'</b>'+(x.key==='course'?'':' · '+x.count)+(x.pushed?' <em class="chip2 c-pub">On the platform</em>':'')+'</span></label>').join('')+'</div><label class="sw" style="margin-top:10px"><input type="checkbox" id="chEd"'+(edOn?' checked':'')+'><i></i><span>Convert code to OneCompiler editors</span></label><div id="chE"></div><div class="pu-act" style="gap:8px"><button class="ghost" id="chX">Cancel</button><button class="ok" id="chGo">Review and push</button></div>';
  el('chX').onclick=()=>dlg.close();prTarget(el('tgBox'));
- el('chGo').onclick=()=>{const parts=[...box.querySelectorAll('input:checked')].map(i=>i.value);if(!parts.length){el('chE').innerHTML='<div class="err-box">Tick at least one part.</div>';return}if(!tgState.ready&&parts.some(x=>x==='reading'||x==='course')){el('chE').innerHTML='<div class="err-box">Choose which series this goes into, or create a new one, before pushing.</div>';return}prPush(false,parts)}
+ el('chGo').onclick=()=>{const parts=[...box.querySelectorAll('.chs input:checked')].map(i=>i.value),editors=el('chEd').checked;if(!parts.length){el('chE').innerHTML='<div class="err-box">Tick at least one part.</div>';return}if(!tgState.ready&&parts.some(x=>x==='reading'||x==='course')){el('chE').innerHTML='<div class="err-box">Choose which series this goes into, or create a new one, before pushing.</div>';return}
+  localStorage.setItem('studioEditors',editors?'on':'off');prConfirm(d,parts,editors)}
 }
-async function prPush(paths,parts){
+function prConfirm(d,parts,editors){
+ const dlg=el('prUp'),box=el('prUpB'),t=tgState,mark=v=>'<b style="color:'+(v?'#1d7a58':'#8a9aa7')+'">'+(v?'Yes':'No')+'</b>';
+ el('prUpT').textContent='Check before pushing';
+ const hasRead=parts.includes('reading'),hasCode=hasRead||parts.includes('course');
+ box.innerHTML='<div class="pu-file"><b>'+esc(prData.title)+'</b><span>version '+d.version+'</span></div>'
+  +'<div class="cf"><div><span>Goes into</span>'+(t.current?'<b>'+esc(t.current.title)+'</b>':'<b>A new series</b>')+'</div>'
+  +d.parts.map(x=>'<div><span>'+esc(x.label)+(x.key==='course'?'':' ('+x.count+')')+'</span>'+mark(parts.includes(x.key))+'</div>').join('')
+  +(hasRead?'<div><span>Code turned into OneCompiler editors</span>'+mark(editors)+'</div>':'')+'</div>'
+  +'<div class="pu-note">Anything already on ByteXL exactly as it is will be skipped. New items are created under your name.</div><div class="pu-act" style="gap:8px"><button class="ghost" id="cfB">Back</button><button class="ok" id="cfGo">Confirm and push</button></div>';
+ el('cfB').onclick=()=>prChoose({parts,editors});el('cfGo').onclick=()=>prPush(false,parts,editors)
+}
+async function prPush(paths,parts,editors){
  const dlg=el('prUp'),box=el('prUpB'),title=prData.title,id=prCur;
  el('prUpT').textContent=paths?'Pushing '+paths.length+' lesson'+(paths.length!==1?'s':'')+' to the platform':'Pushing to the platform';
  const close=()=>{dlg.close();prItems=null;prRefresh();prDetail(true)};
- const paint=(msg,done,total,log)=>{box.innerHTML='<div class="pu-file"><b>'+esc(title)+'</b></div><div class="pu-bar"><i style="width:'+(total?Math.round(done/total*100)+'%':'')+'" class="'+(total?'':'ind')+'"></i></div><div class="pu-note">'+esc(msg)+(total?' · '+done+' of '+total:'')+'</div><div class="pu-log">'+log.map(esc).join('<br>')+'</div>'};
+ const RS={readings:['Readings','▤'],images:['Images','▣'],editors:['Code editors','‹›'],questions:['Questions','?'],tests:['Tests','☑']},mt={},jb={};
+ const skel=()=>{box.innerHTML='<div class="pu-file"><b>'+esc(title)+'</b></div><div class="pu-bar"><i class="ind"></i></div><div class="pu-note" id="puN"></div><div class="meters" id="puM"></div><div class="lane" id="puL"></div><div class="pu-log" id="puG"></div>'};
+ const meter=r=>{if(mt[r])return mt[r];const b=document.createElement('div');b.className='meter';b.innerHTML='<div class="t"><span></span><span></span></div><div class="b"><i></i></div>';b.querySelector('span').textContent=RS[r][1]+' '+RS[r][0];el('puM').append(b);return mt[r]={b,total:0,done:0}};
+ const draw=m=>{m.b.querySelectorAll('.t span')[1].textContent=m.done+' / '+m.total;m.b.querySelector('i').style.width=(m.total?Math.min(100,m.done/m.total*100):0)+'%'};
+ const row=(r,label)=>{const k=r+'|'+label;if(jb[k])return jb[k];const j=document.createElement('div');j.className='job';j.innerHTML='<span class="sp"></span><span class="l"></span><span class="k"></span>';j.querySelector('.l').textContent=label;j.querySelector('.k').textContent=RS[r][0];el('puL').prepend(j);return jb[k]=j};
+ const onEv=e=>{
+  if(e.kind==='tally'&&RS[e.resource]){const m=meter(e.resource);m.total+=e.total;draw(m)}
+  else if(e.kind==='tick'&&RS[e.resource]){const m=meter(e.resource),j=row(e.resource,e.label);
+   if(e.state==='done'){m.done++;draw(m);j.classList.add('done');j.querySelector('.sp').textContent='✓';setTimeout(()=>{j.classList.add('gone');setTimeout(()=>j.remove(),550)},900)}
+   else if(e.state==='fail'){j.classList.add('fail');j.querySelector('.sp').textContent='!'}}};
+ const paint=(msg,done,total,log)=>{if(!el('puN'))skel();const bar=box.querySelector('.pu-bar i');bar.style.width=total?Math.round(done/total*100)+'%':'';bar.className=total?'':'ind';el('puN').textContent=msg+(total?' · '+done+' of '+total:'');el('puG').innerHTML=log.slice(-4).map(esc).join('<br>')};
  const end=(html)=>{box.innerHTML='<div class="pu-file"><b>'+esc(title)+'</b></div>'+html+'<div class="pu-act"><button class="ghost" id="puClose">Close</button></div>';el('puClose').onclick=close};
  if(!dlg.open)dlg.showModal();dlg.oncancel=e=>e.preventDefault();
  paint('Starting…',0,0,[]);
  try{
-  const hd=await auth();hd['Content-Type']='application/json';const res=await fetch(base+'/studio/api/packages/'+id+(paths?'/lessons/push':'/push'),{method:'POST',headers:hd,body:JSON.stringify(paths?{paths,newSeries:tgState.newSeries}:{parts:parts||[],newSeries:tgState.newSeries})});
+  const hd=await auth();hd['Content-Type']='application/json';const res=await fetch(base+'/studio/api/packages/'+id+(paths?'/lessons/push':'/push'),{method:'POST',headers:hd,body:JSON.stringify(paths?{paths,newSeries:tgState.newSeries,editors:editors!==false}:{parts:parts||[],newSeries:tgState.newSeries,editors:editors!==false})});
   if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(typeof d.detail==='string'?d.detail:'Could not start the push')}
   const rd=res.body.getReader(),dec=new TextDecoder();let buf='',log=[],last=null;
   for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop();
    for(const ln of lines){if(!ln.trim())continue;let e;try{e=JSON.parse(ln)}catch(x){continue}
     if(e.kind==='activity'){log.push(e.message);log=log.slice(-6);paint(e.message,e.done,e.total,log)}
+    else if(e.kind==='tally'||e.kind==='tick')onEv(e)
     else if(e.kind==='success'||e.kind==='error')last=e}}
   if(!last)throw Error('The connection closed before the push finished. Open the package to see its status.');
   if(last.kind==='success'){

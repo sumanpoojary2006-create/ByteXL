@@ -123,7 +123,7 @@ def build_items(kind, raw):
             group = s.get("chapter") or "Readings"
             for lesson in s["lessons"]:
                 f = by_path.get(lesson["path"])
-                items.append(dict(key="reading:" + lesson["path"], path=lesson["path"], digest=f["hash"] if f else "", group=group or "Readings", title=lesson["title"], type="reading",
+                items.append(dict(key="reading:" + lesson["path"], path=lesson["path"], digest=f["hash"] if f else "", group=group or "Readings", unit=s.get("unit") or "", title=lesson["title"], type="reading",
                                   markdown=md_assets(f["markdown"], str(PurePosixPath(lesson["path"]).parent)) if f else "", missing=f is None))
         for q in questions:
             m = re.search(r"(\d+)\.(\d+)\.\d+$", q["title"])
@@ -531,6 +531,24 @@ def mark_done(review_id: str, comment_id: str, payload: Done, user=Depends(studi
     return c
 
 
+@router.delete("/{review_id}/comments/{comment_id}")
+def delete_comment(review_id: str, comment_id: str, user=Depends(studio.who)):
+    """Whoever wrote a comment can take it back, with the replies under it."""
+    with _lock:
+        r = get(review_id, user)
+        c = next((c for c in r["comments"] if c["id"] == comment_id), None)
+        if not c:
+            raise HTTPException(404, "Comment not found.")
+        if c.get("email") != user["email"]:
+            raise HTTPException(403, "You can only delete your own comments.")
+        if r["status"] == PUBLISHED:
+            raise HTTPException(409, "This package is already published.")
+        r["comments"] = [x for x in r["comments"] if x["id"] != comment_id and x.get("parent") != comment_id]
+        r["updated"] = now()
+        save(r, f"{r['title']}: comment deleted")
+    return row(r)
+
+
 class Decision(BaseModel):
     action: str = Field(pattern="^(approve|request_changes)$")
     text: str = Field(default="", max_length=4000)
@@ -608,7 +626,7 @@ def part_args(parts):
     return selected, (None if kinds in ({"mcq", "coding"}, set()) else kinds)
 
 
-def start_push(r, user, paths=None, parts=None, available=None):
+def start_push(r, user, paths=None, parts=None, available=None, editors=True):
     """Send the approved version to ByteXL on a background thread. Returns a queue of progress events (None marks the end).
     A success marks the package Published; a failure leaves it Approved and is written to its history."""
     import asyncio
@@ -651,7 +669,7 @@ def start_push(r, user, paths=None, parts=None, available=None):
             if author and hasattr(m, "author_override"):
                 m.author_override.set(author)
             if paths:
-                asyncio.run(course_package.run(m, raw, r.get("readingId", ""), completed, ["reading"], owner, report=report, actor=r["ownerEmail"], only=set(paths), overwrite_unrecorded=True, author_id=author))
+                asyncio.run(course_package.run(m, raw, r.get("readingId", ""), completed, ["reading"], owner, report=report, actor=r["ownerEmail"], only=set(paths), overwrite_unrecorded=True, author_id=author, editors=editors))
                 digests = {i["path"]: i["digest"] for i in items_for(r, number)[1] if i["type"] == "reading"}
                 with _lock:
                     for path in paths:
@@ -664,7 +682,7 @@ def start_push(r, user, paths=None, parts=None, available=None):
                 return
             if parts is not None:
                 selected, kinds = part_args(parts)
-                asyncio.run(course_package.run(m, raw, r.get("readingId", ""), completed, selected, owner, report=report, actor=r["ownerEmail"], overwrite_unrecorded=True, author_id=author, kinds=kinds))
+                asyncio.run(course_package.run(m, raw, r.get("readingId", ""), completed, selected, owner, report=report, actor=r["ownerEmail"], overwrite_unrecorded=True, author_id=author, kinds=kinds, editors=editors))
                 names = ", ".join(PART_LABELS[x] for x in PART_LABELS if x in parts)
                 with _lock:
                     done = r.setdefault("stagesPushed", {})
@@ -678,7 +696,7 @@ def start_push(r, user, paths=None, parts=None, available=None):
                 review_notify.notify("pushed" if finished else "parts", r, user)
                 events.put(dict(kind="success", completed=completed, report=report, summary=m.summarize(report)))
                 return
-            asyncio.run(course_package.run(m, raw, r.get("readingId", ""), completed, None, owner, report=report, actor=r["ownerEmail"], overwrite_unrecorded=True, author_id=author))
+            asyncio.run(course_package.run(m, raw, r.get("readingId", ""), completed, None, owner, report=report, actor=r["ownerEmail"], overwrite_unrecorded=True, author_id=author, editors=editors))
             with _lock:
                 r["status"] = PUBLISHED
                 r["updated"] = now()
@@ -818,6 +836,7 @@ def choose_target(review_id: str, payload: Target, user=Depends(studio.who)):
 
 class Parts(BaseModel):
     newSeries: bool = False
+    editors: bool = True
     parts: list[str] = Field(default_factory=list, max_length=10)
 
 
@@ -873,7 +892,7 @@ def push(review_id: str, payload: Optional[Parts] = None, user=Depends(studio.wh
         if unknown:
             raise HTTPException(400, f"This package has nothing to push for: {unknown[0]}")
         _pushing.add(review_id)
-    events = start_push(r, user, parts=parts, available=available)
+    events = start_push(r, user, parts=parts, available=available, editors=payload.editors if payload else True)
 
     def stream():
         while (event := events.get()) is not None:
@@ -885,6 +904,7 @@ def push(review_id: str, payload: Optional[Parts] = None, user=Depends(studio.wh
 
 class Lessons(BaseModel):
     newSeries: bool = False
+    editors: bool = True
     paths: list[str] = Field(min_length=1, max_length=400)
 
 
@@ -943,7 +963,7 @@ def push_lessons(review_id: str, payload: Lessons, user=Depends(studio.who)):
             raise HTTPException(500, "The platform connection is not set up on this server.")
         _pushing.add(review_id)
     import json as _json
-    events = start_push(r, user, list(dict.fromkeys(payload.paths)))
+    events = start_push(r, user, list(dict.fromkeys(payload.paths)), editors=payload.editors)
 
     def stream():
         while (event := events.get()) is not None:
