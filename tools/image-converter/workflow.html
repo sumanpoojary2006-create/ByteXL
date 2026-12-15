@@ -360,12 +360,41 @@ dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
 .pc .dng{color:#b3402a}#prMain.refreshing{opacity:.72;cursor:progress;transition:opacity .15s}
 .cf{display:grid;gap:6px;margin:10px 0}.cf>div{display:flex;justify-content:space-between;gap:16px;background:#f4f8fb;border-radius:10px;padding:8px 12px;font-size:13px}.cf span{color:#5f7686}#prUp .lane{margin-top:10px;min-height:70px;max-height:220px}#prUp .meters{margin-top:10px}
 .runcode{margin:12px 0;border:1px solid #cfe3f1;border-radius:12px;overflow:hidden;background:#fff}.runcode .rc-h{font-size:11px;font-weight:700;color:#176fae;background:#eaf5fc;padding:5px 12px}.runcode iframe{display:block;width:100%;height:520px;border:0}
+
+/* ---- add to a course ---- */
+#addc{gap:16px}#addc h1.t{margin:0}
+#addc .ac-find{position:relative;max-width:560px}#addc input[type=search],#addc .ac-new input,#addc .ac-new select{border:1px solid #cfe0ec;border-radius:12px;padding:10px 14px;font:inherit;background:#fff;outline:0}#addc input[type=search]:focus,#addc .ac-new input:focus{border-color:#169bd6}#addc .ac-find input{width:100%;box-sizing:border-box;padding-right:80px}
+#addc .ac-res{position:absolute;z-index:5;left:0;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid #d6e6f2;border-radius:14px;box-shadow:0 10px 30px #2a608426;max-height:300px;overflow:auto}
+#addc .ac-res button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;padding:9px 14px;cursor:pointer;font:inherit;color:#26394a;border-radius:0}
+#addc .ac-res button:hover{background:#eef6fc}#addc .ac-res small{color:#7d92a1}
+#addc .ac-cols{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:18px;align-items:start}
+@media(max-width:860px){#addc .ac-cols{grid-template-columns:1fr}}
+#addc .ac-tree{border:1px solid #d6e6f2;border-radius:16px;background:#fff;padding:8px;max-height:620px;overflow:auto}
+#addc .ac-tree h3{margin:6px 8px 8px;font-size:15px}
+#addc .ac-u{border-radius:12px;padding:8px 10px;cursor:pointer;display:flex;gap:8px;align-items:center;border:2px solid transparent}
+#addc .ac-u:hover{background:#eef6fc}#addc .ac-u.on{border-color:#169bd6;background:#e6f4fc}
+#addc .ac-u b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}#addc .ac-u i{font-style:normal;font-size:11px;color:#7d92a1;font-weight:700}
+#addc .ac-l{padding:2px 10px 2px 34px;font-size:12.5px;color:#5f7686;overflow-wrap:anywhere}
+#addc .ac-new{border:2px dashed #9ccbe8;background:#f4faff}#addc .ac-new.on{border-style:solid}
+#addc .ac-new input,#addc .ac-new select{width:100%;box-sizing:border-box;margin-top:6px}
+#addc .ac-right{display:flex;flex-direction:column;gap:12px;min-width:0}
+#addc .ac-lessons{display:flex;flex-direction:column;gap:6px}
+#addc .ac-row{display:flex;gap:8px;align-items:center;border:1px solid #d6e6f2;border-radius:12px;background:#fff;padding:7px 10px}
+#addc .ac-row input{flex:1;min-width:0;border:1px solid transparent;background:transparent;font:inherit;font-weight:600;padding:4px 6px;border-radius:8px}#addc .ac-row input:focus{border-color:#9ccbe8;background:#fff}
+#addc .ac-row .n{width:22px;text-align:center;color:#7d92a1;font-weight:700;font-size:12px}
+#addc .ac-row .x{background:none;border:0;cursor:pointer;color:#7d92a1;font-size:16px;padding:2px 6px}#addc .ac-row .x:hover{color:#d9573b}
+#addc .ac-row small{white-space:nowrap}
+#addc .ac-opts{display:flex;flex-wrap:wrap;gap:10px}#addc .ac-opt{display:flex;gap:10px;align-items:flex-start;border:1px solid #d6e6f2;border-radius:14px;padding:10px 14px;background:#fff;flex:1;min-width:240px;cursor:pointer}
+#addc .ac-opt b{display:block;font-size:14px}#addc .ac-opt span{font-size:12.5px;color:#5f7686}
+#addc .ac-prog{border:1px solid #d6e6f2;border-radius:14px;background:#fff;padding:12px 14px}
+#addc .ac-bar{height:8px;border-radius:99px;background:#e5eff7;overflow:hidden;margin:8px 0}#addc .ac-bar i{display:block;height:100%;background:#169bd6;transition:width .3s}
+#addc .ac-empty{color:#7d92a1;padding:16px;text-align:center}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>
  <div id="authMount"></div><div id="authError" hidden></div></div></div>
 <div id="app" hidden>
- <div class="top"><span class="logo">byte<span>XL</span></span><div class="qbmode" role="tablist" aria-label="Section"><button id="modeReview" class="on" role="tab"><b class="no">1</b>Reviews</button><button id="modeSync" role="tab"><b class="no">2</b>Course sync</button><button id="modeBank" role="tab"><b class="no">3</b>Question bank</button></div><span class="sp"></span>
+ <div class="top"><span class="logo">byte<span>XL</span></span><div class="qbmode" role="tablist" aria-label="Section"><button id="modeReview" class="on" role="tab"><b class="no">1</b>Reviews</button><button id="modeSync" role="tab"><b class="no">2</b>Course sync</button><button id="modeBank" role="tab"><b class="no">3</b>Question bank</button><button id="modeAdd" role="tab"><b class="no">4</b>Add to course</button></div><span class="sp"></span>
   <div class="me"><span class="av" id="avatar"></span><b id="meName"></b></div>
   <button class="overall" id="overallBtn">◔ Overall</button>
   <span class="bellwrap"><button class="icon" id="bell" title="Notifications" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">&#128276;<i id="bellN" hidden></i></button></span>
@@ -400,6 +429,11 @@ dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
    <div class="actions"><button class="go" id="qbRun" disabled>Upload</button><label class="opt"><input type="checkbox" id="qbUpdate"> Update existing</label></div>
   </div>
  </section>
+  <section class="card qb" id="addc" hidden aria-label="Add to a course">
+   <div class="qbh"><h1 class="t">Add to a course</h1></div>
+   <div class="ac-find"><input id="acQ" type="search" placeholder="Search a course on the platform" autocomplete="off" aria-label="Search a course"><button id="acScope" class="ghost" type="button" title="Your courses or all courses" style="position:absolute;right:6px;top:5px">Mine</button><div class="ac-res" id="acRes" hidden></div></div>
+   <div id="acBody"></div>
+  </section>
   <section class="card pr" id="prv" hidden aria-label="Reviews">
    <div class="qbh"><h1 class="t">Reviews</h1><div class="prtools"><div class="seg2" id="prView2"><button id="prBoard" class="on">Board</button><button id="prListBtn">List</button></div><select class="ghost" id="prWho" hidden aria-label="Filter by content lead"></select><button class="ghost" id="prMe">Waiting on me</button><a class="ghost" id="prTpl" href="#">↓ Template ZIP</a><label class="ghost" id="prSend" hidden>+ New package<input id="prFile" type="file" accept=".zip" hidden></label></div></div>
    <div id="prHome"></div><div id="prMain" hidden></div>
@@ -1173,8 +1207,77 @@ el('prListBtn').onclick=()=>{prMode='list';localStorage.setItem('prMode',prMode)
 el('prWho').onchange=e=>{prWho=e.target.value;prHome()};
 el('prMe').onclick=()=>{prMeOnly=!prMeOnly;prClose()};
 
-function setMode(m){const bank=m==="bank",rev=m==="review";el("qbank").hidden=!bank;el("prv").hidden=!rev;document.querySelector(".card.sync").hidden=bank||rev;document.querySelector(".main").classList.toggle("bank",bank||rev);if(bank&&!qaLoaded)qaLoad();if(rev)prRefresh();el("modeSync").classList.toggle("on",m==="sync");el("modeBank").classList.toggle("on",bank);el("modeReview").classList.toggle("on",rev)}
-el("modeSync").onclick=()=>setMode("sync");el("modeBank").onclick=()=>setMode("bank");el("modeReview").onclick=()=>setMode("review");
+function setMode(m){const bank=m==="bank",rev=m==="review",add=m==="add";el("qbank").hidden=!bank;el("addc").hidden=!add;el("prv").hidden=!rev;document.querySelector(".card.sync").hidden=bank||rev||add;document.querySelector(".main").classList.toggle("bank",bank||rev||add);if(bank&&!qaLoaded)qaLoad();if(rev)prRefresh();if(add)acStart();el("modeSync").classList.toggle("on",m==="sync");el("modeBank").classList.toggle("on",bank);el("modeAdd").classList.toggle("on",add);el("modeReview").classList.toggle("on",rev)}
+el("modeSync").onclick=()=>setMode("sync");el("modeBank").onclick=()=>setMode("bank");el("modeReview").onclick=()=>setMode("review");el("modeAdd").onclick=()=>setMode("add");
+/* ---------- add lessons to a course already on the platform ---------- */
+const AC={scope:'mine',list:null,course:null,target:'new',unit:'',after:'',files:[],titles:{},skip:[],order:[],images:localStorage.getItem('acImages')!=='off',editors:localStorage.getItem('acEditors')!=='off',pv:null,busy:false,result:null};
+let acTimer=null,acSeq=0;
+async function acStart(){if(AC.list)return acResults();try{const r=await api('/studio/api/courses?scope='+AC.scope);AC.list=r.items;acResults()}catch(e){el('acRes').hidden=false;el('acRes').innerHTML='<div class="ac-empty">'+esc(e.message)+'</div>'}}
+function acResults(){const q=el('acQ').value.trim().toLowerCase(),rows=(AC.list||[]).filter(c=>!q||c.title.toLowerCase().includes(q)||c.id.toLowerCase().includes(q)).slice(0,8),box=el('acRes');
+ box.innerHTML=rows.length?rows.map(c=>'<button data-id="'+esc(c.id)+'"><b>'+esc(c.title)+'</b><small>'+c.chapters+' units · '+c.topics+' lessons</small></button>').join(''):'<div class="ac-empty">No course matches</div>';
+ box.querySelectorAll('button').forEach(b=>b.onmousedown=()=>acOpen(b.dataset.id))}
+el('acQ').addEventListener('focus',()=>{el('acRes').hidden=false;acStart()});el('acQ').addEventListener('input',()=>{el('acRes').hidden=false;acResults()});el('acQ').addEventListener('blur',()=>setTimeout(()=>{el('acRes').hidden=true},150));
+el('acScope').onclick=()=>{AC.scope=AC.scope==='mine'?'all':'mine';el('acScope').textContent=AC.scope==='mine'?'Mine':'All';AC.list=null;el('acRes').hidden=false;acStart()};
+async function acOpen(id){el('acRes').hidden=true;el('acBody').innerHTML='<div class="ac-empty">Opening the course…</div>';
+ try{const c=await api('/studio/api/add/course/'+encodeURIComponent(id));AC.course=c;AC.target='new';AC.unit='';AC.after='';AC.files=[];AC.titles={};AC.skip=[];AC.order=[];AC.pv=null;AC.result=null;el('acQ').value=c.title;acDraw()}catch(e){el('acBody').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}}
+function acDraw(){const c=AC.course;if(!c){el('acBody').innerHTML='';return}
+ if(!c.canAdd){el('acBody').innerHTML='<div class="err-box">'+esc(c.why||'You cannot add lessons to this course.')+'</div>'+acTree(true);acTreeWire();return}
+ el('acBody').innerHTML='<div class="ac-cols">'+acTree(false)+'<div class="ac-right" id="acRight"></div></div>';acTreeWire();acRight()}
+function acTree(plain){const c=AC.course,units=c.sections.map(s=>'<div class="ac-u'+(!plain&&AC.target===s.id?' on':'')+'" data-u="'+esc(s.id)+'"><b>'+esc(s.title)+'</b><i>'+s.lessons.length+'</i></div>'+s.lessons.map(l=>'<div class="ac-l">'+esc(l.title)+'</div>').join('')).join('');
+ const nu=plain?'':'<div class="ac-u ac-new'+(AC.target==='new'?' on':'')+'" data-u="new" style="display:block"><b>＋ New unit</b><input id="acUnit" placeholder="Name of the new unit" value="'+esc(AC.unit)+'" autocomplete="off"><select id="acAfter" aria-label="Place the new unit"><option value="">At the end</option>'+c.sections.map(s=>'<option value="'+esc(s.id)+'"'+(AC.after===s.id?' selected':'')+'>After '+esc(s.title)+'</option>').join('')+'</select></div>';
+ return '<div class="ac-tree"><h3>'+esc(c.title)+'</h3>'+(units||'<div class="ac-empty">This course has no units yet.</div>')+nu+'</div>'}
+function acTreeWire(){const t=el('acBody');t.querySelectorAll('.ac-u[data-u]').forEach(u=>u.onclick=e=>{if(!AC.course.canAdd||e.target.closest('input,select'))return;const k=u.dataset.u;AC.target=k;t.querySelectorAll('.ac-u').forEach(x=>x.classList.toggle('on',x.dataset.u===k));acPreviewSoon(0)});
+ const n=el('acUnit');if(n){n.oninput=()=>{AC.unit=n.value;AC.target='new';t.querySelectorAll('.ac-u').forEach(x=>x.classList.toggle('on',x.dataset.u==='new'));acPreviewSoon(500)};el('acAfter').onchange=e=>{AC.after=e.target.value;AC.target='new';acPreviewSoon(0)};el('acAfter').onclick=e=>e.stopPropagation()}}
+function acRight(){const r=el('acRight');if(!r)return;
+ r.innerHTML='<label class="drop" id="acDrop"><span class="ic">⇪</span><span><b>Drop reading materials here</b><span>Markdown files, a folder with pictures, or a ZIP. Or click to choose files.</span></span><input id="acFile" type="file" multiple accept=".md,.markdown,.zip,.png,.jpg,.jpeg,.gif,.webp,.svg"></label>'
+ +'<div><button class="ghost" id="acFolder" type="button">Choose a folder</button><input id="acDir" type="file" webkitdirectory multiple hidden></div>'
+ +'<div class="ac-lessons" id="acList"></div><div id="acProblems"></div>'
+ +'<div class="ac-opts"><label class="ac-opt"><input type="checkbox" id="acImg"'+(AC.images?' checked':'')+'><div><b>Pictures go to ByteXL storage</b><span>Each local picture is uploaded to S3 and the lesson links to it.</span></div></label>'
+ +'<label class="ac-opt"><input type="checkbox" id="acEd"'+(AC.editors?' checked':'')+'><div><b>Code becomes OneCompiler editors</b><span>Runnable code blocks turn into editors students can run.</span></div></label></div>'
+ +'<div class="actions"><button class="go" id="acGo" disabled>Upload to the course</button><span id="acSum" class="sub"></span></div><div id="acProg"></div>';
+ const drop=el('acDrop');['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+ drop.addEventListener('drop',async e=>{const got=await acRead(e.dataTransfer);acAdd(got)});
+ el('acFile').onchange=e=>{acAdd([...e.target.files].map(f=>({file:f,path:f.name})));e.target.value=''};
+ el('acFolder').onclick=()=>el('acDir').click();el('acDir').onchange=e=>{acAdd([...e.target.files].map(f=>({file:f,path:f.webkitRelativePath||f.name})));e.target.value=''};
+ el('acImg').onchange=e=>{AC.images=e.target.checked;localStorage.setItem('acImages',AC.images?'on':'off');acPreviewSoon(0)};el('acEd').onchange=e=>{AC.editors=e.target.checked;localStorage.setItem('acEditors',AC.editors?'on':'off');acPreviewSoon(0)};
+ el('acGo').onclick=acUpload;acList()}
+async function acRead(dt){const out=[],walk=async(entry,base)=>{if(entry.isFile){await new Promise(ok=>entry.file(f=>{out.push({file:f,path:base+f.name});ok()},ok))}else if(entry.isDirectory){const rd=entry.createReader();let all=[];for(;;){const part=await new Promise(ok=>rd.readEntries(ok,()=>ok([])));if(!part.length)break;all=all.concat(part)}for(const x of all)await walk(x,base+entry.name+'/')}};
+ const items=[...(dt.items||[])].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+ if(items.length){for(const e of items)await walk(e,'');return out}return [...dt.files].map(f=>({file:f,path:f.name}))}
+function acAdd(list){const seen=new Set(AC.files.map(x=>x.path));for(const x of list){if(/(^|\/)(\.|__MACOSX)/.test(x.path))continue;if(seen.has(x.path))continue;seen.add(x.path);AC.files.push(x)}AC.result=null;acPreviewSoon(0)}
+function acPreviewSoon(ms){clearTimeout(acTimer);acTimer=setTimeout(acPreview,ms)}
+function acForm(){const fd=new FormData();fd.append('readingId',AC.course.id);fd.append('unit',JSON.stringify(AC.target==='new'?{title:AC.unit,after:AC.after}:{sectionId:AC.target}));fd.append('order',JSON.stringify(AC.order));fd.append('titles',JSON.stringify(AC.titles));fd.append('skip',JSON.stringify(AC.skip));fd.append('images',AC.images);fd.append('editors',AC.editors);fd.append('paths',JSON.stringify(AC.files.map(x=>x.path)));AC.files.forEach(x=>fd.append('files',x.file,x.path.split('/').pop()));return fd}
+async function acPreview(){const seq=++acSeq;if(!AC.course||!AC.files.length){AC.pv=null;acList();return}
+ try{const res=await fetch(base+'/studio/api/add/preview',{method:'POST',headers:await auth(),body:acForm(),quiet:true});const d=await res.json().catch(()=>({}));if(seq!==acSeq)return;if(!res.ok)throw Error(typeof d.detail==='string'?d.detail:'The files could not be checked');AC.pv=d;if(!AC.order.length||AC.order.length!==d.lessons.length||d.lessons.some(l=>!AC.order.includes(l.path)))AC.order=d.lessons.map(l=>l.path)}catch(e){if(seq!==acSeq)return;AC.pv={lessons:[],problems:[e.message],canUpload:false,totals:{}}}
+ acList()}
+function acList(){const box=el('acList');if(!box)return;const pv=AC.pv;
+ if(!pv||!pv.lessons.length){box.innerHTML=AC.files.length?(pv?'':'<div class="ac-empty">Checking the files…</div>'):'<div class="ac-empty">No lessons yet. Name the unit on the left, then drop the markdown files.</div>';el('acProblems').innerHTML=pv&&pv.problems.length?pv.problems.map(p=>'<div class="err-box">'+esc(p)+'</div>').join(''):'';el('acGo').disabled=true;el('acSum').textContent='';return}
+ box.innerHTML=pv.lessons.map((l,i)=>'<div class="ac-row" data-p="'+esc(l.path)+'"><span class="n">'+(i+1)+'</span><input value="'+esc(l.title)+'" aria-label="Lesson title">'
+  +(l.replaces?'<em class="chip2 c-kind">replaces existing</em>':'')
+  +(l.images.local||l.images.missing.length?'<small class="chip2 '+(l.images.missing.length?'c-bad':'c-ok')+'">'+(l.images.missing.length?l.images.missing.length+' picture missing':l.images.local+' pictures')+'</small>':'')
+  +(l.code.blocks?'<small class="chip2 c-kind">'+l.code.blocks+' code'+(l.code.plain?' ('+l.code.plain+' stay plain)':'')+'</small>':'')
+  +'<button class="x" data-m="-1" title="Move up" aria-label="Move up">↑</button><button class="x" data-m="1" title="Move down" aria-label="Move down">↓</button><button class="x" data-d="1" title="Remove" aria-label="Remove">×</button></div>').join('');
+ box.querySelectorAll('.ac-row').forEach(row=>{const p=row.dataset.p;row.querySelector('input').onchange=e=>{AC.titles[p]=e.target.value;acPreviewSoon(0)};
+  row.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const i=AC.order.indexOf(p),j=i+ +b.dataset.m;if(j<0||j>=AC.order.length)return;[AC.order[i],AC.order[j]]=[AC.order[j],AC.order[i]];acPreviewSoon(0)});
+  row.querySelector('[data-d]').onclick=()=>{const f=AC.files.find(x=>x.path===p);if(f)AC.files=AC.files.filter(x=>x!==f);else AC.skip.push(p);AC.order=AC.order.filter(x=>x!==p);acPreviewSoon(0)}});
+ el('acProblems').innerHTML=pv.problems.map(p=>'<div class="err-box">'+esc(p)+'</div>').join('');
+ const t=pv.totals;el('acSum').textContent=t.lessons+' lesson'+(t.lessons===1?'':'s')+(t.images&&AC.images?' · '+t.images+' pictures to upload':'')+(t.code&&AC.editors?' · '+t.code+' code editors':'');
+ el('acGo').disabled=!pv.canUpload||AC.busy}
+async function acUpload(){if(AC.busy)return;AC.busy=true;el('acGo').disabled=true;const box=el('acProg');
+ box.innerHTML='<div class="ac-prog"><b id="acMsg">Starting…</b><div class="ac-bar"><i id="acBarI" style="width:3%"></i></div><div class="sub" id="acLog"></div></div>';let last=null,log=[];
+ try{const res=await fetch(base+'/studio/api/add/upload',{method:'POST',headers:await auth(),body:acForm(),quiet:true});if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(typeof d.detail==='string'?d.detail:'The upload could not start')}
+  const rd=res.body.getReader(),dec=new TextDecoder();let buf='';
+  for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop();
+   for(const ln of lines){if(!ln.trim())continue;let e;try{e=JSON.parse(ln)}catch(x){continue}
+    if(e.kind==='activity'){log.push(e.message);log=log.slice(-4);el('acMsg').textContent=e.message;el('acBarI').style.width=Math.max(3,e.total?Math.min(100,Math.round(e.done/e.total*100)):3)+'%';el('acLog').innerHTML=log.map(esc).join('<br>')}
+    else if(e.kind==='success'||e.kind==='error')last=e}}
+  if(!last)throw Error('The connection closed before the upload finished. Open the course to see what was added.');
+  if(last.kind==='error')throw Error(last.reason||'The upload failed');
+  box.innerHTML='<div class="ac-prog"><b style="color:#1d7a58">Added to '+esc(last.course||'the course')+'</b><div class="sub">'+esc(last.unit)+': '+last.lessons+' lesson'+(last.lessons===1?'':'s')+(last.replaced?' ('+last.replaced+' replaced)':'')+(last.images?' · '+last.images+' pictures uploaded':'')+(last.editors?' · '+last.editors+' code editors':'')+(last.plain?' · '+last.plain+' code blocks kept as plain code':'')+'</div></div>';
+  const id=AC.course.id;AC.files=[];AC.titles={};AC.skip=[];AC.order=[];AC.pv=null;AC.unit='';AC.target='new';const keep=box.innerHTML;AC.course=await api('/studio/api/add/course/'+encodeURIComponent(id));acDraw();el('acProg').innerHTML=keep}
+ catch(e){box.innerHTML='<div class="err-box">'+esc(e.message)+' Nothing was lost; you can upload again.</div>'}
+ finally{AC.busy=false;if(el('acGo'))acList()}}
+
 boot();
 
 /* live updates: poll quietly, redraw only what changed, and light the bell for what someone else did */

@@ -236,6 +236,47 @@ def same_title(a, b):
     return " ".join(str(a or "").split()).casefold() == " ".join(str(b or "").split()).casefold()
 
 
+async def editorize(api, files):
+    """Turn the runnable code blocks of these lessons ({path, markdown}) into OneCompiler editors, in place.
+    A block the sandbox cannot run stays plain code. Returns how many editors were made and how many blocks were kept plain."""
+    names = {"python": "main.py", "java": "Main.java", "javascript": "index.js", "cpp": "main.cpp", "c": "main.c", "sql": "main.sql"}
+    jobs, plain = [], 0
+    for file in files:
+        for match in re.finditer(r"(?m)^\x60{3}(python|java|javascript|cpp|c|sql)\s*\n([\s\S]*?)^\x60{3}[ \t]*$", file["markdown"]):
+            lang, code = match.groups()
+            # A block the sandbox cannot run (a package it lacks, a name nothing defines) stays plain code instead of stopping the push.
+            try:
+                gone = getattr(api, "missing_sandbox_packages", lambda *a: [])(lang, code, []) or getattr(api, "undefined_top_level_names", lambda *a: [])(lang, code)
+            except Exception:
+                gone = []   # the screen itself failing must not stop a push; the editor call has its own guard
+            if gone:
+                plain += 1
+                activity(f"Kept as plain code, the sandbox cannot run it ({', '.join(gone)}) · {PurePosixPath(file['path']).stem}")
+                continue
+            jobs.append(dict(file=file, start=match.start(), end=match.end(), lang=lang,
+                             label=f"{PurePosixPath(file['path']).stem} · line {file['markdown'].count(chr(10), 0, match.start()) + 1}",
+                             payload={"language": lang, "code": code, "filename": names[lang]}))
+    if jobs:
+        tally("editors", len(jobs))
+
+        def make_editor(job):
+            tick("editors", job["label"], "start")
+            try:
+                result = asyncio.run(api.create_onecompiler_workspace(job["payload"]))
+            except BaseException:
+                tick("editors", job["label"], "fail")
+                raise
+            tick("editors", job["label"], "done")
+            return result["embedUrl"]
+
+        activity(f"Creating {len(jobs)} code editors")
+        urls = await asyncio.get_running_loop().run_in_executor(None, contextvars.copy_context().run, lambda: pmap(make_editor, jobs))
+        for job, url in sorted(zip(jobs, urls), key=lambda pair: -pair[0]["start"]):
+            md = job["file"]["markdown"]
+            job["file"]["markdown"] = md[:job["start"]] + editor_frame(url) + md[job["end"]:]
+    return len(jobs), plain
+
+
 async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=False, force=False, report=None, actor="", editors=True, only=None, overwrite_unrecorded=False, author_id="", kinds=None):
     """Sync the ZIP to ByteXL. With dry=True nothing is written and `report` lists what would happen.
     editors=False leaves code blocks as plain code instead of turning them into OneCompiler editors."""
@@ -362,40 +403,11 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                 converted = await api.convert(UploadFile(io.BytesIO(reduced_zip(unpacked, {f["path"] for f in todo})), filename="course.zip"))
                 require('failed=0,missing=0' in converted.headers["X-Stats"], "Reading images could not be resolved")
                 converted_bytes = b''.join([chunk async for chunk in converted.body_iterator])
-                names = {"python": "main.py", "java": "Main.java", "javascript": "index.js", "cpp": "main.cpp", "c": "main.c", "sql": "main.sql"}
-                jobs = []
                 with zipfile.ZipFile(io.BytesIO(converted_bytes)) as archive:
                     for file in todo:
                         file["markdown"] = archive.read(file["path"]).decode()
-                        for match in (re.finditer(r"(?m)^\x60{3}(python|java|javascript|cpp|c|sql)\s*\n([\s\S]*?)^\x60{3}[ \t]*$", file["markdown"]) if editors else []):
-                            lang, code = match.groups()
-                            # A block the sandbox cannot run (a package it lacks, a name nothing defines) stays plain code instead of stopping the push.
-                            try:
-                                gone = getattr(api, "missing_sandbox_packages", lambda *a: [])(lang, code, []) or getattr(api, "undefined_top_level_names", lambda *a: [])(lang, code)
-                            except Exception:
-                                gone = []   # the screen itself failing must not stop a push; the editor call has its own guard
-                            if gone:
-                                activity(f"Kept as plain code, the sandbox cannot run it ({', '.join(gone)}) · {PurePosixPath(file['path']).stem}")
-                                continue
-                            jobs.append(dict(file=file, start=match.start(), end=match.end(), lang=lang,
-                                             label=f"{PurePosixPath(file['path']).stem} · line {file['markdown'].count(chr(10), 0, match.start()) + 1}",
-                                             payload={"language": lang, "code": code, "filename": names[lang]}))
-                if jobs:
-                    tally("editors", len(jobs))
-                    def make_editor(job):
-                        tick("editors", job["label"], "start")
-                        try:
-                            result = asyncio.run(api.create_onecompiler_workspace(job["payload"]))
-                        except BaseException:
-                            tick("editors", job["label"], "fail")
-                            raise
-                        tick("editors", job["label"], "done")
-                        return result["embedUrl"]
-                    activity(f"Creating {len(jobs)} code editors")
-                    urls = await asyncio.get_running_loop().run_in_executor(None, contextvars.copy_context().run, lambda: pmap(make_editor, jobs))
-                    for job, url in sorted(zip(jobs, urls), key=lambda pair: -pair[0]["start"]):
-                        md = job["file"]["markdown"]
-                        job["file"]["markdown"] = md[:job["start"]] + editor_frame(url) + md[job["end"]:]
+                if editors:
+                    await editorize(api, todo)
                 activity("Matching lessons to the reading series")
                 # Unchanged lessons ride along only so the series keeps its full lesson order.
                 payload = [{"path": f["path"], "markdown": f["markdown"]} for f in todo] + \
