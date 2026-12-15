@@ -236,6 +236,7 @@ def build(reading_id: str, settings: Settings, user=Depends(studio.who)):
             course_package.tick_reporter.reset(tokens[2])
             with _lock:
                 _busy.discard(reading_id)
+            course_package.release_memory()
             events.put(None)
 
     threading.Thread(target=work, daemon=True).start()

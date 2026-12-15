@@ -999,7 +999,13 @@ def cached_list(key, build):
                 return hit[1]
         value = build()
         with _LIST_LOCK:
-            _LIST_CACHE[key] = (time.time(), value)
+            now = time.time()
+            for old in [k for k, (at, _) in _LIST_CACHE.items() if now - at >= LIST_TTL]:
+                del _LIST_CACHE[old]                       # an expired list is only dead weight in memory
+            while len(_LIST_CACHE) >= 3:                   # and never keep more than a few of the big ones
+                del _LIST_CACHE[min(_LIST_CACHE, key=lambda k: _LIST_CACHE[k][0])]
+            _LIST_CACHE[key] = (now, value)
+        course_package.release_memory()
         return value
 
 
@@ -3399,6 +3405,7 @@ async def package_preview(request: Request, file: UploadFile = File(...), stages
         finally:
             course_package.reporter.reset(token)
             course_package.tick_reporter.reset(tick_token)
+            course_package.release_memory()
             events.put(None)
 
     Thread(target=check, daemon=True).start()

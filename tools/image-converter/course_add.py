@@ -310,6 +310,7 @@ async def upload(readingId: str = Form(...), unit: str = Form("{}"), order: str 
             course_package.tick_reporter.reset(tokens[1])
             with _lock:
                 _busy.discard(readingId)
+            course_package.release_memory()
             events.put(None)
 
     threading.Thread(target=work, daemon=True).start()

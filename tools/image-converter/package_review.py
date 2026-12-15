@@ -780,6 +780,7 @@ def start_push(r, user, paths=None, parts=None, available=None, editors=True):
             course_package.item_reporter.reset(tokens[1])
             course_package.tick_reporter.reset(tokens[2])
             _pushing.discard(review_id)
+            course_package.release_memory()
             events.put(None)
 
     th.Thread(target=work, daemon=True).start()

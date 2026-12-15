@@ -392,6 +392,26 @@ dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
 #addc .ac-u{user-select:none}#addc .ac-u .ar{width:14px;color:#7d92a1;font-size:12px;flex:none}#addc .ac-u .t{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px;font-weight:700}#addc .ac-u .addh{flex:none;padding:3px 10px;font-size:11.5px;border-radius:999px}#addc .ac-u.on .addh{background:#169bd6;color:#fff;border-color:#169bd6}
 #addc .ac-l{padding:3px 10px 3px 36px;line-height:1.35}#addc .ac-l .no{color:#7d92a1;font-weight:700;font-size:11.5px;margin-right:4px}
 #addc .ac-empty{color:#7d92a1;padding:16px;text-align:center}
+
+/* ---- one button system for the review pages ---- */
+.pr button,.pr label.ghost,.pr .btn{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.pr .pedit button,.pr .pbar button,.pr .pbar label.ghost,.pr .pcm .btn,.pr .pback{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 18px;border-radius:12px;font-size:13.5px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;border:1px solid transparent;transition:transform .12s ease,box-shadow .15s ease,background .15s ease,border-color .15s ease,filter .15s ease}
+.pr .pedit button:hover,.pr .pbar button:hover,.pr .pbar label.ghost:hover,.pr .pcm .btn:hover{transform:translateY(-1px)}
+.pr .pedit button:active,.pr .pbar button:active,.pr .pcm .btn:active{transform:translateY(0)}
+.pr .pedit button:focus-visible,.pr .pbar button:focus-visible,.pr .pcm .btn:focus-visible,.pr .pbar label.ghost:focus-within{outline:0;box-shadow:0 0 0 3px #159bd633}
+.pr .pedit button:disabled,.pr .pbar button:disabled,.pr .pcm .btn:disabled{opacity:.5;cursor:default;transform:none;box-shadow:none}
+.pr button.ok{background:linear-gradient(135deg,#34c08f,#1f9d6e);color:#fff;box-shadow:0 4px 12px #2bb58338}.pr button.ok:hover{box-shadow:0 6px 16px #2bb58352}
+.pr button.warn{background:linear-gradient(135deg,#ea6f52,#d24a2c);color:#fff;box-shadow:0 4px 12px #d9573b38}.pr button.warn:hover{box-shadow:0 6px 16px #d9573b52}
+.pr .pcm .btn,.pr .pbar button:not(.ok):not(.warn):not(.danger):not(.ghost){background:linear-gradient(135deg,#1c93d6,#176fae);color:#fff;box-shadow:0 4px 12px #176fae30}
+.pr .pedit .ghost,.pr .pbar .ghost,.pr label.ghost{background:#fff;border:1px solid #cfe0ec;color:#176fae;box-shadow:none}.pr .pedit .ghost:hover,.pr .pbar .ghost:hover,.pr label.ghost:hover{background:#eef6fc;border-color:#9ccbe8}
+.pr .pbar .danger{background:#fff;color:#b3402a;border:1px solid #f0c9c0;box-shadow:none}.pr .pbar .danger:hover{background:#fdeeea;border-color:#e6a99b}
+.pr .pedit{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;padding:10px 12px;margin-bottom:12px;background:#f4f8fb;border-radius:16px}
+.pr .pedit .chip2{margin-right:auto}
+.pr .pback{align-self:flex-start;width:max-content;height:34px;padding:0 14px;background:#fff;border-color:#cfe0ec;color:#176fae;margin-bottom:10px}.pr .pback:hover{background:#eef6fc}
+.pctl{gap:10px}.pctl .chip2{display:inline-flex;align-items:center;height:30px;padding:0 13px;font-size:12px;border-radius:999px;box-sizing:border-box}
+.pctl .ghost#prDl{width:38px;height:38px;padding:0;font-size:17px;border-radius:12px}
+.pr .pctl select,.pr .pctl input[type=date]{height:38px;border-radius:12px;padding:0 12px;box-sizing:border-box}
+.pr .pcm form{align-items:stretch}.pr .pcm input{height:40px;border-radius:12px}.pr .pcm .btn{height:40px}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>

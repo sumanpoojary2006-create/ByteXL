@@ -29,9 +29,21 @@ item_reporter = ContextVar("package_item_reporter", default=None)
 tick_reporter = ContextVar("package_tick_reporter", default=None)
 # Bump when the published form of a lesson changes (for example the code editor embed), so existing lessons are refreshed once.
 EDITOR_FORMAT = 3
-WORKERS = max(1, int(os.environ.get("SYNC_WORKERS", "8")))
+WORKERS = max(1, int(os.environ.get("SYNC_WORKERS", "4")))   # each worker may hold a picture in memory; the small host has little to spare
 
 IMAGE_REF = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)|<img[^>]+src=[\"']([^\"']+)", re.I)
+
+
+def release_memory():
+    """Hand freed memory back to the system. Python keeps what a big upload or a 125k-question stream used unless asked,
+    and the host restarts the service when it stays over its limit."""
+    import gc
+    gc.collect()
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
 
 
 def activity(message, *, advance=0, total=None):

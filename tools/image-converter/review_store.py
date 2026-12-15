@@ -56,7 +56,7 @@ class GitHubStore:
     by a background thread (the newest version of a file wins). Waiting on GitHub for every comment, and downloading a 15 MB ZIP
     for every picture on a page, is what made the review screens slow."""
     kind = "github"
-    CACHE_BYTES = 150_000_000
+    CACHE_BYTES = 40_000_000    # the host has 512 MB in all; pictures not in memory are fetched again
 
     def __init__(self, repo, token, branch="main"):
         self.repo, self.branch = repo.strip("/"), branch
