@@ -1970,7 +1970,7 @@ async def workflow_page():
 
 @app.get("/sample-course.zip")
 def sample_course():
-    return FileResponse(Path(__file__).parent / "packages" / "full.zip", filename="sample-course.zip")
+    return FileResponse(Path(__file__).parent / "packages" / "full.zip", filename="course-template.zip")
 
 
 @app.get("/sample-question-bank.zip")
@@ -3307,7 +3307,7 @@ def package_template(kind: str):
     from course_package import STAGES
     if kind not in (*STAGES, "full"):
         raise HTTPException(404, "Unknown template")
-    return FileResponse(Path(__file__).parent / "packages" / (kind + ".zip"), filename=kind+".zip")
+    return FileResponse(Path(__file__).parent / "packages" / (kind + ".zip"), filename="course-template.zip" if kind == "full" else kind + ".zip")
 
 
 @app.get("/packages/workbook/{kind}")
