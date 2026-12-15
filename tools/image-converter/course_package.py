@@ -200,13 +200,14 @@ def same_title(a, b):
     return " ".join(str(a or "").split()).casefold() == " ".join(str(b or "").split()).casefold()
 
 
-async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=False, force=False, report=None, actor="", editors=True, only=None, overwrite_unrecorded=False):
+async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=False, force=False, report=None, actor="", editors=True, only=None, overwrite_unrecorded=False, author_id=""):
     """Sync the ZIP to ByteXL. With dry=True nothing is written and `report` lists what would happen.
     editors=False leaves code blocks as plain code instead of turning them into OneCompiler editors."""
     manifest, files, taxonomy, questions, tests, unpacked = load(raw, selected, only)
     if not editors:
         for f in files:  # a different fingerprint, so switching the option re-syncs the lessons
             f["hash"] += "|plain"
+    mine = {owner["_id"]} | ({author_id} if author_id else set()) if owner else set()   # who may already own a series or course of this name
     stages = manifest["stages"]
     sections = manifest.get("sections", [])
     title = manifest["title"]
@@ -270,7 +271,7 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
             if not reading_id:
                 activity("Looking for this course's reading series on ByteXL")
                 found = [x for x in listing(api.bytexl_get("/api/content/v2/list?pageSize=10000")) if same_title(x.get("title"), title)]
-                if found and owner and creator_of(found[0]) != owner["_id"]:
+                if found and owner and creator_of(found[0]) not in mine:
                     raise ValueError(f"A reading series called {title!r} already exists and belongs to someone else. Change courseTitle in the Setup sheet.")
                 if found:
                     reading_id = found[0]["_id"]
@@ -282,9 +283,9 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                 else:
                     activity("Creating reading series · " + title)
                     reading_id = api.get_bytexl_id()
-                    api.save_content({"_id": reading_id, "title": title, "description": "", "reportSkip": True, "contentSections": []})
+                    api.save_content({"_id": reading_id, "title": title, "description": "", "reportSkip": True, "contentSections": [], **({"createdBy": {"_id": author_id}, "authors": [{"_id": author_id}]} if author_id else {})})
                     created = api.fetch_content(reading_id)
-                    require(creator_of(created) == owner["_id"], "Reading series ownership could not be verified. Upload stopped.")
+                    require(creator_of(created) in mine, "Reading series ownership could not be verified. Upload stopped.")
                     product = created
                     progress.append("Reading series created: " + reading_id)
             if "course" in stages:
@@ -501,7 +502,7 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                 current_course = next((c for c in courses if c.get("_id") == ledger["courseId"]), None)
             if not current_course:
                 same = [c for c in courses if same_title(c.get("title"), title)]
-                if same and owner and creator_of(same[0]) != owner["_id"]:
+                if same and owner and creator_of(same[0]) not in mine:
                     raise ValueError(f"A course called {title!r} already exists and belongs to someone else. Change courseTitle in the Setup sheet.")
                 current_course = same[0] if same else None
             if current_course and not force and ledger.get("courseId") == current_course.get("_id") and ledger.get("course") == course_hash:
@@ -566,7 +567,7 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                 saved = api.bytexl_courses_get(course["_id"])
                 require(len(saved["modules"])==len(modules),"Course readback mismatch")
                 if owner and not current_course:
-                    require(creator_of(saved) == owner["_id"], "Course ownership readback mismatch")
+                    require(creator_of(saved) in mine, "Course ownership readback mismatch")
                 activity("Course verified", advance=1)
                 ledger.update(courseId=course["_id"], course=course_hash)
                 note("course", title, "updated" if current_course else "created", "Chapters, lessons or tests changed" if current_course else "New course page", advance=0)

@@ -364,3 +364,36 @@ def test_notifications_tell_each_side_what_the_other_did():
     c.post("/studio/api/packages", files={"file": ("p.zip", question_zip("d"), "application/zip")}, data={"title": "Draft"})
     who["u"] = USERS["boss"]
     assert all(n["title"] == "Bell" for n in c.get("/studio/api/packages/notifications").json())
+
+
+def test_push_is_credited_to_the_lead_on_the_platform(monkeypatch):
+    import json, types, course_package, server
+    monkeypatch.setenv("REVIEW_TEAM_JSON", json.dumps({"manager": {"name": "Boss", "email": "boss@x.test"},
+                                                        "contentLeads": [{"name": "Lead", "email": "lead@x.test", "bytexlId": "44lead"}]}))
+    c, who = make()
+    pid = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"title": "Credit", "send": "true"}).json()["id"]
+    who["u"] = USERS["boss"]
+    c.post(f"/studio/api/packages/{pid}/decision", json={"action": "approve"})
+    who["u"] = USERS["lead"]
+    seen = []
+
+    async def fake_run(api, raw, rid, progress, selected, owner, **kw):
+        seen.append((kw.get("author_id"), server.author_override.get()))
+    monkeypatch.setattr(course_package, "run", fake_run)
+    pr.configure(types.SimpleNamespace(package_uploader=lambda: {"_id": "token-owner"}, summarize=lambda r: {}, author_override=server.author_override))
+    c.post(f"/studio/api/packages/{pid}/push")
+    assert seen == [("44lead", "44lead")]
+    pr.configure(None)
+
+
+def test_new_items_get_the_lead_as_creator_and_old_ones_keep_theirs():
+    import server
+    token = server.author_override.set("44lead")
+    try:
+        assert server.with_author("/api/tests", {"title": "T"}) == {"title": "T", "createdBy": {"_id": "44lead"}}
+        assert server.with_author("/api/tests", {"title": "T", "_id": "old"}) == {"title": "T", "_id": "old"}
+        assert server.with_author("/api/questions/batch", [{"title": "a"}, {"title": "b", "_id": "x"}]) == [{"title": "a", "createdBy": {"_id": "44lead"}}, {"title": "b", "_id": "x"}]
+        assert server.with_author("/api/something-else", {"title": "T"}) == {"title": "T"}
+    finally:
+        server.author_override.reset(token)
+    assert server.with_author("/api/tests", {"title": "T"}) == {"title": "T"}

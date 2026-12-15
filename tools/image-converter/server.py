@@ -1,6 +1,7 @@
 import io
 import zlib
 import hashlib
+import contextvars
 import json
 import os
 import posixpath
@@ -605,9 +606,23 @@ def bytexl_get(path: str) -> Any:
 review_source.configure(bytexl_get)
 
 
+author_override = contextvars.ContextVar("author_override", default="")   # set while a review push runs: new items are credited to this ByteXL user
+AUTHORED_PATHS = ("/api/content", "/api/content-page", "/api/questions/batch", "/api/tests", "/api/courses")
+
+
+def with_author(path: str, payload: Any) -> Any:
+    """New items (no _id yet) get the pushing lead as creator; existing items keep whoever made them."""
+    who = author_override.get()
+    if not who or path not in AUTHORED_PATHS:
+        return payload
+    def stamp(item):
+        return {**item, "createdBy": {"_id": who}} if isinstance(item, dict) and not item.get("_id") and not item.get("createdBy") else item
+    return [stamp(x) for x in payload] if isinstance(payload, list) else stamp(payload)
+
+
 def bytexl_post(path: str, payload: Any) -> Any:
     try:
-        resp = requests.post(f"{BYTEXL_API_BASE}{path}", json=payload, headers=auth_headers(), timeout=90)
+        resp = requests.post(f"{BYTEXL_API_BASE}{path}", json=with_author(path, payload), headers=auth_headers(), timeout=90)
         resp.raise_for_status()
         return resp.json()
     except requests.RequestException as exc:

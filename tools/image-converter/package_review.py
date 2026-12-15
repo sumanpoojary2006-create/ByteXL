@@ -19,6 +19,7 @@ from pathlib import PurePosixPath
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 
+import review_auth
 import review_notify
 import review_store
 import studio
@@ -601,8 +602,16 @@ def start_push(r, user, paths=None):
             if raw is None or hashlib.sha256(raw).hexdigest() != v["sha256"]:
                 raise RuntimeError("The stored file does not match what was approved. Upload it again.")
             owner = m.package_uploader()
+            # The push is credited on ByteXL to the lead who owns the package, using the ByteXL id in the team list.
+            try:
+                lead = next((p for p in review_auth.team() if p["email"] == r["ownerEmail"]), {})
+            except Exception:
+                lead = {}
+            author = str(lead.get("bytexlId") or "")
+            if author and hasattr(m, "author_override"):
+                m.author_override.set(author)
             if paths:
-                asyncio.run(course_package.run(m, raw, "", completed, ["reading"], owner, report=report, actor=r["ownerEmail"], only=set(paths), overwrite_unrecorded=True))
+                asyncio.run(course_package.run(m, raw, "", completed, ["reading"], owner, report=report, actor=r["ownerEmail"], only=set(paths), overwrite_unrecorded=True, author_id=author))
                 digests = {i["path"]: i["digest"] for i in items_for(r, number)[1] if i["type"] == "reading"}
                 with _lock:
                     for path in paths:
@@ -613,7 +622,7 @@ def start_push(r, user, paths=None):
                 review_notify.notify("lessons", r, user)
                 events.put(dict(kind="success", completed=completed, report=report, summary=m.summarize(report)))
                 return
-            asyncio.run(course_package.run(m, raw, "", completed, None, owner, report=report, actor=r["ownerEmail"], overwrite_unrecorded=True))
+            asyncio.run(course_package.run(m, raw, "", completed, None, owner, report=report, actor=r["ownerEmail"], overwrite_unrecorded=True, author_id=author))
             with _lock:
                 r["status"] = PUBLISHED
                 r["updated"] = now()
