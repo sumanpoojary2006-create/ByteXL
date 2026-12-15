@@ -319,7 +319,7 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
 .pown{font-weight:600;font-size:12px;color:#46606f;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #prWho{max-width:220px;cursor:pointer}
 .bellwrap{position:relative;display:inline-flex}#bell{position:relative}#bellN{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#d9573b;color:#fff;font:700 10px/17px -apple-system,sans-serif;text-align:center;font-style:normal}#bellMenu{position:fixed;top:62px;right:16px;width:min(380px,94vw);max-height:70vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 20px 60px #1d3b5a40;z-index:50;padding:8px}#bellMenu .bh{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-weight:700;color:#23384a}#bellMenu .bi{display:block;width:100%;text-align:left;border:0;background:none;padding:10px;border-radius:10px;cursor:pointer;font:13px/1.4 -apple-system,sans-serif;color:#23384a}#bellMenu .bi:hover{background:#eef6fb}#bellMenu .bi.new{background:#f2f8ff;box-shadow:inset 3px 0 #4a7fd4}#bellMenu .bi small{display:block;color:#7a8b99}#bellMenu .be{padding:18px;text-align:center;color:#7a8b99}
-.mdt{overflow-x:auto;margin:10px 0}.mdt table{border-collapse:collapse;font-size:14px}.mdt th,.mdt td{border:1px solid #d3e2ee;padding:7px 12px;vertical-align:top}.mdt th{background:#eef6fb;text-align:left}#prEd .edsplit{display:grid;grid-template-columns:1fr 1fr;gap:12px}#prEd .edprev{height:60vh;overflow:auto;border:1px solid #cfe0ec;border-radius:12px;padding:4px 16px;background:#fff}@media(max-width:800px){#prEd .edsplit{grid-template-columns:1fr}}
+.mdt{overflow-x:auto;margin:10px 0}.mdt table{border-collapse:collapse;font-size:14px}.mdt th,.mdt td{border:1px solid #d3e2ee;padding:7px 12px;vertical-align:top}.mdt th{background:#eef6fb;text-align:left}#prUp .chs{display:grid;gap:8px;margin:12px 0}#prUp .ch{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid #d3e2ee;border-radius:12px;cursor:pointer}#prUp .ch:hover{background:#f2f8ff}#prUp .ch input{width:18px;height:18px}#prUp .ch em{font-style:normal;margin-left:6px}#prEd .edsplit{display:grid;grid-template-columns:1fr 1fr;gap:12px}#prEd .edprev{height:60vh;overflow:auto;border:1px solid #cfe0ec;border-radius:12px;padding:4px 16px;background:#fff}@media(max-width:800px){#prEd .edsplit{grid-template-columns:1fr}}
 #prEd{border:0;border-radius:20px;padding:20px 22px;width:min(1240px,96vw);box-shadow:0 20px 60px #1d3b5a40}#prEd::backdrop{background:#1d3b5a55}#prEd textarea{width:100%;height:60vh;font:13px/1.5 ui-monospace,Menlo,monospace;border:1px solid #cfe0ec;border-radius:12px;padding:12px;box-sizing:border-box;resize:vertical}#prEd input{width:100%;margin:8px 0;box-sizing:border-box}.pedit{float:right}.pu-log{max-height:150px;overflow:auto;font-size:12px;color:#5f7686;margin-top:8px}
 #prUp{border:0;border-radius:20px;padding:20px 22px;width:min(520px,92vw);box-shadow:0 20px 60px #1d3b5a40}#prUp::backdrop{background:#1d3b5a55}
 .pu-file{display:flex;justify-content:space-between;gap:12px;margin:10px 0 14px}.pu-file b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pu-file span{color:#7d92a1;white-space:nowrap}
@@ -927,7 +927,7 @@ function prRender(){
  if(el('prSendNow'))el('prSendNow').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/send');await after()}catch(x){fail(x)}};
  if(el('prNew'))el('prNew').onchange=()=>{const file=el('prNew').files[0];el('prNew').value='';if(file)prUpload('/studio/api/packages/'+prCur+'/versions',file,async()=>{prVer=0;prItems=null;await prDetail(true)},'Sending the new version')};
  if(el('prPub'))el('prPub').onclick=prPublish;
- if(el('prPush'))el('prPush').onclick=()=>{if(confirm('Push version '+r.approvedVersion+' of "'+r.title+'" to the platform now? New or changed lessons, questions, tests and the course page are created or updated on ByteXL. Anything already there and unchanged is left as it is.'))prPush(false)};
+ if(el('prPush'))el('prPush').onclick=prChoose;
  if(el('prEdit'))el('prEdit').onclick=()=>prEdit(prSel,it.title);
  const lsRun=(list,label)=>{if(!confirm('Push '+label+' to the platform now?'))return;prPush(list.map(x=>x.path))};
  const lsOk=async list=>{try{await post('/studio/api/packages/'+prCur+'/lessons/approve',{paths:list.map(x=>x.path)});await after()}catch(x){fail(x)}};
@@ -971,7 +971,16 @@ function prSelect(live,key){
    pop.onsubmit=async e=>{e.preventDefault();const t=ta.value.trim();if(!t)return;try{await post('/studio/api/packages/'+prCur+'/comments',{text:t,item:key,version:prVer,quote:text.slice(0,600)});pop.hidden=true;getSelection().removeAllRanges();await prDetail(false)}catch(x){pop.querySelector('.pe').textContent=x.message}}};
  },0);
 }
-async function prPush(paths){
+async function prChoose(){
+ const dlg=el('prUp'),box=el('prUpB');el('prUpT').textContent='What do you want to push?';
+ box.innerHTML='<div class="pu-note">Looking at the approved version…</div>';if(!dlg.open)dlg.showModal();dlg.oncancel=e=>{e.preventDefault();dlg.close()};
+ let d;try{d=await api('/studio/api/packages/'+prCur+'/push-options')}catch(e){box.innerHTML='<div class="err-box">'+esc(e.message)+'</div><div class="pu-act"><button class="ghost" id="chX">Close</button></div>';el('chX').onclick=()=>dlg.close();return}
+ const open=d.parts.some(x=>!x.pushed);
+ box.innerHTML='<div class="pu-file"><b>'+esc(prData.title)+'</b><span>version '+d.version+'</span></div><div class="chs">'+d.parts.map(x=>'<label class="ch"><input type="checkbox" value="'+esc(x.key)+'"'+(!open||!x.pushed?' checked':'')+'><span><b>'+esc(x.label)+'</b>'+(x.key==='course'?'':' · '+x.count)+(x.pushed?' <em class="chip2 c-pub">On the platform</em>':'')+'</span></label>').join('')+'</div><div id="chE"></div><div class="pu-act" style="gap:8px"><button class="ghost" id="chX">Cancel</button><button class="ok" id="chGo">Push selected</button></div>';
+ el('chX').onclick=()=>dlg.close();
+ el('chGo').onclick=()=>{const parts=[...box.querySelectorAll('input:checked')].map(i=>i.value);if(!parts.length){el('chE').innerHTML='<div class="err-box">Tick at least one part.</div>';return}prPush(false,parts)}
+}
+async function prPush(paths,parts){
  const dlg=el('prUp'),box=el('prUpB'),title=prData.title,id=prCur;
  el('prUpT').textContent=paths?'Pushing '+paths.length+' lesson'+(paths.length!==1?'s':'')+' to the platform':'Pushing to the platform';
  const close=()=>{dlg.close();prItems=null;prRefresh();prDetail(true)};
@@ -980,7 +989,7 @@ async function prPush(paths){
  if(!dlg.open)dlg.showModal();dlg.oncancel=e=>e.preventDefault();
  paint('Starting…',0,0,[]);
  try{
-  const hd=await auth();if(paths)hd['Content-Type']='application/json';const res=await fetch(base+'/studio/api/packages/'+id+(paths?'/lessons/push':'/push'),{method:'POST',headers:hd,body:paths?JSON.stringify({paths}):undefined});
+  const hd=await auth();hd['Content-Type']='application/json';const res=await fetch(base+'/studio/api/packages/'+id+(paths?'/lessons/push':'/push'),{method:'POST',headers:hd,body:JSON.stringify(paths?{paths}:{parts:parts||[]})});
   if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(typeof d.detail==='string'?d.detail:'Could not start the push')}
   const rd=res.body.getReader(),dec=new TextDecoder();let buf='',log=[],last=null;
   for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop();
@@ -995,7 +1004,7 @@ async function prPush(paths){
    const changed=rep.filter(x=>x.action==='created'||x.action==='updated').length;
    const why={};rep.filter(x=>x.action==='skipped'||x.action==='pending').forEach(x=>{why[x.reason||x.action]=(why[x.reason||x.action]||0)+1});
    const whys=Object.entries(why).map(([r,n])=>'<div>'+n+' × '+esc(r)+'</div>').join('');
-   end(changed?'<div class="pu-note" style="color:#1d7a58;font-weight:600">'+(paths?'Pushed to the platform.':'Pushed. The package is now Published.')+'</div><div class="pu-log">'+lines+'</div>'
+   end(changed?'<div class="pu-note" style="color:#1d7a58;font-weight:600">'+'Pushed to the platform.'+'</div><div class="pu-log">'+lines+'</div>'
     :'<div class="pu-note" style="color:#b7791f;font-weight:600">Nothing was created or updated on the platform.</div><div class="pu-log">'+lines+whys+'</div>')}
   else end('<div class="err-box">'+esc(last.reason||'The push failed.')+(paths?' Nothing else changed; you can push again.':' The package stays Approved, so you can push again.')+'</div>')
  }catch(e){end('<div class="err-box">'+esc(e.message)+'</div>')}

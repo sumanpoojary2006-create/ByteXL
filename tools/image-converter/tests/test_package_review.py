@@ -397,3 +397,48 @@ def test_new_items_get_the_lead_as_creator_and_old_ones_keep_theirs():
     finally:
         server.author_override.reset(token)
     assert server.with_author("/api/tests", {"title": "T"}) == {"title": "T"}
+
+
+def test_lead_pushes_chosen_parts_and_the_package_publishes_when_all_are_there(monkeypatch):
+    import json, types, server
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import test_incremental_sync as ti
+
+    class Owned(ti.Platform):
+        def __init__(self):
+            super().__init__()
+            self.product["createdBy"] = {"_id": "u1"}
+        def store(self, table, obj, kind):
+            return super().store(table, {"createdBy": {"_id": "u1"}, **obj}, kind)
+
+    platform = Owned()
+    c, who = make()
+    pid = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"title": "Parts", "send": "true"}).json()["id"]
+    base = f"/studio/api/packages/{pid}"
+    who["u"] = USERS["boss"]
+    c.post(f"{base}/decision", json={"action": "approve"})
+    assert c.get(f"{base}/push-options").status_code == 403                      # the manager has no push options
+    who["u"] = USERS["lead"]
+    opts = c.get(f"{base}/push-options").json()
+    assert {p["key"]: p["count"] for p in opts["parts"]} == {"reading": 1, "mcq": 2, "coding": 2, "tests": 3, "course": 1}
+    with platform.patches():
+        server.package_uploader = lambda: {"_id": "u1", "name": "Uploader"}
+        pr.configure(server)
+
+        def push(parts):
+            platform.writes.clear()
+            events = [json.loads(x) for x in c.post(f"{base}/push", json={"parts": parts}).text.splitlines()]
+            assert events[-1]["kind"] == "success", events[-1]
+            return list(platform.writes)
+
+        assert push(["reading"]).count("page") == 1 and "question" not in platform.writes
+        assert c.get(base).json()["status"] == "Approved"                        # a part is not the whole package
+        w = push(["coding"]); assert w.count("question") == 2 and "page" not in w and "test" not in w
+        w = push(["mcq"]); assert w.count("question") == 2 and "test" not in w
+        assert c.post(f"{base}/push", json={"parts": ["nonsense"]}).status_code == 400
+        assert c.get(f"{base}/push-options").json()["parts"][0]["pushed"] is True
+        w = push(["tests"]); assert w.count("test") == 3
+        assert c.get(base).json()["status"] == "Approved"
+        w = push(["course"]); assert "course" in w
+        assert c.get(base).json()["status"] == "Published"                       # every part is now on the platform
+    pr.configure(None)

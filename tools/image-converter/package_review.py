@@ -19,6 +19,8 @@ from pathlib import PurePosixPath
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 
+from typing import Optional
+
 import review_auth
 import review_notify
 import review_store
@@ -568,7 +570,37 @@ def published(review_id: str, user=Depends(studio.who)):
     return row(r)
 
 
-def start_push(r, user, paths=None):
+PART_LABELS = {"reading": "Reading material", "mcq": "MCQs", "coding": "Coding questions", "tests": "Tests", "course": "Course builder page"}
+
+
+def push_options(raw):
+    """What this ZIP holds that can be pushed, with counts. Only parts the workbook actually has are offered."""
+    import course_package
+    manifest, files, _taxonomy, questions, tests, _ = course_package.load(raw)
+    stages, counts = manifest["stages"], {}
+    if "reading" in stages:
+        counts["reading"] = len(files) + len(manifest.get("pendingLessons", []))
+    if "questions" in stages:
+        for part, kind in (("mcq", "multipleChoice"), ("coding", "coding")):
+            n = sum(1 for q in questions if q.get("type") == kind)
+            if n:
+                counts[part] = n
+    if "tests" in stages:
+        counts["tests"] = len(tests)
+    if "course" in stages:
+        counts["course"] = 1
+    return counts
+
+
+def part_args(parts):
+    """The sync engine's stages and question kinds for the parts a lead ticked."""
+    chosen = set(parts)
+    selected = [s for s, group in (("reading", {"reading"}), ("questions", {"mcq", "coding"}), ("tests", {"tests"}), ("course", {"course"})) if group & chosen]
+    kinds = {p for p in chosen if p in ("mcq", "coding")}
+    return selected, (None if kinds in ({"mcq", "coding"}, set()) else kinds)
+
+
+def start_push(r, user, paths=None, parts=None, available=None):
     """Send the approved version to ByteXL on a background thread. Returns a queue of progress events (None marks the end).
     A success marks the package Published; a failure leaves it Approved and is written to its history."""
     import asyncio
@@ -622,6 +654,22 @@ def start_push(r, user, paths=None):
                 review_notify.notify("lessons", r, user)
                 events.put(dict(kind="success", completed=completed, report=report, summary=m.summarize(report)))
                 return
+            if parts is not None:
+                selected, kinds = part_args(parts)
+                asyncio.run(course_package.run(m, raw, "", completed, selected, owner, report=report, actor=r["ownerEmail"], overwrite_unrecorded=True, author_id=author, kinds=kinds))
+                names = ", ".join(PART_LABELS[x] for x in PART_LABELS if x in parts)
+                with _lock:
+                    done = r.setdefault("stagesPushed", {})
+                    done.update({x: r["approvedVersion"] for x in parts})
+                    finished = set(available or []) <= {x for x, v in done.items() if v == r["approvedVersion"]}
+                    if finished:
+                        r["status"] = PUBLISHED
+                    r["updated"] = now()
+                    history(r, user, "Published to ByteXL" if finished else "Pushed parts to ByteXL", (f"Version {r['approvedVersion']}: " if finished else "") + names)
+                    save(r, f"{r['title']}: {names} pushed")
+                review_notify.notify("pushed" if finished else "parts", r, user)
+                events.put(dict(kind="success", completed=completed, report=report, summary=m.summarize(report)))
+                return
             asyncio.run(course_package.run(m, raw, "", completed, None, owner, report=report, actor=r["ownerEmail"], overwrite_unrecorded=True, author_id=author))
             with _lock:
                 r["status"] = PUBLISHED
@@ -647,9 +695,38 @@ def start_push(r, user, paths=None):
     return events
 
 
+class Parts(BaseModel):
+    parts: list[str] = Field(default_factory=list, max_length=10)
+
+
+def _approved_raw(r):
+    raw = review_store.store().get(file_path(r, r["approvedVersion"]))
+    if raw is None:
+        raise HTTPException(404, "The approved file is missing from the store.")
+    return raw
+
+
+@router.get("/{review_id}/push-options")
+def push_choices(review_id: str, user=Depends(studio.who)):
+    """What the lead can push from the approved version, and which parts are already on the platform at this version."""
+    with _lock:
+        r = get(review_id, user)
+        if is_manager(user) or r["ownerEmail"] != user["email"]:
+            raise HTTPException(403, "Only the content lead who owns this package can push it to the platform.")
+        if r["status"] != APPROVED or not r.get("approvedVersion") or r["kind"] != "course":
+            raise HTTPException(409, "Only an approved course can be pushed to the platform.")
+        try:
+            counts = push_options(_approved_raw(r))
+        except (ValueError, KeyError, zipfile.BadZipFile) as exc:
+            raise HTTPException(400, f"The package could not be read: {exc}")
+        done = {x for x, v in r.get("stagesPushed", {}).items() if v == r["approvedVersion"]}
+    return dict(version=r["approvedVersion"], parts=[dict(key=k, label=PART_LABELS[k], count=n, pushed=k in done) for k, n in counts.items()])
+
+
 @router.post("/{review_id}/push")
-def push(review_id: str, user=Depends(studio.who)):
-    """The content lead who owns the package sends the approved version to the platform, streaming what happens. A failure leaves it Approved so it can be tried again."""
+def push(review_id: str, payload: Optional[Parts] = None, user=Depends(studio.who)):
+    """The content lead who owns the package sends the approved version, or just the parts they ticked, to the platform, streaming what happens.
+    A failure leaves it Approved so it can be tried again. Pushing every part publishes the package."""
     import json as _json
     from fastapi.responses import StreamingResponse
     with _lock:
@@ -664,8 +741,16 @@ def push(review_id: str, user=Depends(studio.who)):
             raise HTTPException(409, "This package is already being pushed.")
         if _api["m"] is None:
             raise HTTPException(500, "The platform connection is not set up on this server.")
+        try:
+            available = list(push_options(_approved_raw(r)))
+        except (ValueError, KeyError, zipfile.BadZipFile) as exc:
+            raise HTTPException(400, f"The package could not be read: {exc}")
+        parts = list(dict.fromkeys(payload.parts)) if payload and payload.parts else list(available)
+        unknown = [x for x in parts if x not in available]
+        if unknown:
+            raise HTTPException(400, f"This package has nothing to push for: {unknown[0]}")
         _pushing.add(review_id)
-    events = start_push(r, user)
+    events = start_push(r, user, parts=parts, available=available)
 
     def stream():
         while (event := events.get()) is not None:

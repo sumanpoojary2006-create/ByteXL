@@ -200,10 +200,13 @@ def same_title(a, b):
     return " ".join(str(a or "").split()).casefold() == " ".join(str(b or "").split()).casefold()
 
 
-async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=False, force=False, report=None, actor="", editors=True, only=None, overwrite_unrecorded=False, author_id=""):
+async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=False, force=False, report=None, actor="", editors=True, only=None, overwrite_unrecorded=False, author_id="", kinds=None):
     """Sync the ZIP to ByteXL. With dry=True nothing is written and `report` lists what would happen.
     editors=False leaves code blocks as plain code instead of turning them into OneCompiler editors."""
     manifest, files, taxonomy, questions, tests, unpacked = load(raw, selected, only)
+    if kinds is not None:  # only MCQs, or only coding questions, of the questions stage
+        wanted = {"mcq": "multipleChoice", "coding": "coding"}
+        questions = [q for q in questions if q.get("type") in {wanted[k] for k in kinds}]
     if not editors:
         for f in files:  # a different fingerprint, so switching the option re-syncs the lessons
             f["hash"] += "|plain"

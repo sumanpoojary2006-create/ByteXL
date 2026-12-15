@@ -59,6 +59,9 @@ def compose(event, r, actor):
     if event == "lessons":
         last = next((h for h in reversed(r.get("history", [])) if h.get("action") == "Pushed lessons to ByteXL"), {})
         return manager and manager["email"], f"Lessons pushed: {title}", f"{actor['name']} pushed to the platform: {last.get('text', '')}\n\nOpen it: {link}"
+    if event == "parts":
+        last = next((h for h in reversed(r.get("history", [])) if h.get("action") == "Pushed parts to ByteXL"), {})
+        return manager and manager["email"], f"Pushed to the platform: {title}", f"{actor['name']} pushed to the platform: {last.get('text', '')}\n\nOpen it: {link}"
     if event == "pushed":
         return manager and manager["email"], f"Published: {title}", f"{actor['name']} pushed \"{title}\" (version {r.get('approvedVersion', version)}) to the platform.\n\nOpen it: {link}"
     return None
