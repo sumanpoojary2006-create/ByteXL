@@ -545,13 +545,12 @@ class NewComment(BaseModel):
 
 @router.delete("/{review_id}")
 def delete_package(review_id: str, user=Depends(studio.who)):
-    """The content lead who sent a package can remove it, with its versions and comments. A published one stays as the record."""
+    """The content lead who sent a package, or the manager, can remove it at any point, with its versions and comments.
+    This removes the review only; whatever was pushed to ByteXL stays on the platform."""
     with _lock:
         r = get(review_id, user)
-        if is_manager(user) or r["ownerEmail"] != user["email"]:
-            raise HTTPException(403, "Only the content lead who sent this package can delete it.")
-        if r["status"] == PUBLISHED:
-            raise HTTPException(409, "A published package is kept as the record and cannot be deleted.")
+        if review_id in _pushing:
+            raise HTTPException(409, "A push to the platform is running for this package. Delete it when the push has finished.")
         st = review_store.store()
         for path in st.list(f"files/{review_id}/"):
             st.delete(path)
