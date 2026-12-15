@@ -290,3 +290,25 @@ def test_a_picture_in_a_coding_question_is_uploaded_and_the_link_replaced():
         assert False
     except ValueError as exc:
         assert "not in the ZIP" in str(exc)
+
+
+def test_tests_and_course_page_can_be_built_over_lessons_and_questions_already_on_the_platform():
+    """No reading files and no question sheets: the outline and Tests sheet link what ByteXL already has."""
+    import course_package
+    platform = Platform()
+    def link_only(book, files):
+        for name in ("Taxonomy", "MCQs", "Coding"):
+            book[name].delete_rows(2, book[name].max_row)
+        for key in list(files):
+            if key.endswith((".md", ".png")):
+                del files[key]
+        for row in book["Course outline"].iter_rows(min_row=2):
+            row[4].value = None
+    platform.product = {"_id": "sample", "title": "Sample", "contentSections": [{"_id": "s1", "title": "Python basics", "contentPages": [{"_id": "pg1", "title": "Comments and Readable Code"}]}]}
+    for title, tag in (("MCQ 1.1.1", "set 1"), ("Coding Question 1.1.2", "set 1"), ("MCQ 1.2.1", "set 2"), ("Coding Question 1.2.2", "set 2")):
+        name = "Python Studio Workshop Complete - " + title
+        platform.questions[name] = {"_id": name, "title": name, "tags": [tag], "type": "multipleChoice" if "MCQ" in title else "coding"}
+    with platform.patches(), patch.object(course_package, "creator_of", lambda x: "owner"):
+        result = sync(edit(link_only))
+    assert actions(result, "tests") == ["created"] * 3 and actions(result, "course") == ["created"]
+    assert actions(result, "reading") == [] and len(platform.courses) == 1     # nothing about the lessons is called missing

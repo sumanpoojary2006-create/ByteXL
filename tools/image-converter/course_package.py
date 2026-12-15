@@ -116,8 +116,9 @@ def load(raw, selected=None, only=None):
                     if path and path in names:
                         markdown = archive.read(path).decode()
                         files.append({"path": path, "markdown": markdown, "hash": lesson_digest(archive, names, path, markdown)})
-                    else:
+                    elif path or "course" not in stages:
                         pending.append({"title": lesson["title"], "path": path})
+                    # no file named and the course page is being built: the lesson is expected to be on ByteXL already; the course step checks that
             require(len({f["path"] for f in files}) == len(files), "A reading file is listed twice in the Course outline sheet")
         if only is not None:  # a partial push: just these lessons, the rest of the series stays as it is
             files = [f for f in files if f["path"] in only]
