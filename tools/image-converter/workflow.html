@@ -1210,7 +1210,7 @@ el('prMe').onclick=()=>{prMeOnly=!prMeOnly;prClose()};
 function setMode(m){const bank=m==="bank",rev=m==="review",add=m==="add";el("qbank").hidden=!bank;el("addc").hidden=!add;el("prv").hidden=!rev;document.querySelector(".card.sync").hidden=bank||rev||add;document.querySelector(".main").classList.toggle("bank",bank||rev||add);if(bank&&!qaLoaded)qaLoad();if(rev)prRefresh();if(add)acStart();el("modeSync").classList.toggle("on",m==="sync");el("modeBank").classList.toggle("on",bank);el("modeAdd").classList.toggle("on",add);el("modeReview").classList.toggle("on",rev)}
 el("modeSync").onclick=()=>setMode("sync");el("modeBank").onclick=()=>setMode("bank");el("modeReview").onclick=()=>setMode("review");el("modeAdd").onclick=()=>setMode("add");
 /* ---------- add lessons to a course already on the platform ---------- */
-const AC={scope:'mine',list:null,course:null,target:'new',unit:'',after:'',files:[],titles:{},skip:[],order:[],images:localStorage.getItem('acImages')!=='off',editors:localStorage.getItem('acEditors')!=='off',pv:null,busy:false,result:null};
+const AC={view:'lessons',plan:null,pset:{quiz:10,lab:2,assessMcq:15,assessCoding:1,prefix:''},pexclude:[],pcourse:true,scope:'mine',list:null,course:null,target:'new',unit:'',after:'',files:[],titles:{},skip:[],order:[],images:localStorage.getItem('acImages')!=='off',editors:localStorage.getItem('acEditors')!=='off',pv:null,busy:false,result:null};
 let acTimer=null,acSeq=0;
 async function acStart(){if(AC.list)return acResults();try{const r=await api('/studio/api/courses?scope='+AC.scope);AC.list=r.items;acResults()}catch(e){el('acRes').hidden=false;el('acRes').innerHTML='<div class="ac-empty">'+esc(e.message)+'</div>'}}
 function acResults(){const q=el('acQ').value.trim().toLowerCase(),rows=(AC.list||[]).filter(c=>!q||c.title.toLowerCase().includes(q)||c.id.toLowerCase().includes(q)).slice(0,8),box=el('acRes');
@@ -1222,7 +1222,7 @@ async function acOpen(id){el('acRes').hidden=true;el('acBody').innerHTML='<div c
  try{const c=await api('/studio/api/add/course/'+encodeURIComponent(id));AC.course=c;AC.target='new';AC.unit='';AC.after='';AC.files=[];AC.titles={};AC.skip=[];AC.order=[];AC.pv=null;AC.result=null;el('acQ').value=c.title;acDraw()}catch(e){el('acBody').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}}
 function acDraw(){const c=AC.course;if(!c){el('acBody').innerHTML='';return}
  if(!c.canAdd){el('acBody').innerHTML='<div class="err-box">'+esc(c.why||'You cannot add lessons to this course.')+'</div>'+acTree(true);acTreeWire();return}
- el('acBody').innerHTML='<div class="ac-cols">'+acTree(false)+'<div class="ac-right" id="acRight"></div></div>';acTreeWire();acRight()}
+ const pl=AC.view==='plan';el('acBody').innerHTML='<div class="seg" style="margin-bottom:12px"><button id="acVL" class="'+(pl?'':'on')+'">Add lessons</button><button id="acVP" class="'+(pl?'on':'')+'">Plan tests and course page</button></div><div class="ac-cols">'+acTree(pl)+'<div class="ac-right" id="acRight"></div></div>';el('acVL').onclick=()=>{AC.view='lessons';acDraw()};el('acVP').onclick=()=>{AC.view='plan';acDraw()};acTreeWire();if(pl)acPlan();else acRight()}
 function acTree(plain){const c=AC.course,units=c.sections.map(s=>'<div class="ac-u'+(!plain&&AC.target===s.id?' on':'')+'" data-u="'+esc(s.id)+'"><b>'+esc(s.title)+'</b><i>'+s.lessons.length+'</i></div>'+s.lessons.map(l=>'<div class="ac-l">'+esc(l.title)+'</div>').join('')).join('');
  const nu=plain?'':'<div class="ac-u ac-new'+(AC.target==='new'?' on':'')+'" data-u="new" style="display:block"><b>＋ New unit</b><input id="acUnit" placeholder="Name of the new unit" value="'+esc(AC.unit)+'" autocomplete="off"><select id="acAfter" aria-label="Place the new unit"><option value="">At the end</option>'+c.sections.map(s=>'<option value="'+esc(s.id)+'"'+(AC.after===s.id?' selected':'')+'>After '+esc(s.title)+'</option>').join('')+'</select></div>';
  return '<div class="ac-tree"><h3>'+esc(c.title)+'</h3>'+(units||'<div class="ac-empty">This course has no units yet.</div>')+nu+'</div>'}
@@ -1277,6 +1277,41 @@ async function acUpload(){if(AC.busy)return;AC.busy=true;el('acGo').disabled=tru
   const id=AC.course.id;AC.files=[];AC.titles={};AC.skip=[];AC.order=[];AC.pv=null;AC.unit='';AC.target='new';const keep=box.innerHTML;AC.course=await api('/studio/api/add/course/'+encodeURIComponent(id));acDraw();el('acProg').innerHTML=keep}
  catch(e){box.innerHTML='<div class="err-box">'+esc(e.message)+' Nothing was lost; you can upload again.</div>'}
  finally{AC.busy=false;if(el('acGo'))acList()}}
+
+/* ---------- plan the tests and the course page ---------- */
+async function acPlanCall(path,body){const h=await auth();h['Content-Type']='application/json';return fetch(base+path,{method:'POST',headers:h,body:JSON.stringify(body),quiet:true})}
+function acPBody(){return Object.assign({},AC.pset,{exclude:AC.pexclude,course:AC.pcourse})}
+async function acPlan(){const r=el('acRight');if(!r)return;AC.plan=null;
+ r.innerHTML='<div class="ac-empty">Matching your questions to the lessons by taxonomy. The first time this can take a minute.</div>';
+ try{const res=await acPlanCall('/studio/api/plan/'+encodeURIComponent(AC.course.id),acPBody());const d=await res.json().catch(()=>({}));if(!res.ok)throw Error(typeof d.detail==='string'?d.detail:'The plan could not be made');AC.plan=d;acPlanDraw()}
+ catch(e){r.innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}}
+function acPlanDraw(){const r=el('acRight'),d=AC.plan;if(!r||!d)return;const S=AC.pset,byLesson={};d.tests.forEach(t=>{(byLesson[t.unit+'|'+t.lesson]=byLesson[t.unit+'|'+t.lesson]||[]).push(t)});
+ const box=t=>'<label class="ac-opt" style="min-width:0;flex:none;padding:6px 10px"><input type="checkbox" data-t="'+esc(t.title)+'"'+(AC.pexclude.includes(t.title)?'':' checked')+'><div><b>'+({quiz:'Quiz',lab:'Lab',assessment:'Set 2 assessment'}[t.kind])+' · '+t.questions.length+(t.questions.length===1?' question':' questions')+(t.exists?' <em class="chip2 c-kind">already on ByteXL</em>':'')+'</b></div></label>';
+ const units=d.units.map(u=>'<div class="ac-prog"><b>'+esc(u.title)+'</b>'+u.lessons.map(l=>'<div class="ac-row" style="margin-top:6px"><b style="flex:1;min-width:140px">'+esc(l.title)+'</b>'+(byLesson[u.title+'|'+l.title]||[]).map(box).join('')+((byLesson[u.title+'|'+l.title]||[]).length<2?'<small class="chip2 c-bad">'+(!(byLesson[u.title+'|'+l.title]||[]).some(t=>t.kind==='quiz')?'no quiz questions':'no lab questions')+'</small>':'')+'</div>').join('')+'<div class="ac-row" style="margin-top:6px"><b style="flex:1">Unit assessment</b>'+(byLesson[u.title+'|']||[]).map(box).join('')+((byLesson[u.title+'|']||[]).length?'':'<small class="chip2 c-bad">no Set 2 questions</small>')+'</div></div>').join('');
+ const num=(k,l)=>'<label class="sub" style="display:flex;flex-direction:column;gap:2px">'+l+'<input type="number" min="0" max="60" data-k="'+k+'" value="'+S[k]+'" style="width:84px;border:1px solid #cfe0ec;border-radius:10px;padding:6px 8px"></label>';
+ r.innerHTML='<div class="ac-prog"><b>'+esc(d.course)+'</b><div class="sub">Questions drawn from taxonomy topic <b>'+esc(d.topic||'(none matched)')+'</b>'+(d.topics.length>1?' · others found: '+d.topics.slice(1).map(t=>esc(t.slug)).join(', '):'')+'</div></div>'
+ +'<div class="ac-opts" style="align-items:flex-end">'+num('quiz','MCQs per quiz')+num('lab','Coding per lab')+num('assessMcq','MCQs per assessment')+num('assessCoding','Coding per assessment')+'<label class="sub" style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:2px">Test name starts with<input id="acPre" value="'+esc(S.prefix)+'" placeholder="'+esc(d.course)+'" style="border:1px solid #cfe0ec;border-radius:10px;padding:6px 10px"></label><button class="ghost" id="acRe">Re-plan</button></div>'
+ +units
+ +(d.gaps.length?'<div class="err-box" style="background:#fff7e6;border-color:#f0c27a;color:#7a4b00"><b>'+d.gaps.length+' gaps</b><br>'+d.gaps.slice(0,8).map(g=>esc(g.unit+(g.lesson?' · '+g.lesson:'')+': '+g.why)).join('<br>')+(d.gaps.length>8?'<br>and '+(d.gaps.length-8)+' more':'')+'</div>':'')
+ +(d.duplicates.length?'<div class="sub">'+d.duplicates.length+' question title'+(d.duplicates.length===1?' is':'s are')+' used more than once on ByteXL and were left out, for example '+esc(d.duplicates[0])+'.</div>':'')
+ +'<label class="ac-opt"><input type="checkbox" id="acCrs"'+(AC.pcourse?' checked':'')+'><div><b>Build the course builder page</b><span>'+(d.courseExists?'A course called '+esc(d.course)+' already exists; it is updated.':'Links every reading, quiz and lab into a new course page.')+'</span></div></label>'
+ +'<div class="actions"><button class="go" id="acBuild">Build '+d.tests.filter(t=>!AC.pexclude.includes(t.title)&&!t.exists).length+' new tests'+(AC.pcourse?' and the course page':'')+'</button><span class="sub">'+d.totals.tests+' tests planned, '+d.totals.questions+' question slots</span></div><div id="acPProg"></div>';
+ r.querySelectorAll('input[data-t]').forEach(i=>i.onchange=()=>{const t=i.dataset.t;AC.pexclude=i.checked?AC.pexclude.filter(x=>x!==t):AC.pexclude.concat(t);acPlanDraw()});
+ r.querySelectorAll('input[data-k]').forEach(i=>i.onchange=()=>{S[i.dataset.k]=Math.max(0,+i.value||0)});el('acPre').onchange=e=>{S.prefix=e.target.value};el('acRe').onclick=()=>{AC.pexclude=[];acPlan()};
+ el('acCrs').onchange=e=>{AC.pcourse=e.target.checked;acPlanDraw()};el('acBuild').onclick=acBuild}
+async function acBuild(){if(AC.busy)return;AC.busy=true;const box=el('acPProg');el('acBuild').disabled=true;
+ box.innerHTML='<div class="ac-prog"><b id="acMsg">Starting…</b><div class="ac-bar"><i id="acBarI" style="width:3%"></i></div><div class="sub" id="acLog"></div></div>';let last=null,log=[];
+ try{const res=await acPlanCall('/studio/api/plan/'+encodeURIComponent(AC.course.id)+'/build',acPBody());if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(typeof d.detail==='string'?d.detail:'The build could not start')}
+  const rd=res.body.getReader(),dec=new TextDecoder();let buf='';
+  for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop();
+   for(const ln of lines){if(!ln.trim())continue;let e;try{e=JSON.parse(ln)}catch(x){continue}
+    if(e.kind==='activity'){log.push(e.message);log=log.slice(-4);el('acMsg').textContent=e.message;el('acBarI').style.width=Math.max(3,e.total?Math.min(100,Math.round(e.done/e.total*100)):3)+'%';el('acLog').innerHTML=log.map(esc).join('<br>')}
+    else if(e.kind==='success'||e.kind==='error')last=e}}
+  if(!last)throw Error('The connection closed before the build finished.');if(last.kind==='error')throw Error(last.reason||'The build failed');
+  const names={tests:'Tests',course:'Course page'},acts=['created','updated','skipped','failed'];
+  box.innerHTML='<div class="ac-prog"><b style="color:#1d7a58">Built</b>'+Object.entries(last.summary||{}).filter(([k])=>names[k]).map(([k,v])=>'<div>'+names[k]+': '+acts.filter(a=>v[a]).map(a=>v[a]+' '+a).join(' · ')+'</div>').join('')+'</div>'}
+ catch(e){box.innerHTML='<div class="err-box">'+esc(e.message)+' Nothing was lost; you can build again.</div>'}
+ finally{AC.busy=false;if(el('acBuild'))el('acBuild').disabled=false}}
 
 boot();
 
