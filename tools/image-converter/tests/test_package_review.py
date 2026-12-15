@@ -341,3 +341,26 @@ def test_lead_edits_own_lesson_as_new_version():
     # another lead cannot edit it
     who["u"] = USERS["other"]
     assert c.post(f"{base}/reading", json={"key": key, "markdown": "x", "note": ""}).status_code == 404
+
+
+def test_notifications_tell_each_side_what_the_other_did():
+    c, who = make()
+    pid = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"title": "Bell", "send": "true"}).json()["id"]
+    base = f"/studio/api/packages/{pid}"
+    # the lead's own action is not news to the lead; the manager hears about it
+    assert c.get("/studio/api/packages/notifications").json() == []
+    who["u"] = USERS["boss"]
+    got = c.get("/studio/api/packages/notifications").json()
+    assert [n["text"] for n in got] == ["Sent for review - Version 1"] and got[0]["package"] == pid
+    c.post(f"{base}/comments", json={"text": "Fix this", "item": "", "version": 1})
+    c.post(f"{base}/decision", json={"action": "request_changes", "text": "see comment"})
+    assert c.get("/studio/api/packages/notifications").json()[0]["text"] == "Sent for review - Version 1"   # the manager does not hear about their own acts
+    who["u"] = USERS["lead"]
+    texts = [n["text"] for n in c.get("/studio/api/packages/notifications").json()]
+    assert "Requested changes - see comment" in texts and any(t.startswith("Commented: Fix this") for t in texts)
+    # another lead sees nothing, and a draft is invisible to the manager
+    who["u"] = USERS["other"]; assert c.get("/studio/api/packages/notifications").json() == []
+    who["u"] = USERS["lead"]
+    c.post("/studio/api/packages", files={"file": ("p.zip", question_zip("d"), "application/zip")}, data={"title": "Draft"})
+    who["u"] = USERS["boss"]
+    assert all(n["title"] == "Bell" for n in c.get("/studio/api/packages/notifications").json())

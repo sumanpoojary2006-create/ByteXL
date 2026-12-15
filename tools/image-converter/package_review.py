@@ -13,7 +13,7 @@ import threading
 import urllib.parse
 import uuid
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import PurePosixPath
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
@@ -229,6 +229,33 @@ def listing(user=Depends(studio.who)):
     with _lock:
         rows = [row(r) for r in records().values() if (is_manager(user) and r["status"] != DRAFT) or r["ownerEmail"] == user["email"]]
     return sorted(rows, key=lambda x: x["updated"], reverse=True)
+
+
+_QUIET = {"Created", "Due date", "New version"}   # a draft's own housekeeping: nobody else needs to hear about it
+
+
+@router.get("/notifications")
+def notifications(user=Depends(studio.who)):
+    """What happened to the packages this person can see, caused by someone else. The page polls this to light the bell."""
+    me, manager = user["name"], is_manager(user)
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    out = []
+    with _lock:
+        for r in records().values():
+            if manager and r["status"] == DRAFT or not manager and r["ownerEmail"] != user["email"]:
+                continue
+            titles = {}
+            for h in r["history"]:
+                # a lead hears from the manager; the manager hears from the lead and from any other manager
+                heard = (h["by"] != me) if manager else (h["role"] == "reviewer")
+                if heard and h["action"] not in _QUIET and h["at"] >= cutoff:
+                    out.append(dict(id=f"{r['id']}|{h['at']}|{h['action']}", package=r["id"], title=r["title"], at=h["at"], by=h["by"],
+                                    text=h["action"] + (" - " + h["text"][:120] if h.get("text") else "")))
+            for c in r["comments"]:
+                if c["by"] != me and (c["role"] == "author") == manager and c["at"] >= cutoff:
+                    out.append(dict(id=f"{r['id']}|{c['at']}|comment", package=r["id"], title=r["title"], at=c["at"], by=c["by"],
+                                    text=("Replied: " if c.get("parent") else "Commented: ") + c["text"][:120]))
+    return sorted(out, key=lambda x: x["at"], reverse=True)[:40]
 
 
 @router.post("", status_code=201)

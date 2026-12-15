@@ -318,6 +318,7 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
 }
 .pown{font-weight:600;font-size:12px;color:#46606f;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #prWho{max-width:220px;cursor:pointer}
+.bellwrap{position:relative;display:inline-flex}#bell{position:relative}#bellN{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#d9573b;color:#fff;font:700 10px/17px -apple-system,sans-serif;text-align:center;font-style:normal}#bellMenu{position:fixed;top:62px;right:16px;width:min(380px,94vw);max-height:70vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 20px 60px #1d3b5a40;z-index:50;padding:8px}#bellMenu .bh{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-weight:700;color:#23384a}#bellMenu .bi{display:block;width:100%;text-align:left;border:0;background:none;padding:10px;border-radius:10px;cursor:pointer;font:13px/1.4 -apple-system,sans-serif;color:#23384a}#bellMenu .bi:hover{background:#eef6fb}#bellMenu .bi.new{background:#f2f8ff;box-shadow:inset 3px 0 #4a7fd4}#bellMenu .bi small{display:block;color:#7a8b99}#bellMenu .be{padding:18px;text-align:center;color:#7a8b99}
 .mdt{overflow-x:auto;margin:10px 0}.mdt table{border-collapse:collapse;font-size:14px}.mdt th,.mdt td{border:1px solid #d3e2ee;padding:7px 12px;vertical-align:top}.mdt th{background:#eef6fb;text-align:left}#prEd .edsplit{display:grid;grid-template-columns:1fr 1fr;gap:12px}#prEd .edprev{height:60vh;overflow:auto;border:1px solid #cfe0ec;border-radius:12px;padding:4px 16px;background:#fff}@media(max-width:800px){#prEd .edsplit{grid-template-columns:1fr}}
 #prEd{border:0;border-radius:20px;padding:20px 22px;width:min(1240px,96vw);box-shadow:0 20px 60px #1d3b5a40}#prEd::backdrop{background:#1d3b5a55}#prEd textarea{width:100%;height:60vh;font:13px/1.5 ui-monospace,Menlo,monospace;border:1px solid #cfe0ec;border-radius:12px;padding:12px;box-sizing:border-box;resize:vertical}#prEd input{width:100%;margin:8px 0;box-sizing:border-box}.pedit{float:right}.pu-log{max-height:150px;overflow:auto;font-size:12px;color:#5f7686;margin-top:8px}
 #prUp{border:0;border-radius:20px;padding:20px 22px;width:min(520px,92vw);box-shadow:0 20px 60px #1d3b5a40}#prUp::backdrop{background:#1d3b5a55}
@@ -341,6 +342,7 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
  <div class="top"><span class="logo">byte<span>XL</span></span><div class="qbmode" role="tablist" aria-label="Section"><button id="modeReview" class="on" role="tab"><b class="no">1</b>Reviews</button><button id="modeSync" role="tab"><b class="no">2</b>Course sync</button><button id="modeBank" role="tab"><b class="no">3</b>Question bank</button></div><span class="sp"></span>
   <div class="me"><span class="av" id="avatar"></span><b id="meName"></b></div>
   <button class="overall" id="overallBtn">◔ Overall</button>
+  <span class="bellwrap"><button class="icon" id="bell" title="Notifications" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">&#128276;<i id="bellN" hidden></i></button></span>
   <a class="icon" href="/workflow/guide" target="_blank" rel="noopener" title="How it works" aria-label="How it works">?</a>
   <button class="icon" id="refresh" title="Refresh my numbers" aria-label="Refresh my numbers">↻</button>
   <button id="signout" title="Sign out" aria-label="Sign out">Sign out</button></div>
@@ -386,6 +388,7 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
    <section class="card syncs"><h3>Recent syncs</h3><div id="syncRows"></div></section>
   </div></div></div>
 <dialog id="overall"><div class="oh"><h2>Team overview</h2><button id="overallClose">Close</button></div><div class="otiles" id="otiles"></div><div class="boards" id="boards"></div></dialog>
+<div id="bellMenu" hidden></div>
 <dialog id="prEd"><div class="oh"><h2 id="prEdT">Edit lesson</h2></div><div id="prEdB"></div></dialog>
 <dialog id="prUp"><div class="oh"><h2 id="prUpT">Sending your package</h2></div><div id="prUpB"></div></dialog>
 <dialog id="details"><div class="oh"><h2>Details</h2><button id="detailsClose">Close</button></div><div id="groups"></div></dialog>
@@ -1049,4 +1052,42 @@ el('prMe').onclick=()=>{prMeOnly=!prMeOnly;prClose()};
 function setMode(m){const bank=m==="bank",rev=m==="review";el("qbank").hidden=!bank;el("prv").hidden=!rev;document.querySelector(".card.sync").hidden=bank||rev;document.querySelector(".main").classList.toggle("bank",bank||rev);if(bank&&!qaLoaded)qaLoad();if(rev)prRefresh();el("modeSync").classList.toggle("on",m==="sync");el("modeBank").classList.toggle("on",bank);el("modeReview").classList.toggle("on",rev)}
 el("modeSync").onclick=()=>setMode("sync");el("modeBank").onclick=()=>setMode("bank");el("modeReview").onclick=()=>setMode("review");
 boot();
+
+/* live updates: poll quietly, redraw only what changed, and light the bell for what someone else did */
+let liveBusy=false,bellList=[];
+const sigOf=rows=>JSON.stringify((rows||[]).map(r=>[r.id,r.status,r.version,r.updated,r.openComments,r.waitingOn]));
+const seenKey=()=>'bellSeen:'+(user&&user.email||'');
+const lastSeen=()=>localStorage.getItem(seenKey())||'';
+function bellAgo(at){const m=Math.max(0,Math.round((Date.now()-new Date(at))/6e4));return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'}
+function bellPaint(){
+ const seen=lastSeen(),n=bellList.filter(x=>x.at>seen).length,b=el('bellN');
+ b.hidden=!n;b.textContent=n>9?'9+':n;el('bell').title=n?n+' new notification'+(n===1?'':'s'):'Notifications';
+ if(!el('bellMenu').hidden)bellMenu()
+}
+function bellMenu(){
+ const seen=el('bellMenu').dataset.seen||lastSeen();
+ el('bellMenu').innerHTML='<div class="bh"><span>Notifications</span></div>'+(bellList.length?bellList.map((x,i)=>'<button class="bi'+(x.at>seen?' new':'')+'" data-i="'+i+'"><b>'+esc(x.title)+'</b><br>'+esc(x.by)+' · '+esc(x.text)+'<small>'+bellAgo(x.at)+'</small></button>').join(''):'<div class="be">Nothing new</div>');
+ el('bellMenu').querySelectorAll('.bi').forEach(b=>b.onclick=()=>{const x=bellList[+b.dataset.i];el('bellMenu').hidden=true;el('bell').setAttribute('aria-expanded','false');setMode('review');prOpen(x.package)})
+}
+function typing(){const a=document.activeElement;return !!document.querySelector('dialog[open]')||(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.value&&el('prMain').contains(a))}
+async function livePoll(){
+ if(document.hidden||liveBusy||!user)return;liveBusy=true;
+ try{
+  const [rows,notes]=await Promise.all([api('/studio/api/packages'),api('/studio/api/packages/notifications')]);
+  if(!lastSeen()&&notes.length)localStorage.setItem(seenKey(),notes[0].at);   /* first visit: nothing old counts as new */
+  if(JSON.stringify(notes.map(x=>x.id))!==JSON.stringify(bellList.map(x=>x.id))){bellList=notes;bellPaint()}
+  if(prLoaded&&!el('prv').hidden&&sigOf(rows)!==sigOf(prRows)){
+   const before=prRows.find(r=>r.id===prCur),after=rows.find(r=>r.id===prCur);prRows=rows;
+   if(!prCur)prHome();
+   else if(JSON.stringify(before)!==JSON.stringify(after)&&!typing())await prDetail(true)
+   else if(!before||!after)prHome()
+  }
+ }catch(e){}finally{liveBusy=false}
+}
+el('bell').onclick=e=>{e.stopPropagation();const m=el('bellMenu'),open=m.hidden;
+ if(open){m.dataset.seen=lastSeen();m.hidden=false;bellMenu();if(bellList.length)localStorage.setItem(seenKey(),bellList[0].at);bellPaint();m.hidden=false}
+ else m.hidden=true;el('bell').setAttribute('aria-expanded',String(open))};
+document.addEventListener('click',e=>{if(!el('bellMenu').hidden&&!el('bellMenu').contains(e.target)){el('bellMenu').hidden=true;el('bell').setAttribute('aria-expanded','false')}});
+setInterval(livePoll,8000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)livePoll()});
+setTimeout(livePoll,1500);
 </script></html>
