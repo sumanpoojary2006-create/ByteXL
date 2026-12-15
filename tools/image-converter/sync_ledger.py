@@ -37,11 +37,34 @@ def load_path(path):
     return {**empty(""), **json.loads(Path(path).read_text(encoding="utf-8"))}
 
 
+def _remote_name(title):
+    return "ledger/" + _path(title).name
+
+
+def _remote():
+    """The private GitHub store, when one is configured. This server's own disk is wiped on every redeploy, so the ledger is kept there too."""
+    try:
+        import review_store
+        found = review_store.store()
+        return found if isinstance(found, review_store.GitHubStore) else None
+    except Exception:
+        return None
+
+
 def load(title):
     try:
         data = json.loads(_path(title).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return empty(title)
+        data = None
+        remote = _remote()
+        if remote is not None:
+            try:
+                raw = remote.get(_remote_name(title))
+                data = json.loads(raw.decode("utf-8")) if raw else None
+            except Exception:
+                data = None
+        if data is None:
+            return empty(title)
     return {**empty(title), **data}
 
 
@@ -56,6 +79,13 @@ def save(title, ledger, summary=None, by=""):
     with os.fdopen(handle, "w", encoding="utf-8") as stream:
         json.dump(ledger, stream, indent=1)
     os.replace(temp, _path(title))
+    if summary is not None:   # the end of a run: remember it somewhere a redeploy cannot erase
+        remote = _remote()
+        if remote is not None:
+            try:
+                remote.put(_remote_name(title), json.dumps(ledger, indent=1).encode("utf-8"), f"{title}: sync ledger")
+            except Exception:
+                pass
     return ledger
 
 

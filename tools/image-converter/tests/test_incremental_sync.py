@@ -208,3 +208,25 @@ def test_review_push_overwrites_a_lesson_the_ledger_does_not_remember():
         platform.writes.clear(); report.clear()
         asyncio.run(course_package.run(server, raw, "", [], ["reading"], None, report=report, only={md}, overwrite_unrecorded=True))
         assert [i["action"] for i in report if i["stage"] == "reading"] == ["updated"] and platform.writes.count("page") == 1
+
+
+def test_ledger_survives_a_wiped_disk_through_the_store(tmp_path, monkeypatch):
+    """Render's disk is erased on each redeploy; the ledger is copied to the private store and read back from it."""
+    import review_store, sync_ledger
+
+    class FakeGitHub(review_store.GitHubStore):
+        def __init__(self):
+            self.files = {}
+        def get(self, path):
+            return self.files.get(path)
+        def put(self, path, data, message=""):
+            self.files[path] = data
+
+    fake = FakeGitHub()
+    review_store.use(fake)
+    monkeypatch.setenv("SYNC_STATE_DIR", str(tmp_path / "a"))
+    ledger = sync_ledger.empty("Course X"); ledger["lessons"] = {"reading/a.md": "h1"}
+    sync_ledger.save("Course X", ledger, {"created": 1}, by="lead@x.test")
+    monkeypatch.setenv("SYNC_STATE_DIR", str(tmp_path / "b"))                   # a fresh server with an empty disk
+    assert sync_ledger.load("Course X")["lessons"] == {"reading/a.md": "h1"}
+    review_store.use(review_store.LocalStore(tmp_path / "store"))

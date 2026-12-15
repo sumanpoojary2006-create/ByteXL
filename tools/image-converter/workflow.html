@@ -927,7 +927,7 @@ function prRender(){
  if(el('prSendNow'))el('prSendNow').onclick=async()=>{try{await post('/studio/api/packages/'+prCur+'/send');await after()}catch(x){fail(x)}};
  if(el('prNew'))el('prNew').onchange=()=>{const file=el('prNew').files[0];el('prNew').value='';if(file)prUpload('/studio/api/packages/'+prCur+'/versions',file,async()=>{prVer=0;prItems=null;await prDetail(true)},'Sending the new version')};
  if(el('prPub'))el('prPub').onclick=prPublish;
- if(el('prPush'))el('prPush').onclick=()=>{if(confirm('Push version '+r.approvedVersion+' of "'+r.title+'" to the platform now? The lessons, questions and tests will be created or updated on ByteXL.'))prPush(false)};
+ if(el('prPush'))el('prPush').onclick=()=>{if(confirm('Push version '+r.approvedVersion+' of "'+r.title+'" to the platform now? New or changed lessons, questions, tests and the course page are created or updated on ByteXL. Anything already there and unchanged is left as it is.'))prPush(false)};
  if(el('prEdit'))el('prEdit').onclick=()=>prEdit(prSel,it.title);
  const lsRun=(list,label)=>{if(!confirm('Push '+label+' to the platform now?'))return;prPush(list.map(x=>x.path))};
  const lsOk=async list=>{try{await post('/studio/api/packages/'+prCur+'/lessons/approve',{paths:list.map(x=>x.path)});await after()}catch(x){fail(x)}};
@@ -988,7 +988,15 @@ async function prPush(paths){
     if(e.kind==='activity'){log.push(e.message);log=log.slice(-6);paint(e.message,e.done,e.total,log)}
     else if(e.kind==='success'||e.kind==='error')last=e}}
   if(!last)throw Error('The connection closed before the push finished. Open the package to see its status.');
-  if(last.kind==='success'){const sm=last.summary||{};end('<div class="pu-note" style="color:#1d7a58;font-weight:600">'+(paths?'Pushed to the platform.':'Pushed. The package is now Published.')+'</div><div class="pu-log">'+Object.entries(sm).filter(([k,v])=>typeof v==='number').map(([k,v])=>esc(k+': '+v)).join(' · ')+'</div>')}
+  if(last.kind==='success'){
+   const sm=last.summary||{},rep=last.report||[],names={reading:'Lessons',questions:'Questions',tests:'Tests',course:'Course page',taxonomy:'Taxonomy',check:'Checks'};
+   const acts=['created','updated','skipped','pending','failed'];
+   const lines=Object.entries(sm).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>'<div><b>'+esc(names[k]||k)+'</b>: '+acts.filter(a=>v[a]).map(a=>v[a]+' '+a).join(' · ')+'</div>').join('');
+   const changed=rep.filter(x=>x.action==='created'||x.action==='updated').length;
+   const why={};rep.filter(x=>x.action==='skipped'||x.action==='pending').forEach(x=>{why[x.reason||x.action]=(why[x.reason||x.action]||0)+1});
+   const whys=Object.entries(why).map(([r,n])=>'<div>'+n+' × '+esc(r)+'</div>').join('');
+   end(changed?'<div class="pu-note" style="color:#1d7a58;font-weight:600">'+(paths?'Pushed to the platform.':'Pushed. The package is now Published.')+'</div><div class="pu-log">'+lines+'</div>'
+    :'<div class="pu-note" style="color:#b7791f;font-weight:600">Nothing was created or updated on the platform.</div><div class="pu-log">'+lines+whys+'</div>')}
   else end('<div class="err-box">'+esc(last.reason||'The push failed.')+(paths?' Nothing else changed; you can push again.':' The package stays Approved, so you can push again.')+'</div>')
  }catch(e){end('<div class="err-box">'+esc(e.message)+'</div>')}
 }
