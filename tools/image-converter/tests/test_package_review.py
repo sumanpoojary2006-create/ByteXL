@@ -427,7 +427,7 @@ def test_lead_pushes_chosen_parts_and_the_package_publishes_when_all_are_there(m
 
         def push(parts):
             platform.writes.clear()
-            events = [json.loads(x) for x in c.post(f"{base}/push", json={"parts": parts}).text.splitlines()]
+            events = [json.loads(x) for x in c.post(f"{base}/push", json={"parts": parts, "newSeries": True}).text.splitlines()]
             assert events[-1]["kind"] == "success", events[-1]
             return list(platform.writes)
 
@@ -474,4 +474,36 @@ def test_lead_picks_the_existing_series_and_the_push_goes_into_it(monkeypatch):
     path = next(i for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading")["path"]
     c.post(f"{base}/lessons/push", json={"paths": [path]})
     assert seen == ["s-fast"]
+    pr.configure(None)
+
+
+def test_push_without_a_series_must_confirm_a_new_one_and_typos_are_suggested(monkeypatch):
+    import json, types, course_package
+    monkeypatch.setenv("REVIEW_TEAM_JSON", json.dumps({"manager": {"name": "Boss", "email": "boss@x.test"},
+                                                        "contentLeads": [{"name": "Lead", "email": "lead@x.test", "bytexlId": "44lead"}]}))
+    c, who = make()
+    pid = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"title": "Zed", "send": "true"}).json()["id"]
+    base = f"/studio/api/packages/{pid}"
+    series = [{"_id": "s-fast", "title": "Backend Developement using FastAPI", "createdBy": {"_id": "44lead", "name": "Lead"}}]
+    pr.configure(types.SimpleNamespace(bytexl_get=lambda path: {"items": series}, package_uploader=lambda: {"_id": "t"}, summarize=lambda r: {}))
+    mine = {"s-fast": series[0]}
+    assert [x["id"] for x in pr._similar("Backend Development with FastAPI", mine)] == ["s-fast"]   # the typo still looks alike
+    assert pr._similar("Operating Systems", mine) == []
+    seen = []
+
+    async def fake_run(api, raw, reading_id, progress, selected, owner, **kw):
+        seen.append(reading_id)
+    monkeypatch.setattr(course_package, "run", fake_run)
+    who["u"] = USERS["boss"]
+    path = next(i for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading")["path"]
+    assert c.post(f"{base}/lessons/approve", json={"paths": [path]}).status_code == 200
+    assert c.post(f"{base}/lessons/approve", json={"paths": [path]}).status_code == 200      # a second click adds nothing
+    who["u"] = USERS["lead"]
+    assert len(c.get("/studio/api/packages/notifications").json()) == 1              # one approval, heard once
+    who["u"] = USERS["boss"]
+    who["u"] = USERS["lead"]
+    assert c.post(f"{base}/lessons/push", json={"paths": [path]}).status_code == 409           # no series chosen: it would silently create a second course
+    assert seen == []
+    assert c.post(f"{base}/lessons/push", json={"paths": [path], "newSeries": True}).status_code == 200
+    assert seen == [""]
     pr.configure(None)

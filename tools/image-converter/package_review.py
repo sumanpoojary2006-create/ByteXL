@@ -260,7 +260,13 @@ def notifications(user=Depends(studio.who)):
                 if c["by"] != me and (c["role"] == "author") == manager and c["at"] >= cutoff:
                     out.append(dict(id=f"{r['id']}|{c['at']}|comment", package=r["id"], title=r["title"], at=c["at"], by=c["by"],
                                     text=("Replied: " if c.get("parent") else "Commented: ") + c["text"][:120]))
-    return sorted(out, key=lambda x: x["at"], reverse=True)[:40]
+    seen, unique = set(), []
+    for x in sorted(out, key=lambda x: x["at"], reverse=True):
+        key = (x["package"], x["by"], x["text"], x["at"][:16])   # the same words from the same person within a minute are one event
+        if key not in seen:
+            seen.add(key)
+            unique.append(x)
+    return unique[:40]
 
 
 @router.post("", status_code=201)
@@ -723,6 +729,54 @@ def _series_row(x):
     return dict(id=x["_id"], title=x.get("title") or "", owner=creator.get("name", "") if isinstance(creator, dict) else "")
 
 
+def _current_target(r, user, title, chosen):
+    """(the series this package goes into or None, the lead's series, every series). Chosen first, then the one the sync remembers, then the same name."""
+    import course_package, sync_ledger
+    mine, everything = _series_context(r, user)
+    if chosen and chosen in mine:
+        return dict(_series_row(mine[chosen]), source="chosen"), mine, everything
+    remembered = sync_ledger.load(title).get("readingId")
+    found = next((x for x in everything if x["_id"] == remembered), None) or next((x for x in everything if course_package.same_title(x.get("title"), title)), None)
+    return (dict(_series_row(found), source="matched") if found else None), mine, everything
+
+
+_STOP = {"the", "and", "for", "with", "using", "to", "of", "in", "a", "an", "course", "introduction", "intro"}
+
+
+def _similar(title, mine):
+    """The lead's series whose names look like this title, so a typo ('Developement') or a reworded name still gets suggested."""
+    import course_package
+    from difflib import SequenceMatcher
+    want = [w for w in course_package.title_key(title).split() if w not in _STOP and len(w) > 1]
+    if not want:
+        return []
+    scored = []
+    for x in mine.values():
+        have = [w for w in course_package.title_key(x.get("title")).split() if w not in _STOP and len(w) > 1]
+        hit = sum(1 for w in want if any(SequenceMatcher(None, w, h).ratio() >= .82 for h in have))
+        if hit / len(want) >= .5:
+            scored.append((hit / len(want), x))
+    return [_series_row(x) for _, x in sorted(scored, key=lambda t: -t[0])[:5]]
+
+
+def _need_series(review_id, user, new_series):
+    """A push with no series chosen, remembered or matching by name would quietly create a second course. Make the lead say so."""
+    if new_series:
+        return
+    with _lock:
+        r = get(review_id, user)
+        if is_manager(user) or r["ownerEmail"] != user["email"]:
+            return
+        title = ((r["versions"][-1].get("summary") or {}).get("title")) or r["title"]
+        chosen = r.get("readingId", "")
+    try:
+        current, mine, _ = _current_target(r, user, title, chosen)
+    except Exception:
+        return   # the platform cannot be read right now: the push itself reports that
+    if not current:
+        raise HTTPException(409, "Choose which ByteXL series this goes into, or confirm that you want a new one.")
+
+
 @router.get("/{review_id}/target")
 def target(review_id: str, q: str = "", user=Depends(studio.who)):
     """Where a push goes on ByteXL: the series the lead chose, else the one this course already has, else a new one."""
@@ -733,19 +787,12 @@ def target(review_id: str, q: str = "", user=Depends(studio.who)):
             raise HTTPException(403, "Only the content lead who owns this package can choose where it goes.")
         title = ((r["versions"][-1].get("summary") or {}).get("title")) or r["title"]
         chosen = r.get("readingId", "")
-    mine, everything = _series_context(r, user)
-    current = None
-    if chosen and chosen in mine:
-        current = dict(_series_row(mine[chosen]), source="chosen")
-    else:
-        remembered = sync_ledger.load(title).get("readingId")
-        found = next((x for x in everything if x["_id"] == remembered), None) or next((x for x in everything if course_package.same_title(x.get("title"), title)), None)
-        if found:
-            current = dict(_series_row(found), source="matched")
+    current, mine, everything = _current_target(r, user, title, chosen)
     words = course_package.title_key(q).split()
     results = [_series_row(x) for x in sorted(mine.values(), key=lambda x: (x.get("title") or "").casefold())
                if words and all(w in course_package.title_key(x.get("title")) for w in words)][:15]
-    return dict(current=current, newTitle=title, results=results)
+    similar = [] if current else _similar(title, mine)
+    return dict(current=current, newTitle=title, results=results, similar=similar)
 
 
 class Target(BaseModel):
@@ -770,6 +817,7 @@ def choose_target(review_id: str, payload: Target, user=Depends(studio.who)):
 
 
 class Parts(BaseModel):
+    newSeries: bool = False
     parts: list[str] = Field(default_factory=list, max_length=10)
 
 
@@ -803,6 +851,7 @@ def push(review_id: str, payload: Optional[Parts] = None, user=Depends(studio.wh
     A failure leaves it Approved so it can be tried again. Pushing every part publishes the package."""
     import json as _json
     from fastapi.responses import StreamingResponse
+    _need_series(review_id, user, bool(payload and (payload.newSeries or (payload.parts and not {"reading", "course"} & set(payload.parts)))))
     with _lock:
         r = get(review_id, user)
         if is_manager(user) or r["ownerEmail"] != user["email"]:
@@ -835,6 +884,7 @@ def push(review_id: str, payload: Optional[Parts] = None, user=Depends(studio.wh
 
 
 class Lessons(BaseModel):
+    newSeries: bool = False
     paths: list[str] = Field(min_length=1, max_length=400)
 
 
@@ -859,6 +909,8 @@ def approve_lessons(review_id: str, payload: Lessons, user=Depends(studio.who)):
         blocked = [p for p in payload.paths if "reading:" + p in open_comments]
         if blocked:
             raise HTTPException(409, f"{PurePosixPath(blocked[0]).stem} still has an open comment. Resolve it first.")
+        if all(r.get("lessons", {}).get(p, {}).get("approvedHash") == digests[p] for p in payload.paths):
+            return row(r)   # already approved exactly as it stands: a second click changes nothing and says nothing
         for p in payload.paths:
             r.setdefault("lessons", {}).setdefault(p, {}).update(approvedHash=digests[p], approvedBy=user["name"], approvedAt=now())
         r["updated"] = now()
@@ -871,6 +923,7 @@ def approve_lessons(review_id: str, payload: Lessons, user=Depends(studio.who)):
 def push_lessons(review_id: str, payload: Lessons, user=Depends(studio.who)):
     """Send approved lessons (one topic, a chapter, or any selection) to the platform. Only the content lead who owns the package can do this."""
     from fastapi.responses import StreamingResponse
+    _need_series(review_id, user, payload.newSeries)
     with _lock:
         r = get(review_id, user)
         if is_manager(user) or r["ownerEmail"] != user["email"]:

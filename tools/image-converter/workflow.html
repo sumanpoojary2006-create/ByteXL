@@ -354,6 +354,9 @@ dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
 #prHome>*,#prMain>*{animation:fadein .2s ease both}
 @keyframes viewin{from{opacity:0;transform:translateY(8px)}}@keyframes fadein{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.pnav a i,.pnav .tn i{flex:none;align-self:center;font-style:normal;font-weight:700;font-size:11px;line-height:18px;min-width:20px;height:18px;padding:0 6px;box-sizing:border-box;text-align:center;border-radius:99px;background:#f0a93b;color:#fff}
+.tgs{display:grid;gap:6px;margin-top:8px}.tgs .tgi.sug{border-color:#9fd9c0;background:#f1fbf6}.tg .c-ok{margin-left:4px}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>
@@ -974,7 +977,7 @@ function prRender(){
  if(el('prEdit'))el('prEdit').onclick=()=>prEdit(prSel,it.title);
  const lsRun=(list,label)=>{const dlg=el('prUp'),box=el('prUpB');el('prUpT').textContent='Push '+label;
   box.innerHTML='<div class="pu-file"><b>'+esc(r.title)+'</b></div><div id="tgBox"></div><div class="pu-act" style="gap:8px"><button class="ghost" id="lpX">Cancel</button><button class="ok" id="lpGo">Push</button></div>';if(!dlg.open)dlg.showModal();dlg.oncancel=e=>{e.preventDefault();dlg.close()};
-  el('lpX').onclick=()=>dlg.close();el('lpGo').onclick=()=>prPush(list.map(x=>x.path));prTarget(el('tgBox'))};
+  el('lpX').onclick=()=>dlg.close();el('lpGo').onclick=()=>{if(!tgState.ready){el('tgBox').insertAdjacentHTML('afterend','<div class="err-box" id="tgE">Choose which series this goes into, or create a new one, before pushing.</div>');setTimeout(()=>{const e=el('tgE');if(e)e.remove()},4000);return}prPush(list.map(x=>x.path))};prTarget(el('tgBox'))};
  const lsOk=async list=>{try{await post('/studio/api/packages/'+prCur+'/lessons/approve',{paths:list.map(x=>x.path)});await after()}catch(x){fail(x)}};
  if(el('lsOne'))el('lsOne').onclick=()=>lsRun([it],'this lesson');
  if(el('lsGrp'))el('lsGrp').onclick=()=>lsRun(lsCtx.pend,lsCtx.pend.length+' lessons');
@@ -1016,13 +1019,21 @@ function prSelect(live,key){
    pop.onsubmit=async e=>{e.preventDefault();const t=ta.value.trim();if(!t)return;try{await post('/studio/api/packages/'+prCur+'/comments',{text:t,item:key,version:prVer,quote:text.slice(0,600)});pop.hidden=true;getSelection().removeAllRanges();await prDetail(false)}catch(x){pop.querySelector('.pe').textContent=x.message}}};
  },0);
 }
+let tgState={ready:false,newSeries:false,current:null};
 async function prTarget(host){
+ tgState={ready:false,newSeries:false,current:null};
  let d;try{d=await api('/studio/api/packages/'+prCur+'/target')}catch(e){host.innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
- const draw=()=>{host.innerHTML='<div class="tg'+(d.current?'':' warn')+'">'+(d.current?'<span>Goes into</span> <b>'+esc(d.current.title)+'</b> <em class="chip2 '+(d.current.source==='chosen'?'c-ok':'c-kind')+'">'+(d.current.source==='chosen'?'chosen':'same name')+'</em>':'<span>New series on ByteXL</span> <b>'+esc(d.newTitle)+'</b>')+' <button class="ghost" id="tgChg">'+(d.current?'Change':'Use an existing series')+'</button></div><div id="tgPick" hidden><input id="tgQ" placeholder="Search your series" autocomplete="off"><div id="tgR"></div></div>';
+ const pick=async id=>{d.current=await post('/studio/api/packages/'+prCur+'/target',{readingId:id});tgState.newSeries=false;draw()};
+ const draw=()=>{tgState.ready=!!d.current||tgState.newSeries;tgState.current=d.current;
+  const head=d.current?'<span>Goes into</span> <b>'+esc(d.current.title)+'</b> <em class="chip2 '+(d.current.source==='chosen'?'c-ok':'c-kind')+'">'+(d.current.source==='chosen'?'chosen':'same name')+'</em>':tgState.newSeries?'<span>New series on ByteXL</span> <b>'+esc(d.newTitle)+'</b> <em class="chip2 c-ok">confirmed</em>':'<span>No series chosen for</span> <b>'+esc(d.newTitle)+'</b>';
+  const sug=!d.current&&!tgState.newSeries&&(d.similar||[]).length?'<div class="tgs">'+d.similar.map(x=>'<button class="tgi sug" data-id="'+esc(x.id)+'"><b>'+esc(x.title)+'</b><small>Looks like this course · '+esc(x.owner)+'</small></button>').join('')+'</div>':'';
+  host.innerHTML='<div class="tg'+(tgState.ready?'':' warn')+'">'+head+' <button class="ghost" id="tgChg">'+(d.current?'Change':'Search my series')+'</button>'+(d.current||tgState.newSeries?'':' <button class="ghost" id="tgNew">Create a new series</button>')+'</div>'+sug+'<div id="tgPick" hidden><input id="tgQ" placeholder="Search your series" autocomplete="off"><div id="tgR"></div></div>';
+  host.querySelectorAll('.sug').forEach(b=>b.onclick=()=>pick(b.dataset.id).catch(e=>{host.insertAdjacentHTML('beforeend','<div class="err-box">'+esc(e.message)+'</div>')}));
   el('tgChg').onclick=()=>{el('tgPick').hidden=false;el('tgQ').focus()};
+  if(el('tgNew'))el('tgNew').onclick=()=>{tgState.newSeries=true;draw()};
   let tm=null;el('tgQ').oninput=()=>{clearTimeout(tm);tm=setTimeout(async()=>{const q=el('tgQ').value.trim();if(!q){el('tgR').innerHTML='';return}
    try{const r=await api('/studio/api/packages/'+prCur+'/target?q='+encodeURIComponent(q));el('tgR').innerHTML=r.results.length?r.results.map(x=>'<button class="tgi" data-id="'+esc(x.id)+'"><b>'+esc(x.title)+'</b><small>'+esc(x.owner)+'</small></button>').join(''):'<div class="be">No series of yours match</div>';
-    el('tgR').querySelectorAll('.tgi').forEach(b=>b.onclick=async()=>{try{d.current=await post('/studio/api/packages/'+prCur+'/target',{readingId:b.dataset.id});draw()}catch(e){el('tgR').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}})}catch(e){el('tgR').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}},300)};
+    el('tgR').querySelectorAll('.tgi').forEach(b=>b.onclick=()=>pick(b.dataset.id).catch(e=>{el('tgR').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}))}catch(e){el('tgR').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}},300)};
  };draw();
 }
 async function prChoose(){
@@ -1032,7 +1043,7 @@ async function prChoose(){
  const open=d.parts.some(x=>!x.pushed);
  box.innerHTML='<div class="pu-file"><b>'+esc(prData.title)+'</b><span>version '+d.version+'</span></div><div id="tgBox"></div><div class="chs">'+d.parts.map(x=>'<label class="ch"><input type="checkbox" value="'+esc(x.key)+'"'+(!open||!x.pushed?' checked':'')+'><span><b>'+esc(x.label)+'</b>'+(x.key==='course'?'':' · '+x.count)+(x.pushed?' <em class="chip2 c-pub">On the platform</em>':'')+'</span></label>').join('')+'</div><div id="chE"></div><div class="pu-act" style="gap:8px"><button class="ghost" id="chX">Cancel</button><button class="ok" id="chGo">Push selected</button></div>';
  el('chX').onclick=()=>dlg.close();prTarget(el('tgBox'));
- el('chGo').onclick=()=>{const parts=[...box.querySelectorAll('input:checked')].map(i=>i.value);if(!parts.length){el('chE').innerHTML='<div class="err-box">Tick at least one part.</div>';return}prPush(false,parts)}
+ el('chGo').onclick=()=>{const parts=[...box.querySelectorAll('input:checked')].map(i=>i.value);if(!parts.length){el('chE').innerHTML='<div class="err-box">Tick at least one part.</div>';return}if(!tgState.ready&&parts.some(x=>x==='reading'||x==='course')){el('chE').innerHTML='<div class="err-box">Choose which series this goes into, or create a new one, before pushing.</div>';return}prPush(false,parts)}
 }
 async function prPush(paths,parts){
  const dlg=el('prUp'),box=el('prUpB'),title=prData.title,id=prCur;
@@ -1043,7 +1054,7 @@ async function prPush(paths,parts){
  if(!dlg.open)dlg.showModal();dlg.oncancel=e=>e.preventDefault();
  paint('Starting…',0,0,[]);
  try{
-  const hd=await auth();hd['Content-Type']='application/json';const res=await fetch(base+'/studio/api/packages/'+id+(paths?'/lessons/push':'/push'),{method:'POST',headers:hd,body:JSON.stringify(paths?{paths}:{parts:parts||[]})});
+  const hd=await auth();hd['Content-Type']='application/json';const res=await fetch(base+'/studio/api/packages/'+id+(paths?'/lessons/push':'/push'),{method:'POST',headers:hd,body:JSON.stringify(paths?{paths,newSeries:tgState.newSeries}:{parts:parts||[],newSeries:tgState.newSeries})});
   if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(typeof d.detail==='string'?d.detail:'Could not start the push')}
   const rd=res.body.getReader(),dec=new TextDecoder();let buf='',log=[],last=null;
   for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop();
