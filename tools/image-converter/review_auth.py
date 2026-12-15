@@ -14,6 +14,8 @@ def team():
     try:
         value = json.loads(os.environ['REVIEW_TEAM_JSON'])
         members = [dict(value['manager'], role='reviewer')]
+        # Optional extra managers for testing: same powers, never the notification recipient.
+        members += [dict(person, role='reviewer') for person in value.get('testManagers', [])]
         members += [dict(person, role='author') for person in value['contentLeads']]
         seen = set()
         for person in members:

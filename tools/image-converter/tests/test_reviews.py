@@ -323,3 +323,14 @@ def test_approve_request_then_done_closes_active_comment_without_dummy_edit(clie
     r=action(lead,reopened,'address',thread=thread).json();r=submit(lead,r)
     approved=action(manager,r,'approve').json()
     assert approved['approvedVersion']==1 and approved['threads'][0]['state']=='Resolved'
+
+
+def test_test_managers_get_manager_role_but_not_notifications(monkeypatch):
+    import review_auth, review_notify
+    monkeypatch.setenv('REVIEW_TEAM_JSON', json.dumps({
+        'manager': PEOPLE['manager'], 'contentLeads': [PEOPLE['lead-one']],
+        'testManagers': [{'name': 'Tester', 'email': 'Tester@X.test'}]}))
+    team = review_auth.team()
+    tester = next(p for p in team if p['email'] == 'tester@x.test')
+    assert tester['role'] == 'reviewer'
+    assert next(p for p in team if p['role'] == 'reviewer')['email'] == PEOPLE['manager']['email'].lower()
