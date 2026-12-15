@@ -359,6 +359,7 @@ dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
 .tgs{display:grid;gap:6px;margin-top:8px}.tgs .tgi.sug{border-color:#9fd9c0;background:#f1fbf6}.tg .c-ok{margin-left:4px}
 .pc .dng{color:#b3402a}#prMain.refreshing{opacity:.72;cursor:progress;transition:opacity .15s}
 .cf{display:grid;gap:6px;margin:10px 0}.cf>div{display:flex;justify-content:space-between;gap:16px;background:#f4f8fb;border-radius:10px;padding:8px 12px;font-size:13px}.cf span{color:#5f7686}#prUp .lane{margin-top:10px;min-height:70px;max-height:220px}#prUp .meters{margin-top:10px}
+.runcode{margin:12px 0;border:1px solid #cfe3f1;border-radius:12px;overflow:hidden;background:#fff}.runcode .rc-h{font-size:11px;font-weight:700;color:#176fae;background:#eaf5fc;padding:5px 12px}.runcode iframe{display:block;width:100%;height:520px;border:0}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>
@@ -828,14 +829,17 @@ function dueChip(r){if(!r.due||r.status==='Published')return '';const d=new Date
 function waitChip(r){if(!r.waitingOn)return '';const mine=r.waitingOn===myRole();const days=Math.floor((Date.now()-new Date(r.since))/864e5);return '<span class="'+(mine?'wme':'')+'">'+(mine?'Waiting on you':'Waiting on '+(r.waitingOn==='manager'?'manager':'lead'))+(days>0?' · '+days+'d':'')+'</span>'}
 async function api_del(path){const r=await fetch(base+path,{method:'DELETE',headers:await auth()});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
 async function post(path,body,form){const h=await auth();if(!form){h['Content-Type']='application/json'}const r=await fetch(base+path,{method:'POST',headers:h,body:form||JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
-function mdHtml(src){
- const widgets=[];
+function mdHtml(src,editors){
+ const widgets=[];let runIdx=0;
  src=String(src||'').replace(/(?:<!--\s*widget:[^>]*?-->\s*)?<iframe\b([^>]*?)srcdoc="([^"]*)"([^>]*)>\s*<\/iframe>/g,(m,pre,doc,post)=>{
   const attrs=pre+' '+post,title=(attrs.match(/title="([^"]*)"/)||[])[1]||'Interactive widget',h=Math.min(1400,Math.max(240,+((attrs.match(/height="(\d+)"/)||[])[1]||600)));
   /* sandbox without allow-same-origin: the widget runs in its own empty origin and cannot reach the studio page, its login or its data */
   widgets.push('<div class="wgt"><iframe sandbox="allow-scripts" loading="lazy" title="'+title+'" style="width:100%;height:'+h+'px;border:0;display:block" srcdoc="'+doc+'"></iframe></div>');
   return '\n\u0001'+(widgets.length-1)+'\u0001\n'});
- const blocks=[];let t=src.replace(/```(\w*)\n([\s\S]*?)```/g,(m,l,c)=>{blocks.push('<pre><code>'+esc(c)+'</code></pre>');return '\u0000'+(blocks.length-1)+'\u0000'});
+ const blocks=[];let t=src.replace(/```(\w*)\n([\s\S]*?)```/g,(m,l,c)=>{
+  let h='<pre><code>'+esc(c)+'</code></pre>';
+  if(editors&&/^(python|java|javascript|cpp|c|sql)$/.test(l)){const e=editors[runIdx++];if(e&&e.url&&e.code===c.trim().slice(0,40)&&/^https:\/\//.test(e.url))h='<div class="runcode"><div class="rc-h">Runs here on OneCompiler</div><iframe src="'+esc(e.url)+'" title="Code editor" loading="lazy" allow="clipboard-read; clipboard-write; fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"></iframe></div>'}
+  blocks.push(h);return '\u0000'+(blocks.length-1)+'\u0000'});
  t=esc(t);
  t=t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,(m,a,u)=>u.startsWith('asset:')?'<img alt="'+a+'" data-asset="'+u.slice(6)+'">':/^https?:/.test(u)?'<img alt="'+a+'" src="'+u+'">':'');
  t=t.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/(^|\W)\*([^*\n]+)\*/g,'$1<i>$2</i>');
@@ -952,7 +956,7 @@ function prRender(){
    const st=it.pushed?'<span class="chip2 c-pub">On the platform</span>':it.approved?'<span class="chip2 c-ok">Approved</span>':'';
    view='<div class="pedit" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">'+st+a+'</div>'+view;
    window.lsCtx={one:it,pend,todo}}
-  if(it.type==='reading')view+=it.missing?'<div class="hintx">This lesson is listed but its file is not in the ZIP.</div>':mdHtml(it.markdown);
+  if(it.type==='reading')view+=it.missing?'<div class="hintx">This lesson is listed but its file is not in the ZIP.</div>':mdHtml(it.markdown,it.editors);
   else if(it.type==='mcq')view+='<small>'+esc(it.taxonomy||'')+' · '+esc(it.difficulty||'')+'</small>'+mdHtml(it.markdown)+it.options.map((o,n)=>'<div class="popt'+(n+1===it.answer?' good':'')+'">'+(n+1===it.answer?'<b style="color:#1d7a58">✓</b>':'')+'<div>'+mdHtml(o)+'</div></div>').join('')+(it.explanation?'<p><b>Explanation</b></p>'+mdHtml(it.explanation):'');
   else if(it.type==='coding')view+='<small>'+esc(it.taxonomy||'')+' · '+esc(it.difficulty||'')+' · '+esc(it.languages.join(', '))+'</small>'+mdHtml(it.markdown)+'<p><b>Test cases</b></p>'+it.cases.map((c,n)=>'<div class="popt"><small>Case '+(n+1)+' · '+c.visibility+'</small><pre><code>'+esc(c.input)+'</code></pre><pre><code>'+esc(c.output)+'</code></pre></div>').join('')+Object.entries(it.solutions).map(([l,c])=>'<p><b>Solution ('+esc(l)+')</b></p><pre><code>'+esc(c)+'</code></pre>').join('')+(it.explanation?'<p><b>Explanation</b></p>'+mdHtml(it.explanation):'');
   else if(it.type==='taxonomy')view+='<p>'+esc(it.path)+'</p><table class="ptable"><tr><th>Sub-topic</th><th>Questions</th><th>Easy</th><th>Medium</th><th>Hard</th></tr>'+it.rows.map(x=>'<tr><td>'+esc(x.subtopic)+'</td><td>'+x.count+'</td><td>'+x.easy+'</td><td>'+x.medium+'</td><td>'+x.hard+'</td></tr>').join('')+'</table>';
@@ -996,6 +1000,9 @@ function prRender(){
  if(el('lsAG'))el('lsAG').onclick=()=>lsOk(lsApr.all);
  if(el('prDel'))el('prDel').onclick=async()=>{if(!confirm('Delete "'+r.title+'" with all its versions and comments? This cannot be undone.'))return;try{const h=await auth(),res=await fetch(base+'/studio/api/packages/'+prCur,{method:'DELETE',headers:h});if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(d.detail||'Could not delete')}prClose()}catch(x){fail(x)}};
  prLoadAssets(el('prView'));
+ if(it&&it.type==='reading'&&(it.editors||[]).some(e=>e.pending)&&!it._mk){it._mk=true;
+  const note=document.createElement('div');note.className='wait-mini';note.innerHTML='<span>Making the code on this page runnable…</span><div class="wait-bar"><i></i></div>';el('prView').prepend(note);
+  post('/studio/api/packages/'+prCur+'/editors?key='+encodeURIComponent(it.key)+'&version='+prVer).then(d=>{it.editors=d.editors;if(prItems&&prItems.items.includes(it)&&prSel===it.key)prRender()}).catch(()=>note.remove())}
  prMarks(el('prView'),tops);prSelect(live,key);
  M.querySelectorAll('.pc[data-cid]').forEach(c=>c.onclick=e=>{if(e.target.closest('button'))return;const m=el('prView').querySelector('mark[data-c="'+c.dataset.cid+'"]');if(m){m.scrollIntoView({block:'center',behavior:'smooth'});prFocus(c.dataset.cid)}});
 }

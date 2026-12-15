@@ -550,3 +550,34 @@ def test_github_store_answers_at_once_and_writes_in_the_background():
     assert g.get("files/a.zip") == b"zip-bytes" and calls == []   # and reads see it straight away
     gate.set()
     assert g.flush(5) and len(calls) == 1
+
+
+def test_code_in_a_review_becomes_runnable_once_and_unrunnable_code_stays_plain():
+    import types
+    from fastapi import HTTPException
+    c, who = make()
+    pid = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"title": "Run", "send": "true"}).json()["id"]
+    base = f"/studio/api/packages/{pid}"
+    calls = []
+
+    async def maker(payload):
+        calls.append(payload["language"])
+        if "bad_package" in payload["code"]:
+            raise HTTPException(400, "The OneCompiler Python sandbox cannot import bad_package.")
+        return {"embedUrl": "https://onecompiler.com/embed/abc" + str(len(calls))}
+    pr.configure(types.SimpleNamespace(create_onecompiler_workspace=maker))
+    who["u"] = USERS["boss"]
+    # put two code blocks into the lesson through the manager's own edit
+    key = next(i["key"] for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading")
+    md = "# T\n\n```python\nprint(1)\n```\n\ntext\n\n```python\nimport bad_package\n```\n"
+    assert c.post(f"{base}/reading", json={"key": key, "markdown": md}).status_code == 200
+    lesson = next(i for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading")
+    assert [e["pending"] for e in lesson["editors"]] == [True, True]          # not made yet: the page asks for them
+    got = c.post(f"{base}/editors", params={"key": key}).json()["editors"]
+    assert got[0]["url"].startswith("https://onecompiler.com/embed/") and got[1]["url"] == "" and not got[0]["pending"] and not got[1]["pending"]
+    assert len(calls) == 2
+    c.post(f"{base}/editors", params={"key": key})
+    assert len(calls) == 2                                                    # reused, never made twice
+    again = next(i for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading")
+    assert again["editors"][0]["url"] == got[0]["url"] and again["editors"][0]["code"] == "print(1)"
+    pr.configure(None)

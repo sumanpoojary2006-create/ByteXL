@@ -203,6 +203,10 @@ def question_images(question, archive_bytes, upload):
     return out
 
 
+CODE_BLOCK = re.compile(r"(?m)^\x60{3}(python|java|javascript|cpp|c|sql)\s*\n([\s\S]*?)^\x60{3}[ \t]*$")
+EDITOR_FILES = {"python": "main.py", "java": "Main.java", "javascript": "index.js", "cpp": "main.cpp", "c": "main.c", "sql": "main.sql"}
+
+
 def editor_frame(url):
     """A full-width editor tall enough for code and its console. Without a size the browser squeezes it to a sliver."""
     return ('<iframe\n frameBorder="0"\n height="520"\n src="' + url + '"\n title="Code editor"\n'

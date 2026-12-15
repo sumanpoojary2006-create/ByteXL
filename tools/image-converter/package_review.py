@@ -4,6 +4,7 @@ A content lead sends a package. The manager reads it here, comments on individua
 either requests changes or approves a specific version. Only then can the lead publish exactly that version.
 Packages and records are kept in review_store (a private GitHub repository, or a local folder when testing).
 """
+import asyncio
 import hashlib
 import io
 import json
@@ -296,6 +297,56 @@ def detail(review_id: str, user=Depends(studio.who)):
     return dict(r, row=row(r))
 
 
+_editor_locks = {}
+
+
+def _blocks(markdown):
+    """The runnable code blocks of a lesson, in order: (language, code, sha1 of both)."""
+    import course_package
+    return [(m.group(1), m.group(2), hashlib.sha1((m.group(1) + "\n" + m.group(2)).encode()).hexdigest()) for m in course_package.CODE_BLOCK.finditer(markdown)]
+
+
+def _editor_list(r, markdown):
+    """What the page needs to show a lesson's code runnable: one entry per block, with the web address once it exists."""
+    known = r.get("editors", {})
+    out = [dict(url=known.get(h) or "", code=code.strip()[:40], pending=h not in known) for _, code, h in _blocks(markdown)]
+    return out if any(x["url"] or x["pending"] for x in out) else []
+
+
+def _ensure_editors(r, markdown):
+    """Make a OneCompiler editor for every code block of this lesson that has none yet, so reviewers can run the code.
+    A block the sandbox cannot run is remembered as plain code."""
+    import course_package
+    m = _api["m"]
+    maker = getattr(m, "create_onecompiler_workspace", None)
+    if maker is None:
+        return
+    lock = _editor_locks.setdefault(r["id"], threading.Lock())
+    with lock:
+        todo = {}
+        for lang, code, h in _blocks(markdown):
+            if h not in r.get("editors", {}):
+                todo[h] = (lang, code)
+        if not todo:
+            return
+
+        def make(item):
+            h, (lang, code) = item
+            try:
+                result = asyncio.run(maker({"language": lang, "code": code, "filename": course_package.EDITOR_FILES[lang], "title": r["title"][:100]}))
+                return h, result["embedUrl"]
+            except HTTPException as exc:
+                return h, "" if exc.status_code == 400 else None      # unrunnable here: stay plain code; anything else: try again next time
+            except Exception:
+                return None, None
+
+        for h, url in course_package.pmap(make, list(todo.items()), 6):
+            if h is not None and url is not None:
+                r.setdefault("editors", {})[h] = url
+        with _lock:
+            save(r, f"{r['title']}: runnable code editors")
+
+
 @router.get("/{review_id}/items")
 def items(review_id: str, version: int = 0, user=Depends(studio.who)):
     r = get(review_id, user)
@@ -306,8 +357,23 @@ def items(review_id: str, version: int = 0, user=Depends(studio.who)):
         if it["type"] == "reading" and it.get("digest"):
             st = state.get(it["path"], {})
             it = dict(it, approved=st.get("approvedHash") == it["digest"], pushed=st.get("pushedHash") == it["digest"])
+        if it["type"] == "reading":
+            it = dict(it, editors=_editor_list(r, it.get("markdown", "")))
         out.append(it)
     return dict(summary=summary, items=out)
+
+
+@router.post("/{review_id}/editors")
+def editors(review_id: str, key: str, version: int = 0, user=Depends(studio.who)):
+    """Turn the code blocks of the lesson being read into OneCompiler editors (once; later views reuse them)."""
+    with _lock:
+        r = get(review_id, user)
+    summary, found = items_for(r, version or r["version"])
+    it = next((x for x in found if x["key"] == key and x["type"] == "reading"), None)
+    if not it:
+        raise HTTPException(404, "Lesson not found.")
+    _ensure_editors(r, it.get("markdown", ""))
+    return dict(editors=_editor_list(r, it.get("markdown", "")))
 
 
 @router.get("/{review_id}/asset")
