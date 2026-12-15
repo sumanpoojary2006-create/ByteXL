@@ -47,13 +47,15 @@ def lead_of(user):
         return {}
 
 
+def is_mine(m, user, content):
+    allowed = {x for x in (str(lead_of(user).get("bytexlId") or ""), m.package_uploader()["_id"]) if x}
+    return course_package.creator_of(content) in allowed
+
+
 def check_owner(m, user, content):
-    """Managers review; they never write to ByteXL. A lead adds only to a course they (or the server's token) created."""
+    """Managers review; they never write to ByteXL. Any content lead may add to a course on the platform."""
     if user["role"] == "reviewer":
         raise HTTPException(403, "Only a content lead can add lessons to a course.")
-    allowed = {x for x in (str(lead_of(user).get("bytexlId") or ""), m.package_uploader()["_id"]) if x}
-    if course_package.creator_of(content) not in allowed:
-        raise HTTPException(403, "This course was made by someone else. Ask its owner to add the lessons, or pick one of your own courses.")
 
 
 def tree(content):
@@ -68,10 +70,12 @@ def open_course(reading_id: str, user=Depends(studio.who)):
     content = m.fetch_content(reading_id)
     try:
         check_owner(m, user, content)
-        can = True
+        can, why = True, ""
     except HTTPException as exc:
         can, why = False, exc.detail
-    return dict(id=reading_id, title=content.get("title") or "", sections=tree(content), canAdd=can, why="" if can else why)
+    made = content.get("createdBy") or {}
+    return dict(id=reading_id, title=content.get("title") or "", sections=tree(content), canAdd=can, why=why,
+                mine=is_mine(m, user, content), madeBy=made.get("name") if isinstance(made, dict) else "")
 
 
 async def collect(files, paths):

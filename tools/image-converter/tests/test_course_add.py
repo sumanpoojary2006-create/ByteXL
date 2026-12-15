@@ -104,16 +104,16 @@ def test_a_new_unit_can_go_after_a_chosen_one_and_an_existing_unit_can_take_more
     assert [p["title"] for p in platform.product["contentSections"][-1]["contentPages"]] == ["Lesson 5", "More"]
 
 
-def test_refusals_for_a_manager_someone_elses_course_and_a_unit_that_exists():
+def test_refusals_for_a_manager_and_a_unit_that_exists():
     platform, c, who = setup()
     f, extra = files(("Functions.md", b"# Functions\n\nx\n"))
     with stack(platform):
         who["u"] = BOSS
         assert c.post("/studio/api/add/upload", data={**form(), **extra}, files=f).status_code == 403
         who["u"] = LEAD
-        platform.product["createdBy"] = {"_id": "somebody"}
-        assert c.post("/studio/api/add/upload", data={**form(), **extra}, files=f).status_code == 403
-        assert not c.get("/studio/api/add/course/c1").json()["canAdd"]
+        platform.product["createdBy"] = {"_id": "somebody", "name": "Somebody"}
+        body = c.get("/studio/api/add/course/c1").json()
+        assert body["canAdd"] and not body["mine"] and body["madeBy"] == "Somebody"
         platform.product["createdBy"] = {"_id": "u1"}
         r = c.post("/studio/api/add/upload", data={"readingId": "c1", "unit": json.dumps({"title": "unit 3"}), **extra}, files=f)
         assert r.status_code == 400 and "already has a unit" in r.json()["detail"]

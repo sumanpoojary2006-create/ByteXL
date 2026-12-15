@@ -97,8 +97,9 @@ def test_build_creates_the_tests_and_the_course_page_over_the_existing_lessons()
     assert [c_["title"] for c_ in platform.courses.values()] == ["Python Programming"]
 
 
-def test_only_the_owner_lead_may_plan():
+def test_a_manager_may_not_plan():
     platform, rows, c = setup()
     with stack(platform, rows):
-        platform.product["createdBy"] = {"_id": "other"}
+        course_add_who = c.app.dependency_overrides[studio.who]
+        c.app.dependency_overrides[studio.who] = lambda: {"email": "b@x.test", "name": "B", "role": "reviewer"}
         assert c.post("/studio/api/plan/c1", json={}).status_code == 403
