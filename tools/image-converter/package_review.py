@@ -10,6 +10,7 @@ import json
 import posixpath
 import re
 import threading
+import time
 import urllib.parse
 import uuid
 import zipfile
@@ -40,6 +41,7 @@ _items_cache = {}
 def configure(module):
     """server.py hands over itself so a push can use its ByteXL helpers without a circular import."""
     _api["m"] = module
+    _series_cache["at"] = 0
 
 
 def now():
@@ -234,7 +236,7 @@ def listing(user=Depends(studio.who)):
     return sorted(rows, key=lambda x: x["updated"], reverse=True)
 
 
-_QUIET = {"Created", "Due date", "New version"}   # a draft's own housekeeping: nobody else needs to hear about it
+_QUIET = {"Created", "Due date", "New version", "Chose where it goes on ByteXL"}   # a draft's own housekeeping: nobody else needs to hear about it
 
 
 @router.get("/notifications")
@@ -643,7 +645,7 @@ def start_push(r, user, paths=None, parts=None, available=None):
             if author and hasattr(m, "author_override"):
                 m.author_override.set(author)
             if paths:
-                asyncio.run(course_package.run(m, raw, "", completed, ["reading"], owner, report=report, actor=r["ownerEmail"], only=set(paths), overwrite_unrecorded=True, author_id=author))
+                asyncio.run(course_package.run(m, raw, r.get("readingId", ""), completed, ["reading"], owner, report=report, actor=r["ownerEmail"], only=set(paths), overwrite_unrecorded=True, author_id=author))
                 digests = {i["path"]: i["digest"] for i in items_for(r, number)[1] if i["type"] == "reading"}
                 with _lock:
                     for path in paths:
@@ -656,7 +658,7 @@ def start_push(r, user, paths=None, parts=None, available=None):
                 return
             if parts is not None:
                 selected, kinds = part_args(parts)
-                asyncio.run(course_package.run(m, raw, "", completed, selected, owner, report=report, actor=r["ownerEmail"], overwrite_unrecorded=True, author_id=author, kinds=kinds))
+                asyncio.run(course_package.run(m, raw, r.get("readingId", ""), completed, selected, owner, report=report, actor=r["ownerEmail"], overwrite_unrecorded=True, author_id=author, kinds=kinds))
                 names = ", ".join(PART_LABELS[x] for x in PART_LABELS if x in parts)
                 with _lock:
                     done = r.setdefault("stagesPushed", {})
@@ -670,7 +672,7 @@ def start_push(r, user, paths=None, parts=None, available=None):
                 review_notify.notify("pushed" if finished else "parts", r, user)
                 events.put(dict(kind="success", completed=completed, report=report, summary=m.summarize(report)))
                 return
-            asyncio.run(course_package.run(m, raw, "", completed, None, owner, report=report, actor=r["ownerEmail"], overwrite_unrecorded=True, author_id=author))
+            asyncio.run(course_package.run(m, raw, r.get("readingId", ""), completed, None, owner, report=report, actor=r["ownerEmail"], overwrite_unrecorded=True, author_id=author))
             with _lock:
                 r["status"] = PUBLISHED
                 r["updated"] = now()
@@ -693,6 +695,78 @@ def start_push(r, user, paths=None, parts=None, available=None):
 
     th.Thread(target=work, daemon=True).start()
     return events
+
+
+_series_cache = {"at": 0, "items": [], "token": ""}
+
+
+def _series_context(r, user):
+    """The ByteXL reading series this lead may push into (their own, or ones made with the server's token), keyed by id."""
+    import course_package
+    m = _api["m"]
+    if m is None:
+        raise HTTPException(500, "The platform connection is not set up on this server.")
+    now_s = time.time()
+    if now_s - _series_cache["at"] > 30:   # the list is big and slow; a lead typing in the search box should not refetch it each time
+        _series_cache.update(at=now_s, items=course_package.listing(m.bytexl_get("/api/content/v2/list?pageSize=10000")), token=m.package_uploader()["_id"])
+    series = _series_cache["items"]
+    try:
+        lead = next((p for p in review_auth.team() if p["email"] == r["ownerEmail"]), {})
+    except Exception:
+        lead = {}
+    allowed = {x for x in (str(lead.get("bytexlId") or ""), _series_cache["token"]) if x}
+    return {x["_id"]: x for x in series if course_package.creator_of(x) in allowed}, series
+
+
+def _series_row(x):
+    creator = x.get("createdBy") or {}
+    return dict(id=x["_id"], title=x.get("title") or "", owner=creator.get("name", "") if isinstance(creator, dict) else "")
+
+
+@router.get("/{review_id}/target")
+def target(review_id: str, q: str = "", user=Depends(studio.who)):
+    """Where a push goes on ByteXL: the series the lead chose, else the one this course already has, else a new one."""
+    import course_package, sync_ledger
+    with _lock:
+        r = get(review_id, user)
+        if is_manager(user) or r["ownerEmail"] != user["email"]:
+            raise HTTPException(403, "Only the content lead who owns this package can choose where it goes.")
+        title = ((r["versions"][-1].get("summary") or {}).get("title")) or r["title"]
+        chosen = r.get("readingId", "")
+    mine, everything = _series_context(r, user)
+    current = None
+    if chosen and chosen in mine:
+        current = dict(_series_row(mine[chosen]), source="chosen")
+    else:
+        remembered = sync_ledger.load(title).get("readingId")
+        found = next((x for x in everything if x["_id"] == remembered), None) or next((x for x in everything if course_package.same_title(x.get("title"), title)), None)
+        if found:
+            current = dict(_series_row(found), source="matched")
+    words = course_package.title_key(q).split()
+    results = [_series_row(x) for x in sorted(mine.values(), key=lambda x: (x.get("title") or "").casefold())
+               if words and all(w in course_package.title_key(x.get("title")) for w in words)][:15]
+    return dict(current=current, newTitle=title, results=results)
+
+
+class Target(BaseModel):
+    readingId: str = Field(min_length=1, max_length=64)
+
+
+@router.post("/{review_id}/target")
+def choose_target(review_id: str, payload: Target, user=Depends(studio.who)):
+    with _lock:
+        r = get(review_id, user)
+        if is_manager(user) or r["ownerEmail"] != user["email"]:
+            raise HTTPException(403, "Only the content lead who owns this package can choose where it goes.")
+    mine, _ = _series_context(r, user)
+    if payload.readingId not in mine:
+        raise HTTPException(400, "Pick one of your own reading series from the list.")
+    with _lock:
+        r["readingId"] = payload.readingId
+        r["updated"] = now()
+        history(r, user, "Chose where it goes on ByteXL", mine[payload.readingId].get("title") or payload.readingId)
+        save(r, f"{r['title']}: target series chosen")
+    return dict(_series_row(mine[payload.readingId]), source="chosen")
 
 
 class Parts(BaseModel):

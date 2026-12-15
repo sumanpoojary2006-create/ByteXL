@@ -442,3 +442,36 @@ def test_lead_pushes_chosen_parts_and_the_package_publishes_when_all_are_there(m
         w = push(["course"]); assert "course" in w
         assert c.get(base).json()["status"] == "Published"                       # every part is now on the platform
     pr.configure(None)
+
+
+def test_lead_picks_the_existing_series_and_the_push_goes_into_it(monkeypatch):
+    import json, types, course_package
+    monkeypatch.setenv("REVIEW_TEAM_JSON", json.dumps({"manager": {"name": "Boss", "email": "boss@x.test"},
+                                                        "contentLeads": [{"name": "Lead", "email": "lead@x.test", "bytexlId": "44lead"}]}))
+    c, who = make()
+    pid = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"title": "Pick", "send": "true"}).json()["id"]
+    base = f"/studio/api/packages/{pid}"
+    series = [{"_id": "s-fast", "title": "Backend Development using FastAPI", "createdBy": {"_id": "44lead", "name": "Lead"}},
+              {"_id": "s-other", "title": "Backend Development in Go", "createdBy": {"_id": "someone-else", "name": "Else"}},
+              {"_id": "s-tok", "title": "Backend Basics", "createdBy": {"_id": "token-owner", "name": "Token"}}]
+    fake = types.SimpleNamespace(bytexl_get=lambda path: {"items": series}, package_uploader=lambda: {"_id": "token-owner"}, summarize=lambda r: {})
+    pr.configure(fake)
+    who["u"] = USERS["boss"]; assert c.get(f"{base}/target").status_code == 403
+    who["u"] = USERS["lead"]
+    first = c.get(f"{base}/target", params={"q": "backend dev"}).json()
+    assert first["current"] is None and first["newTitle"]                              # nothing matches the ZIP's title, so a push would create a new series
+    assert [x["id"] for x in first["results"]] == ["s-fast"]                           # only series the lead may use: not someone else's
+    assert c.post(f"{base}/target", json={"readingId": "s-other"}).status_code == 400
+    assert c.post(f"{base}/target", json={"readingId": "s-fast"}).json()["source"] == "chosen"
+    assert c.get(f"{base}/target").json()["current"]["id"] == "s-fast"
+    seen = []
+
+    async def fake_run(api, raw, reading_id, progress, selected, owner, **kw):
+        seen.append(reading_id)
+    monkeypatch.setattr(course_package, "run", fake_run)
+    who["u"] = USERS["boss"]; c.post(f"{base}/lessons/approve", json={"paths": [next(i for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading")["path"]]})
+    who["u"] = USERS["lead"]
+    path = next(i for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading")["path"]
+    c.post(f"{base}/lessons/push", json={"paths": [path]})
+    assert seen == ["s-fast"]
+    pr.configure(None)

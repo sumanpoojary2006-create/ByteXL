@@ -265,6 +265,8 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
         # ------------------------------------------------------------ reading series
         product = {"_id": reading_id, "contentSections": []}
         if "reading" in stages or "course" in stages:
+            if reading_id and ledger.get("readingId") and ledger["readingId"] != reading_id:
+                ledger["lessons"] = {}   # this ZIP was last sent to another series; what that run recorded says nothing about this one
             reading_id = reading_id or ledger.get("readingId")
             if reading_id:
                 try:

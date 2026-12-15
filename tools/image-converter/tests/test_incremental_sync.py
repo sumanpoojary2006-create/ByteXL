@@ -230,3 +230,17 @@ def test_ledger_survives_a_wiped_disk_through_the_store(tmp_path, monkeypatch):
     monkeypatch.setenv("SYNC_STATE_DIR", str(tmp_path / "b"))                   # a fresh server with an empty disk
     assert sync_ledger.load("Course X")["lessons"] == {"reading/a.md": "h1"}
     review_store.use(review_store.LocalStore(tmp_path / "store"))
+
+
+def test_choosing_a_different_series_forgets_what_was_sent_to_the_old_one():
+    import course_package
+    platform = Platform()
+    raw = edit(lambda b, f: None)
+    with platform.patches():
+        def go(reading_id):
+            report = []
+            asyncio.run(course_package.run(server, raw, reading_id, [], ["reading"], None, report=report, overwrite_unrecorded=True))
+            return [i["action"] for i in report if i["stage"] == "reading"]
+        assert go("sample") == ["created"]
+        assert go("sample") == ["skipped"]            # same series: unchanged, left alone
+        assert go("another") == ["updated"]           # a different series: the old record does not apply, so it is brought up to date
