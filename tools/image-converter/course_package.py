@@ -333,6 +333,14 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                         file["markdown"] = archive.read(file["path"]).decode()
                         for match in (re.finditer(r"(?m)^\x60{3}(python|java|javascript|cpp|c|sql)\s*\n([\s\S]*?)^\x60{3}[ \t]*$", file["markdown"]) if editors else []):
                             lang, code = match.groups()
+                            # A block the sandbox cannot run (a package it lacks, a name nothing defines) stays plain code instead of stopping the push.
+                            try:
+                                gone = getattr(api, "missing_sandbox_packages", lambda *a: [])(lang, code, []) or getattr(api, "undefined_top_level_names", lambda *a: [])(lang, code)
+                            except Exception:
+                                gone = []   # the screen itself failing must not stop a push; the editor call has its own guard
+                            if gone:
+                                activity(f"Kept as plain code, the sandbox cannot run it ({', '.join(gone)}) · {PurePosixPath(file['path']).stem}")
+                                continue
                             jobs.append(dict(file=file, start=match.start(), end=match.end(), lang=lang,
                                              label=f"{PurePosixPath(file['path']).stem} · line {file['markdown'].count(chr(10), 0, match.start()) + 1}",
                                              payload={"language": lang, "code": code, "filename": names[lang]}))

@@ -256,3 +256,15 @@ def test_a_unit_updated_in_place_keeps_its_place_and_a_new_one_goes_by_number():
     assert [s["_id"] for s in server.merge_sections([], [new, {"_id": "m", "title": "Plain"}])] == ["n", "m"]
     stranded = [{"_id": "a", "title": "1.2 - Second"}, {"_id": "b", "title": "2.1 - Third"}, {"_id": "z", "title": "1.1 - First"}]   # an earlier upload left 1.1 at the bottom
     assert [s["_id"] for s in server.merge_sections(stranded, [stranded[2]])] == ["z", "a", "b"]
+
+
+def test_a_block_the_sandbox_cannot_run_stays_plain_code_and_the_push_goes_on():
+    platform = Platform()
+    md = next(n for n in zipfile.ZipFile(TEMPLATE).namelist() if n.endswith(".md"))
+    def spoil(book, files):
+        files[md] = files[md] + b"\n\n```python\nfrom pydantic_settings import BaseSettings\nprint(BaseSettings)\n```\n"
+    with platform.patches():
+        result = sync(edit(spoil))
+    assert actions(result, "reading") == ["created"]
+    page = next(iter(platform.pages.values()))["markdown"]
+    assert "pydantic_settings" in page and page.count("<iframe") >= 1 and "from pydantic_settings" in page   # the other blocks became editors; this one is still code
