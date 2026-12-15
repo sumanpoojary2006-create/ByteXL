@@ -223,10 +223,10 @@ def test_manager_edits_uploads_accepts_and_pushes(monkeypatch):
     who["u"] = USERS["boss"]
     items = c.get(f"{base}/items").json()["items"]
     key = items[0]["key"]
-    # only the manager can read or edit the raw lesson
+    # the manager can read and edit the raw lesson; another lead cannot even see the package
     got = c.get(f"{base}/reading", params={"key": key}).json()
     assert got["markdown"] and got["path"].startswith("reading/")
-    who["u"] = USERS["lead"]; assert c.get(f"{base}/reading", params={"key": key}).status_code == 403
+    who["u"] = USERS["other"]; assert c.get(f"{base}/reading", params={"key": key}).status_code == 404
     who["u"] = USERS["boss"]
     edited = c.post(f"{base}/reading", json={"key": key, "markdown": got["markdown"] + "\n\nManager line.", "note": "typo"}).json()
     assert edited["version"] == 2 and edited["status"] == "Under Review"
@@ -316,3 +316,25 @@ def test_approve_and_push_single_lessons(monkeypatch):
     got = next(i for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading")
     assert got["approved"] and got["pushed"] and c.get(base).json()["status"] == "Under Review"
     pr.configure(None)
+
+
+def test_lead_edits_own_lesson_as_new_version():
+    c, who = make()
+    pid = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"title": "Course L"}).json()["id"]
+    base = f"/studio/api/packages/{pid}"
+    key = c.get(f"{base}/items").json()["items"][0]["key"]
+    got = c.get(f"{base}/reading", params={"key": key}).json()
+    # still a draft: the edit is a new draft version, nothing reaches the manager
+    r = c.post(f"{base}/reading", json={"key": key, "markdown": got["markdown"] + "\n\nLead line.", "note": "fix"}).json()
+    assert r["version"] == 2 and r["status"] == "Open"
+    assert "Lead line." in c.get(f"{base}/items").json()["items"][0]["markdown"]
+    # once sent and approved, a lead edit withdraws the approval and sends it back for review
+    c.post(f"{base}/send")
+    who["u"] = USERS["boss"]
+    assert c.post(f"{base}/decision", json={"action": "approve", "push": False}).json()["status"] == "Approved"
+    who["u"] = USERS["lead"]
+    r = c.post(f"{base}/reading", json={"key": key, "markdown": got["markdown"] + "\n\nSecond.", "note": ""}).json()
+    assert r["version"] == 3 and r["status"] == "Under Review"
+    # another lead cannot edit it
+    who["u"] = USERS["other"]
+    assert c.post(f"{base}/reading", json={"key": key, "markdown": "x", "note": ""}).status_code == 404

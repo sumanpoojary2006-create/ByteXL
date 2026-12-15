@@ -318,7 +318,8 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
 }
 .pown{font-weight:600;font-size:12px;color:#46606f;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #prWho{max-width:220px;cursor:pointer}
-#prEd{border:0;border-radius:20px;padding:20px 22px;width:min(900px,95vw);box-shadow:0 20px 60px #1d3b5a40}#prEd::backdrop{background:#1d3b5a55}#prEd textarea{width:100%;height:60vh;font:13px/1.5 ui-monospace,Menlo,monospace;border:1px solid #cfe0ec;border-radius:12px;padding:12px;box-sizing:border-box;resize:vertical}#prEd input{width:100%;margin:8px 0;box-sizing:border-box}.pedit{float:right}.pu-log{max-height:150px;overflow:auto;font-size:12px;color:#5f7686;margin-top:8px}
+.mdt{overflow-x:auto;margin:10px 0}.mdt table{border-collapse:collapse;font-size:14px}.mdt th,.mdt td{border:1px solid #d3e2ee;padding:7px 12px;vertical-align:top}.mdt th{background:#eef6fb;text-align:left}#prEd .edsplit{display:grid;grid-template-columns:1fr 1fr;gap:12px}#prEd .edprev{height:60vh;overflow:auto;border:1px solid #cfe0ec;border-radius:12px;padding:4px 16px;background:#fff}@media(max-width:800px){#prEd .edsplit{grid-template-columns:1fr}}
+#prEd{border:0;border-radius:20px;padding:20px 22px;width:min(1240px,96vw);box-shadow:0 20px 60px #1d3b5a40}#prEd::backdrop{background:#1d3b5a55}#prEd textarea{width:100%;height:60vh;font:13px/1.5 ui-monospace,Menlo,monospace;border:1px solid #cfe0ec;border-radius:12px;padding:12px;box-sizing:border-box;resize:vertical}#prEd input{width:100%;margin:8px 0;box-sizing:border-box}.pedit{float:right}.pu-log{max-height:150px;overflow:auto;font-size:12px;color:#5f7686;margin-top:8px}
 #prUp{border:0;border-radius:20px;padding:20px 22px;width:min(520px,92vw);box-shadow:0 20px 60px #1d3b5a40}#prUp::backdrop{background:#1d3b5a55}
 .pu-file{display:flex;justify-content:space-between;gap:12px;margin:10px 0 14px}.pu-file b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pu-file span{color:#7d92a1;white-space:nowrap}
 .pu-steps{display:grid;gap:8px;margin-bottom:14px}.pu{display:flex;gap:10px;align-items:center;color:#9db0be;font-weight:600}.pu .dot{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#e6eef5;font-size:12px}
@@ -786,7 +787,14 @@ function mdHtml(src){
  t=t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,(m,a,u)=>u.startsWith('asset:')?'<img alt="'+a+'" data-asset="'+u.slice(6)+'">':/^https?:/.test(u)?'<img alt="'+a+'" src="'+u+'">':'');
  t=t.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/(^|\W)\*([^*\n]+)\*/g,'$1<i>$2</i>');
  const out=[];let list=null;
- for(const line of t.split('\n')){let m;
+ const lines=t.split('\n'),cells=l=>l.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>c.trim()),isRow=l=>/^\s*\|.*\|\s*$/.test(l),isSep=l=>/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(l);
+ for(let i=0;i<lines.length;i++){const line=lines[i];let m;
+  if(isRow(line)&&i+1<lines.length&&isSep(lines[i+1])){
+   if(list){out.push('</'+list+'>');list=null}
+   const al=cells(lines[i+1]).map(c=>/^:-+:$/.test(c)?'center':/-:$/.test(c)?'right':''),cell=(tag,c,n)=>'<'+tag+(al[n]?' style="text-align:'+al[n]+'"':'')+'>'+c+'</'+tag+'>';
+   let h='<div class="mdt"><table><thead><tr>'+cells(line).map((c,n)=>cell('th',c,n)).join('')+'</tr></thead><tbody>';i+=2;
+   for(;i<lines.length&&isRow(lines[i]);i++)h+='<tr>'+cells(lines[i]).map((c,n)=>cell('td',c,n)).join('')+'</tr>';
+   i--;out.push(h+'</tbody></table></div>');continue}
   if(m=line.match(/^(#{1,4})\s+(.*)/)){if(list){out.push('</'+list+'>');list=null}out.push('<h'+m[1].length+'>'+m[2]+'</h'+m[1].length+'>')}
   else if(m=line.match(/^\s*([-*]|\d+\.)\s+(.*)/)){const tag=/\d/.test(m[1])?'ol':'ul';if(list!==tag){if(list)out.push('</'+list+'>');out.push('<'+tag+'>');list=tag}out.push('<li>'+m[2]+'</li>')}
   else if(m=line.match(/^&gt;\s?(.*)/)){if(list){out.push('</'+list+'>');list=null}out.push('<blockquote>'+m[1]+'</blockquote>')}
@@ -879,7 +887,7 @@ function prRender(){
    if(mgr){a+='<button class="ghost" id="prEdit">Edit this lesson</button>';
     if(!it.pushed)a+='<button class="ok" id="lsOne">'+(it.approved?'Push this lesson':'Approve and push this lesson')+'</button>';
     if(todo.length>1)a+='<button class="ok" id="lsGrp">Approve and push this chapter ('+todo.length+')</button>'}
-   else{if(it.approved&&!it.pushed)a+='<button class="ok" id="lsOne">Push this lesson</button>';
+   else{a+='<button class="ghost" id="prEdit">Edit this lesson</button>';if(it.approved&&!it.pushed)a+='<button class="ok" id="lsOne">Push this lesson</button>';
     if(pend.length>1)a+='<button class="ok" id="lsGrp">Push approved lessons in this chapter ('+pend.length+')</button>'}
    const st=it.pushed?'<span class="chip2 c-pub">On the platform</span>':it.approved?'<span class="chip2 c-ok">Approved</span>':'';
    view='<div class="pedit" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">'+st+a+'</div>'+view;
@@ -983,9 +991,16 @@ async function prEdit(key,name){
  const dlg=el('prEd'),box=el('prEdB');el('prEdT').textContent='Edit: '+name;
  box.innerHTML='<div class="pu-note">Loading the lesson…</div>';if(!dlg.open)dlg.showModal();
  let d;try{const h=await auth(),res=await fetch(base+'/studio/api/packages/'+prCur+'/reading?key='+encodeURIComponent(key),{headers:h});d=await res.json();if(!res.ok)throw Error(d.detail||'Could not load the lesson')}catch(e){box.innerHTML='<div class="err-box">'+esc(e.message)+'</div><div class="pu-act"><button class="ghost" id="edX">Close</button></div>';el('edX').onclick=()=>dlg.close();return}
- box.innerHTML='<textarea id="edT" spellcheck="true"></textarea><input id="edN" placeholder="What did you change? (optional)" maxlength="400"><div id="edE"></div><div class="pu-act" style="gap:8px"><button class="ghost" id="edX">Cancel</button><button class="ok" id="edS">Save as a new version</button></div>';
- el('edT').value=d.markdown;el('edX').onclick=()=>dlg.close();
- el('edS').onclick=async()=>{el('edS').disabled=true;el('edS').textContent='Saving…';try{await post('/studio/api/packages/'+prCur+'/reading',{key,markdown:el('edT').value,note:el('edN').value});dlg.close();prVer=0;prItems=null;await prDetail(true)}catch(e){el('edE').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';el('edS').disabled=false;el('edS').textContent='Save as a new version'}}
+ const label=isMgr()||(prData&&prData.status==='Open')?'Save as a new version':'Save and send for review';
+ box.innerHTML='<div class="edsplit"><textarea id="edT" spellcheck="true" aria-label="Markdown"></textarea><div class="edprev" id="edP" aria-label="Preview"></div></div><input id="edN" placeholder="What did you change? (optional)" maxlength="400"><div id="edE"></div><div class="pu-act" style="gap:8px"><button class="ghost" id="edX">Cancel</button><button class="ok" id="edS">'+label+'</button></div>';
+ const ta=el('edT'),pv=el('edP');let tm=null;
+ const draw=()=>{pv.innerHTML=mdHtml(ta.value);prLoadAssets(pv)};
+ ta.value=d.markdown;draw();ta.oninput=()=>{clearTimeout(tm);tm=setTimeout(draw,300)};
+ /* keep the two panes in step while scrolling */
+ let sync=false;ta.onscroll=()=>{if(sync){sync=false;return}const f=ta.scrollTop/Math.max(1,ta.scrollHeight-ta.clientHeight);sync=true;pv.scrollTop=f*(pv.scrollHeight-pv.clientHeight)};
+ pv.onscroll=()=>{if(sync){sync=false;return}const f=pv.scrollTop/Math.max(1,pv.scrollHeight-pv.clientHeight);sync=true;ta.scrollTop=f*(ta.scrollHeight-ta.clientHeight)};
+ el('edX').onclick=()=>dlg.close();
+ el('edS').onclick=async()=>{el('edS').disabled=true;el('edS').textContent='Saving…';try{await post('/studio/api/packages/'+prCur+'/reading',{key,markdown:ta.value,note:el('edN').value});dlg.close();prVer=0;prItems=null;await prDetail(true)}catch(e){el('edE').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';el('edS').disabled=false;el('edS').textContent=label}}
 }
 async function prPublish(){
  try{

@@ -320,14 +320,20 @@ async def new_version(review_id: str, file: UploadFile = File(...), note: str = 
             raise HTTPException(409, "This package is already published.")
         if is_manager(user):
             return manager_version(r, user, raw, file.filename, note)
-        add_version(r, user, raw, file.filename)
-        was_draft = r["status"] == DRAFT
-        r["status"] = DRAFT if was_draft else OPEN
-        r.pop("approvedVersion", None)
-        history(r, user, "New version" if was_draft else "Sent for review", f"Version {r['version']}" + (": " + note.strip() if note.strip() else ""))
-        save(r, f"{r['title']}: version {r['version']} sent for review")
-        if not was_draft:
-            review_notify.notify("sent", r, user)
+        return lead_version(r, user, raw, file.filename, note)
+
+
+def lead_version(r, user, raw, filename, note):
+    """The lead's new version: a draft stays a draft; anything already sent goes back under review."""
+    add_version(r, user, raw, filename)
+    was_draft = r["status"] == DRAFT
+    r["status"] = DRAFT if was_draft else OPEN
+    r.pop("approvedVersion", None)
+    r.pop("approvedSha256", None)
+    history(r, user, "New version" if was_draft else "Sent for review", f"Version {r['version']}" + (": " + note.strip() if note.strip() else ""))
+    save(r, f"{r['title']}: version {r['version']} sent for review")
+    if not was_draft:
+        review_notify.notify("sent", r, user)
     return row(r)
 
 
@@ -349,9 +355,7 @@ def _entry(names, path):
 
 @router.get("/{review_id}/reading")
 def reading_source(review_id: str, key: str, user=Depends(studio.who)):
-    """The lesson exactly as written in the ZIP, for the manager to edit."""
-    if not is_manager(user):
-        raise HTTPException(403, "Only the manager can edit a lesson.")
+    """The lesson exactly as written in the ZIP, for the manager or the owning lead to edit."""
     r = get(review_id, user)
     raw = review_store.store().get(file_path(r, r["version"]))
     if raw is None or not key.startswith("reading:"):
@@ -371,9 +375,7 @@ class Edit(BaseModel):
 
 @router.post("/{review_id}/reading")
 def edit_reading(review_id: str, payload: Edit, user=Depends(studio.who)):
-    """The manager changes one lesson. The ZIP is rewritten with that file replaced and stored as the next version."""
-    if not is_manager(user):
-        raise HTTPException(403, "Only the manager can edit a lesson.")
+    """The manager or the owning lead changes one lesson. The ZIP is rewritten with that file replaced and stored as the next version."""
     with _lock:
         r = get(review_id, user)
         if r["status"] == PUBLISHED:
@@ -392,7 +394,8 @@ def edit_reading(review_id: str, payload: Edit, user=Depends(studio.who)):
                 data = payload.markdown.encode("utf-8") if info.filename == hit else src.read(info)
                 dst.writestr(info, data, compress_type=info.compress_type)
         name = r["versions"][-1]["filename"]
-        return manager_version(r, user, out.getvalue(), name, f"Edited {hit.rsplit('/', 1)[-1]}" + (": " + payload.note.strip() if payload.note.strip() else ""))
+        note = f"Edited {hit.rsplit('/', 1)[-1]}" + (": " + payload.note.strip() if payload.note.strip() else "")
+        return (manager_version if is_manager(user) else lead_version)(r, user, out.getvalue(), name, note)
 
 
 @router.post("/{review_id}/send")
