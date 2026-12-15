@@ -129,3 +129,16 @@ def test_an_upload_is_reported_failed_when_byte_xl_does_not_keep_the_new_unit():
              patch.object(server, "save_content", lambda obj: platform.product.update(contentSections=[s for s in obj["contentSections"] if s["_id"].startswith("s")]) or obj):
             done = events(c.post("/studio/api/add/upload", data={**form(), **extra}, files=f))
     assert done[-1]["kind"] == "error" and "did not keep the lessons" in done[-1]["reason"]
+
+
+def test_sql_blocks_and_blocks_the_editor_service_refuses_stay_plain_code():
+    platform, c, _ = setup()
+    md = b"# Queries\n\n```sql\nSELECT 1;\n```\n\n```python\nprint(1)\n```\n"
+    f, extra = files(("Queries.md", md))
+    with stack(platform):
+        pv = c.post("/studio/api/add/preview", data={**form(), **extra}, files=f).json()
+        assert pv["totals"]["code"] == 1 and pv["totals"]["plain"] == 1
+        done = events(c.post("/studio/api/add/upload", data={**form(), **extra}, files=f))
+    assert done[-1]["kind"] == "success" and done[-1]["editors"] == 1 and done[-1]["plain"] == 1
+    text = next(p["markdown"] for p in platform.pages.values())
+    assert "```sql" in text and "onecompiler" in text

@@ -133,7 +133,7 @@ def analyse(m, entries, order, titles, editors):
                 gone = getattr(m, "missing_sandbox_packages", lambda *a: [])(lang, code, []) or getattr(m, "undefined_top_level_names", lambda *a: [])(lang, code)
             except Exception:
                 gone = []
-            runnable += 0 if gone else 1
+            runnable += 0 if gone or lang in course_package.NO_EDITOR else 1
         lessons.append(dict(path=path, title=(titles.get(path) or "").strip() or lesson_title(m, path, text), words=len(text.split()),
                             images=dict(local=len(found), missing=sorted(set(missing)), remote=remote, files=sorted(set(found))),
                             code=dict(blocks=blocks, runnable=runnable, plain=blocks - runnable)))

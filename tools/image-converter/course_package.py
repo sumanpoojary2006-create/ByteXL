@@ -205,6 +205,7 @@ def question_images(question, archive_bytes, upload):
 
 
 CODE_BLOCK = re.compile(r"(?m)^\x60{3}(python|java|javascript|cpp|c|sql)\s*\n([\s\S]*?)^\x60{3}[ \t]*$")
+NO_EDITOR = {"sql"}   # languages that stay plain code; there is no editor to make for them
 EDITOR_FILES = {"python": "main.py", "java": "Main.java", "javascript": "index.js", "cpp": "main.cpp", "c": "main.c", "sql": "main.sql"}
 
 
@@ -245,13 +246,16 @@ async def editorize(api, files):
         for match in re.finditer(r"(?m)^\x60{3}(python|java|javascript|cpp|c|sql)\s*\n([\s\S]*?)^\x60{3}[ \t]*$", file["markdown"]):
             lang, code = match.groups()
             # A block the sandbox cannot run (a package it lacks, a name nothing defines) stays plain code instead of stopping the push.
+            # So does a language with no editor of its own: a bare SQL block has no database or dialect to run in.
             try:
                 gone = getattr(api, "missing_sandbox_packages", lambda *a: [])(lang, code, []) or getattr(api, "undefined_top_level_names", lambda *a: [])(lang, code)
             except Exception:
                 gone = []   # the screen itself failing must not stop a push; the editor call has its own guard
+            if not gone and lang in NO_EDITOR:
+                gone = [lang + " has no editor"]
             if gone:
                 plain += 1
-                activity(f"Kept as plain code, the sandbox cannot run it ({', '.join(gone)}) · {PurePosixPath(file['path']).stem}")
+                activity(f"Kept as plain code ({', '.join(gone)}) · {PurePosixPath(file['path']).stem}")
                 continue
             jobs.append(dict(file=file, start=match.start(), end=match.end(), lang=lang,
                              label=f"{PurePosixPath(file['path']).stem} · line {file['markdown'].count(chr(10), 0, match.start()) + 1}",
@@ -263,7 +267,10 @@ async def editorize(api, files):
             tick("editors", job["label"], "start")
             try:
                 result = asyncio.run(api.create_onecompiler_workspace(job["payload"]))
-            except BaseException:
+            except BaseException as exc:
+                if getattr(exc, "status_code", 0) == 400:    # the editor service refuses this block: it stays plain code
+                    tick("editors", job["label"], "fail")
+                    return None
                 tick("editors", job["label"], "fail")
                 raise
             tick("editors", job["label"], "done")
@@ -271,10 +278,16 @@ async def editorize(api, files):
 
         activity(f"Creating {len(jobs)} code editors")
         urls = await asyncio.get_running_loop().run_in_executor(None, contextvars.copy_context().run, lambda: pmap(make_editor, jobs))
+        made = 0
         for job, url in sorted(zip(jobs, urls), key=lambda pair: -pair[0]["start"]):
+            if not url:
+                plain += 1
+                continue
+            made += 1
             md = job["file"]["markdown"]
             job["file"]["markdown"] = md[:job["start"]] + editor_frame(url) + md[job["end"]:]
-    return len(jobs), plain
+        return made, plain
+    return 0, plain
 
 
 async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=False, force=False, report=None, actor="", editors=True, only=None, overwrite_unrecorded=False, author_id="", kinds=None):
