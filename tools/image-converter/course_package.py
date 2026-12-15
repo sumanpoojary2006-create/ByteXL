@@ -172,6 +172,37 @@ def reduced_zip(unpacked, keep):
     return out.getvalue()
 
 
+def question_images(question, archive_bytes, upload):
+    """A copy of the question whose local pictures (![alt](images/x.png) in the description or explanation) are on ByteXL.
+    Paths are relative to the ZIP root. Anything already a web address is left alone."""
+    texts = {k: question.get(k) or "" for k in ("description", "explanation")}
+    if not any(IMAGE_REF.search(t) for t in texts.values()):
+        return question
+    out = dict(question)
+    tally("images", sum(len(IMAGE_REF.findall(t)) for t in texts.values()))
+    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as z:
+        names = set(z.namelist())
+        for key, text in texts.items():
+            def swap(match):
+                ref = match.group(2)
+                if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:|//", ref):
+                    return match.group(0)
+                path = posixpath.normpath(urllib.parse.unquote(ref.split("#")[0].split("?")[0]).lstrip("/"))
+                require(path in names, f"{question['title']}: the picture {ref!r} is not in the ZIP")
+                name = PurePosixPath(path).name
+                tick("images", name, "start")
+                try:
+                    url = upload(name, z.read(path), "question-images")
+                except Exception:
+                    tick("images", name, "fail")
+                    raise
+                tick("images", name, "done")
+                return match.group(1) + url + match.group(3)
+            if text:
+                out[key] = re.sub(r"(!\[[^\]]*\]\(\s*<?)([^)\s>]+)(>?[^)]*\))", swap, text)
+    return out
+
+
 def editor_frame(url):
     """A full-width editor tall enough for code and its console. Without a size the browser squeezes it to a sliver."""
     return ('<iframe\n frameBorder="0"\n height="520"\n src="' + url + '"\n title="Code editor"\n'
@@ -417,7 +448,8 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                 batches = [todo[start:start+25] for start in range(0, len(todo), 25)]
                 def save_batch(batch):
                     activity("Uploading questions " + ", ".join(q["title"] for q in batch))
-                    saved = api.upsert_assessment_questions(batch)
+                    ready = [question_images(q, unpacked, api.upload_to_s3) for q in batch]
+                    saved = api.upsert_assessment_questions(ready)
                     for index, question in enumerate(batch):
                         if index < len(saved) and saved[index].get("_id"):
                             tick("questions", question["title"])

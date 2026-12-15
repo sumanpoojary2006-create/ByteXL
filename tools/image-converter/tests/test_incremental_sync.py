@@ -268,3 +268,25 @@ def test_a_block_the_sandbox_cannot_run_stays_plain_code_and_the_push_goes_on():
     assert actions(result, "reading") == ["created"]
     page = next(iter(platform.pages.values()))["markdown"]
     assert "pydantic_settings" in page and page.count("<iframe") >= 1 and "from pydantic_settings" in page   # the other blocks became editors; this one is still code
+
+
+def test_a_picture_in_a_coding_question_is_uploaded_and_the_link_replaced():
+    import course_package
+    md = next(n for n in zipfile.ZipFile(TEMPLATE).namelist() if n.endswith(".png"))
+    uploaded = []
+    def up(name, data, subtype):
+        uploaded.append((name, subtype)); return "https://media.example/" + name
+    with zipfile.ZipFile(TEMPLATE) as z:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as out:
+            out.writestr("images/flow.png", z.read(md))
+        raw = buf.getvalue()
+    q = {"title": "Q1", "description": "Trace this.\n\n![flow](images/flow.png)\n\nand ![web](https://x.test/a.png)", "explanation": ""}
+    got = course_package.question_images(q, raw, up)
+    assert "https://media.example/flow.png" in got["description"] and "https://x.test/a.png" in got["description"] and "images/flow.png" not in got["description"]
+    assert uploaded == [("flow.png", "question-images")] and q["description"].count("images/flow.png") == 1   # the original is untouched
+    try:
+        course_package.question_images({"title": "Q2", "description": "![x](images/none.png)"}, raw, up)
+        assert False
+    except ValueError as exc:
+        assert "not in the ZIP" in str(exc)
