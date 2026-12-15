@@ -1,0 +1,14 @@
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const page = fs.readFileSync(__dirname + '/../workflow.html', 'utf8');
+const text = page.slice(page.indexOf('function mdHtml('), page.indexOf('async function prLoadAssets('));
+const context = { esc: t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) };
+vm.createContext(context); vm.runInContext(text, context);
+const html = context.mdHtml('Picture a program:\n\n<iframe\nframeBorder="0"\nheight="350px"\nsrc="https://onecompiler.com/embed/python/44vrwdv6e"\nwidth="100%"\n></iframe>\n\nIt reads.');
+assert.match(html, /<div class="runcode">[\s\S]*<iframe src="https:\/\/onecompiler\.com\/embed\/python\/44vrwdv6e"/);
+assert.doesNotMatch(html, /&lt;iframe|frameBorder/);
+assert.match(html, /It reads\./);
+const evil = context.mdHtml('<iframe src="https://evil.example.test/x"></iframe>');
+assert.doesNotMatch(evil, /<iframe/);
+console.log('Editors written into a lesson as an iframe render as runnable editors; other iframes stay text.');

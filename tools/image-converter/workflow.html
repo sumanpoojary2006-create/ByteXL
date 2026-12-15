@@ -893,6 +893,10 @@ function mdHtml(src,editors){
   /* sandbox without allow-same-origin: the widget runs in its own empty origin and cannot reach the studio page, its login or its data */
   widgets.push('<div class="wgt"><iframe sandbox="allow-scripts" loading="lazy" title="'+title+'" style="width:100%;height:'+h+'px;border:0;display:block" srcdoc="'+doc+'"></iframe></div>');
   return '\n\u0001'+(widgets.length-1)+'\u0001\n'});
+ /* an editor already written into the lesson as an iframe (any line breaks) shows as the runnable editor; only OneCompiler is accepted */
+ src=src.replace(/<iframe\b[^>]*?\bsrc\s*=\s*"(https:\/\/onecompiler\.com\/embed\/[^"\s]+)"[^>]*>\s*<\/iframe>/g,(m,u)=>{
+  widgets.push('<div class="runcode"><div class="rc-h">Runs here on OneCompiler</div><iframe src="'+esc(u)+'" title="Code editor" loading="lazy" allow="clipboard-read; clipboard-write; fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"></iframe></div>');
+  return '\n\u0001'+(widgets.length-1)+'\u0001\n'});
  const blocks=[];let t=src.replace(/```(\w*)\n([\s\S]*?)```/g,(m,l,c)=>{
   let h='<pre><code>'+esc(c)+'</code></pre>';
   if(editors&&/^(python|java|javascript|cpp|c|sql)$/.test(l)){const e=editors[runIdx++];if(e&&e.url&&e.code===c.trim().slice(0,40)&&/^https:\/\//.test(e.url))h='<div class="runcode"><div class="rc-h">Runs here on OneCompiler</div><iframe src="'+esc(e.url)+'" title="Code editor" loading="lazy" allow="clipboard-read; clipboard-write; fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"></iframe></div>'}
