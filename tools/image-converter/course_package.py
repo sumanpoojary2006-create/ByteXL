@@ -200,7 +200,7 @@ def same_title(a, b):
     return " ".join(str(a or "").split()).casefold() == " ".join(str(b or "").split()).casefold()
 
 
-async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=False, force=False, report=None, actor="", editors=True, only=None):
+async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=False, force=False, report=None, actor="", editors=True, only=None, overwrite_unrecorded=False):
     """Sync the ZIP to ByteXL. With dry=True nothing is written and `report` lists what would happen.
     editors=False leaves code blocks as plain code instead of turning them into OneCompiler editors."""
     manifest, files, taxonomy, questions, tests, unpacked = load(raw, selected, only)
@@ -302,6 +302,10 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                     decisions[f["path"]] = ("created", "New reading")
                 elif force:
                     decisions[f["path"]] = ("updated", "Re-uploaded on request")
+                elif overwrite_unrecorded and only is not None:
+                    decisions[f["path"]] = ("updated", "Pushed from the review, so ByteXL now matches the approved text")
+                elif f["path"] not in ledger_lessons and overwrite_unrecorded:
+                    decisions[f["path"]] = ("updated", "Pushed from the review, so ByteXL now matches the approved text")
                 elif f["path"] not in ledger_lessons:
                     decisions[f["path"]] = ("skipped", "Already on ByteXL. Future edits will be detected from now on.")
                 elif ledger_lessons[f["path"]] != f["hash"]:

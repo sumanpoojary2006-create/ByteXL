@@ -602,7 +602,7 @@ def start_push(r, user, paths=None):
                 raise RuntimeError("The stored file does not match what was approved. Upload it again.")
             owner = m.package_uploader()
             if paths:
-                asyncio.run(course_package.run(m, raw, "", completed, ["reading"], owner, report=report, actor=r["ownerEmail"], only=set(paths)))
+                asyncio.run(course_package.run(m, raw, "", completed, ["reading"], owner, report=report, actor=r["ownerEmail"], only=set(paths), overwrite_unrecorded=True))
                 digests = {i["path"]: i["digest"] for i in items_for(r, number)[1] if i["type"] == "reading"}
                 with _lock:
                     for path in paths:
@@ -613,7 +613,7 @@ def start_push(r, user, paths=None):
                 review_notify.notify("lessons", r, user)
                 events.put(dict(kind="success", completed=completed, report=report, summary=m.summarize(report)))
                 return
-            asyncio.run(course_package.run(m, raw, "", completed, None, owner, report=report, actor=r["ownerEmail"]))
+            asyncio.run(course_package.run(m, raw, "", completed, None, owner, report=report, actor=r["ownerEmail"], overwrite_unrecorded=True))
             with _lock:
                 r["status"] = PUBLISHED
                 r["updated"] = now()

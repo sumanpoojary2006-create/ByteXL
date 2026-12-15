@@ -189,3 +189,22 @@ def test_course_lessons_match_reading_titles_despite_punctuation():
     import course_package
     assert course_package.title_key("The First Model Call: Raw HTTP and the SDK") == course_package.title_key("The First Model Call- Raw HTTP and the SDK")
     assert course_package.title_key("  Loops  &  Lists ") == "loops lists"
+
+
+def test_review_push_overwrites_a_lesson_the_ledger_does_not_remember():
+    """The Render ledger is lost on every redeploy. A lesson pushed from a review must still reach ByteXL."""
+    import course_package, sync_ledger
+    platform = Platform()
+    md = next(n for n in zipfile.ZipFile(TEMPLATE).namelist() if n.endswith(".md"))
+    with platform.patches():
+        sync(edit(lambda b, f: None))
+        sync_ledger.save("Python Studio Workshop Complete", sync_ledger.empty("Python Studio Workshop Complete"))   # a redeploy forgot everything
+        raw = edit(lambda b, f: f.__setitem__(md, f[md].replace(b"comment", b"remark", 1)))
+        platform.writes.clear()
+        report = []
+        asyncio.run(course_package.run(server, raw, "", [], ["reading"], None, report=report, only={md}, overwrite_unrecorded=True))
+        assert [i["action"] for i in report if i["stage"] == "reading"] == ["updated"] and platform.writes.count("page") == 1
+        # pushing the very same lesson again still goes through: a chosen lesson is never skipped on the ledger's say-so
+        platform.writes.clear(); report.clear()
+        asyncio.run(course_package.run(server, raw, "", [], ["reading"], None, report=report, only={md}, overwrite_unrecorded=True))
+        assert [i["action"] for i in report if i["stage"] == "reading"] == ["updated"] and platform.writes.count("page") == 1
