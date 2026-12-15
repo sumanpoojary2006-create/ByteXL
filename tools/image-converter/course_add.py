@@ -257,6 +257,13 @@ async def run(m, reading_id, entries, lessons, unit, images, editors):
     else:
         sections.insert(position(sections, unit.get("after")), {"_id": m.get_bytexl_id(), "title": unit["title"].strip(), "contentPages": refs})
     m.save_content(fresh)
+    # Read it back: ByteXL must now hold the lessons in the unit that was asked for, or the upload is reported as failed.
+    back = m.fetch_content(reading_id)
+    wanted = {r["_id"] for r in refs}
+    landed = [s for s in back.get("contentSections") or [] if wanted & {p.get("_id") for p in s.get("contentPages") or []}]
+    expected = (target or {}).get("title") or unit["title"].strip()
+    course_package.require(len(landed) == 1 and course_package.title_key(landed[0].get("title")) == course_package.title_key(expected) and wanted <= {p.get("_id") for p in landed[0].get("contentPages") or []},
+                           f"ByteXL did not keep the lessons in the unit {expected!r}. Open the course on the platform to see where they went.")
     return dict(stats, lessons=len(jobs), replaced=sum(1 for j in jobs if j[2]), unit=(target or {}).get("title") or unit["title"].strip(), course=fresh.get("title"))
 
 

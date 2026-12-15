@@ -118,3 +118,14 @@ def test_refusals_for_a_manager_and_a_unit_that_exists():
         r = c.post("/studio/api/add/upload", data={"readingId": "c1", "unit": json.dumps({"title": "unit 3"}), **extra}, files=f)
         assert r.status_code == 400 and "already has a unit" in r.json()["detail"]
     assert platform.pages == {}
+
+
+def test_an_upload_is_reported_failed_when_byte_xl_does_not_keep_the_new_unit():
+    import copy
+    platform, c, _ = setup()
+    f, extra = files(("Functions.md", b"# Functions\n\nx\n"))
+    with stack(platform):
+        with patch.object(server, "fetch_content", lambda _: copy.deepcopy(platform.product)), \
+             patch.object(server, "save_content", lambda obj: platform.product.update(contentSections=[s for s in obj["contentSections"] if s["_id"].startswith("s")]) or obj):
+            done = events(c.post("/studio/api/add/upload", data={**form(), **extra}, files=f))
+    assert done[-1]["kind"] == "error" and "did not keep the lessons" in done[-1]["reason"]
