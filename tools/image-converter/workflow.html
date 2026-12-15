@@ -334,6 +334,26 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
 .wait-bar{grid-column:1/-1;height:6px;border-radius:99px;background:#dde9f2;overflow:hidden}.wait-bar i{display:block;height:100%;width:35%;border-radius:99px;background:linear-gradient(90deg,#169bd6,#8b5fd6);animation:qt 1.4s ease-in-out infinite;transition:width .2s}
 .wait-mini{display:grid;gap:5px;margin:0 0 12px;color:#5f7686;font-size:12px}
 .wgt{margin:14px 0;border:1px solid #e3edf4;border-radius:14px;overflow:hidden;background:#fff}
+
+/* feel: top progress bar, busy buttons, soft transitions */
+#topbar{position:fixed;left:0;top:0;height:3px;width:0;z-index:99999;background:linear-gradient(90deg,#169bd6,#5fd0c3);box-shadow:0 0 10px #169bd699;opacity:0;pointer-events:none;transition:width .3s ease,opacity .25s ease .1s}
+#topbar.on{opacity:1}
+.busy{pointer-events:none;cursor:progress!important}
+button.busy,a.busy{opacity:.78}
+button.busy::before{content:"";display:inline-block;width:11px;height:11px;margin-right:7px;vertical-align:-1px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+button.busy.iconly::before{margin-right:0}
+:not(button).busy{animation:busypulse 1s ease-in-out infinite}
+@keyframes busypulse{50%{opacity:.55}}
+button{transition:transform .12s ease,box-shadow .18s ease,background-color .18s ease,opacity .18s ease,color .18s ease}
+button:not(:disabled):not(.busy):hover{transform:translateY(-1px);box-shadow:0 6px 16px #2a608426}
+button:not(:disabled):active{transform:translateY(0) scale(.97)}
+button:focus-visible{outline:2px solid #169bd6;outline-offset:2px}
+dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdrop{animation:bdin .22s ease}
+@keyframes dlgin{from{opacity:0;transform:translateY(12px) scale(.98)}}@keyframes bdin{from{opacity:0}}
+#prv:not([hidden]),#qbank:not([hidden]){animation:viewin .28s ease}
+#prHome>*,#prMain>*{animation:fadein .2s ease both}
+@keyframes viewin{from{opacity:0;transform:translateY(8px)}}@keyframes fadein{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>
@@ -397,6 +417,29 @@ html,body{height:100%;overflow:hidden!important;overscroll-behavior:none}
 const base=(window.IMAGE_CONVERTER_CONFIG||{}).apiBase||'',el=id=>document.getElementById(id),$$=s=>document.querySelectorAll(s);
 const STAGES=[['reading','Readings','▤'],['taxonomy','Taxonomy','⌘'],['questions','Questions','?'],['tests','Tests','☑'],['course','Course','▦']];
 const TAG={plan:{created:'Add',updated:'Update',skipped:'Unchanged',pending:'Waiting',failed:'Failed'},done:{created:'Added',updated:'Updated',skipped:'Unchanged',pending:'Waiting',failed:'Failed'}};
+/* ---------- feel: every wait shows progress ---------- */
+(()=>{
+ const bar=document.createElement('div');bar.id='topbar';document.body.append(bar);
+ const real=window.fetch.bind(window);let flight=0,w=0,timer=null,hide=null,last=null;
+ const paint=()=>{bar.style.width=w+'%'};
+ const start=()=>{clearTimeout(hide);if(flight===1&&!timer){w=8;bar.classList.add('on');paint();timer=setInterval(()=>{w+=(88-w)*.12;paint()},250)}};
+ const stop=()=>{if(flight>0||!timer)return;clearInterval(timer);timer=null;w=100;paint();hide=setTimeout(()=>{bar.classList.remove('on');setTimeout(()=>{if(!flight){w=0;paint()}},300)},220)};
+ const pend=new Map();
+ const claim=b=>{pend.set(b,(pend.get(b)||0)+1);b.classList.add('busy');b.setAttribute('aria-busy','true');if(b.tagName==='BUTTON'&&!b.textContent.trim())b.classList.add('iconly')};
+ const free=b=>{const n=(pend.get(b)||1)-1;if(n>0){pend.set(b,n);return}pend.delete(b);setTimeout(()=>{if(!pend.has(b)){b.classList.remove('busy','iconly');b.removeAttribute('aria-busy')}},160)};
+ document.addEventListener('click',e=>{
+  let n=e.target.closest?e.target:null,b=null;
+  for(let i=0;n&&n!==document.body&&i<6;i++,n=n.parentElement){if(n.disabled||n.id==='bell')break;if(n.tagName==='BUTTON'||n.tagName==='A'||getComputedStyle(n).cursor==='pointer'){b=n;break}}
+  last=b&&{b,t:Date.now()};
+ },true);
+ window.fetch=function(url,init){
+  const quiet=(init&&init.quiet)||/\/asset\?/.test(String(url));
+  if(quiet)return real(url,init);
+  flight++;start();
+  let own=null;if(last&&Date.now()-last.t<2500&&document.contains(last.b)){own=last.b;claim(own)}
+  return real(url,init).finally(()=>{flight--;stop();if(own)free(own)});
+ };
+})();
 let checking=false,clerk=null,devEmail=sessionStorage.getItem('studioEmail')||'',user=null,items=[],mode='plan',ready=false,planned=false,busy=false,revision=0,log=[],frame=0,current='';
 const counts=l=>{const c={};for(const i of l)c[i.action]=(c[i.action]||0)+1;return c};
 const changed=l=>l.filter(i=>i.action==='created'||i.action==='updated').length;
@@ -404,7 +447,7 @@ function waitHtml(title,note){return '<div class="wait"><div class="wait-ring"><
 function showWait(host,title,steps,keep){const t0=Date.now();if(!keep)host.innerHTML=waitHtml(title,steps[0][1]);const timer=setInterval(()=>{const n=host.querySelector('.wait-n');if(!n){clearInterval(timer);return}const s=(Date.now()-t0)/1000,cur=[...steps].reverse().find(x=>s>=x[0])||steps[0];n.textContent=cur[1]+' · '+Math.floor(s)+' s'},500);return()=>clearInterval(timer)}
 const fmt=n=>Number(n||0).toLocaleString();
 async function auth(){const h={};if(devEmail)h['X-Studio-Email']=devEmail;else if(clerk&&clerk.session)h.Authorization='Bearer '+await clerk.session.getToken();return h}
-async function api(path){const r=await fetch(base+path,{headers:await auth()});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
+async function api(path,quiet){const r=await fetch(base+path,{headers:await auth(),quiet});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
 
 /* ---------- sign in ---------- */
 function loadScript(src,attrs={}){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.crossOrigin='anonymous';for(const[k,v]of Object.entries(attrs))s.setAttribute(k,v);s.onload=ok;s.onerror=()=>no(Error('Email sign-in could not load. Check your connection.'));document.head.append(s)})}
@@ -1101,7 +1144,7 @@ function typing(){const a=document.activeElement;return !!document.querySelector
 async function livePoll(){
  if(document.hidden||liveBusy||!user)return;liveBusy=true;
  try{
-  const [rows,notes]=await Promise.all([api('/studio/api/packages'),api('/studio/api/packages/notifications')]);
+  const [rows,notes]=await Promise.all([api('/studio/api/packages',true),api('/studio/api/packages/notifications',true)]);
   if(!lastSeen()&&notes.length)localStorage.setItem(seenKey(),notes[0].at);   /* first visit: nothing old counts as new */
   if(JSON.stringify(notes.map(x=>x.id))!==JSON.stringify(bellList.map(x=>x.id))){bellList=notes;bellPaint()}
   if(prLoaded&&!el('prv').hidden&&sigOf(rows)!==sigOf(prRows)){
