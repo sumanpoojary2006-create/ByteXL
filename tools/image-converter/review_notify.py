@@ -41,7 +41,7 @@ def compose(event, r, actor):
         body = f"{who} sent \"{title}\" ({kind}, version {version}) for your review."
         return manager and manager["email"], f"Review requested: {title}", body + f"\n\nOpen it: {link}"
     if event == "approved":
-        return r["ownerEmail"], f"Approved: {title}", f"{actor['name']} approved \"{title}\" (version {version}). You can publish it now.\n\nOpen it: {link}"
+        return r["ownerEmail"], f"Approved: {title}", f"{actor['name']} approved \"{title}\" (version {version}). You can push it to the platform now.\n\nOpen it: {link}"
     if event == "changes":
         note = next((h.get("text") for h in reversed(r.get("history", [])) if h.get("action") == "Requested changes"), "") or ""
         open_n = len([c for c in r.get("comments", []) if not c.get("parent") and not c.get("done") and c.get("version") == r.get("version")])
@@ -58,10 +58,9 @@ def compose(event, r, actor):
         return r["ownerEmail"], f"Manager edited: {title}", f"{actor['name']} changed \"{title}\" and saved it as version {version}. {note}\n\nOpen it: {link}"
     if event == "lessons":
         last = next((h for h in reversed(r.get("history", [])) if h.get("action") == "Pushed lessons to ByteXL"), {})
-        to = r["ownerEmail"] if actor.get("role") == "reviewer" else (manager and manager["email"])
-        return to, f"Lessons pushed: {title}", f"{actor['name']} pushed to the platform: {last.get('text', '')}\n\nOpen it: {link}"
+        return manager and manager["email"], f"Lessons pushed: {title}", f"{actor['name']} pushed to the platform: {last.get('text', '')}\n\nOpen it: {link}"
     if event == "pushed":
-        return r["ownerEmail"], f"Published: {title}", f"{actor['name']} accepted \"{title}\" and pushed version {r.get('approvedVersion', version)} to the platform.\n\nOpen it: {link}"
+        return manager and manager["email"], f"Published: {title}", f"{actor['name']} pushed \"{title}\" (version {r.get('approvedVersion', version)}) to the platform.\n\nOpen it: {link}"
     return None
 
 

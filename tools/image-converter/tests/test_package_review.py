@@ -234,11 +234,14 @@ def test_manager_edits_uploads_accepts_and_pushes(monkeypatch):
     # manager uploads a whole new version
     up = c.post(f"{base}/versions", files={"file": ("p.zip", question_zip("v3"), "application/zip")}).json()
     assert up["version"] == 3 and up["status"] == "Under Review"
-    assert c.post(f"{base}/push").status_code == 409              # not approved yet
-    assert c.post(f"{base}/decision", json={"action": "approve"}).json()["status"] == "Approved"
-    # the lead cannot push
-    who["u"] = USERS["lead"]; assert c.post(f"{base}/push").status_code == 403
+    who["u"] = USERS["lead"]; assert c.post(f"{base}/push").status_code == 409   # not approved yet
     who["u"] = USERS["boss"]
+    assert c.post(f"{base}/decision", json={"action": "approve"}).json()["status"] == "Approved"
+    # approving does not push anything, and the manager can never push
+    assert c.get(base).json()["status"] == "Approved"
+    assert c.post(f"{base}/push").status_code == 403
+    who["u"] = USERS["other"]; assert c.post(f"{base}/push").status_code == 404
+    who["u"] = USERS["lead"]
     calls = []
 
     async def fake_run(api, raw, reading_id, progress, selected, owner, **kw):
@@ -258,7 +261,8 @@ def test_manager_edits_uploads_accepts_and_pushes(monkeypatch):
     who["u"] = USERS["lead"]
     pid2 = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip("b"), "application/zip")}, data={"title": "Course B", "send": "true"}).json()["id"]
     who["u"] = USERS["boss"]
-    c.post(f"/studio/api/packages/{pid2}/decision", json={"action": "approve", "push": False})
+    c.post(f"/studio/api/packages/{pid2}/decision", json={"action": "approve"})
+    who["u"] = USERS["lead"]
 
     async def broken(*a, **k):
         raise RuntimeError("ByteXL said no")
@@ -269,7 +273,7 @@ def test_manager_edits_uploads_accepts_and_pushes(monkeypatch):
     pr.configure(None)
 
 
-def test_approving_a_course_pushes_it_automatically(monkeypatch):
+def test_approving_a_course_does_not_push_it(monkeypatch):
     import time, types, course_package
     c, who = make()
     pid = c.post("/studio/api/packages", files={"file": ("p.zip", question_zip(), "application/zip")}, data={"title": "Auto", "send": "true"}).json()["id"]
@@ -281,11 +285,8 @@ def test_approving_a_course_pushes_it_automatically(monkeypatch):
     pr.configure(types.SimpleNamespace(package_uploader=lambda: {"_id": "u"}, summarize=lambda r: {}))
     who["u"] = USERS["boss"]
     assert c.post(f"/studio/api/packages/{pid}/decision", json={"action": "approve"}).status_code == 200
-    for _ in range(50):
-        if c.get(f"/studio/api/packages/{pid}").json()["status"] == "Published":
-            break
-        time.sleep(0.1)
-    assert c.get(f"/studio/api/packages/{pid}").json()["status"] == "Published" and calls == ["lead@x.test"]
+    time.sleep(0.5)
+    assert c.get(f"/studio/api/packages/{pid}").json()["status"] == "Approved" and calls == []
     pr.configure(None)
 
 
@@ -303,12 +304,14 @@ def test_approve_and_push_single_lessons(monkeypatch):
     who["u"] = USERS["boss"]
     reading = next(i for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading")
     assert reading["approved"] is False and reading["pushed"] is False
-    # not approved yet: nobody can push it
+    # not approved yet: the lead cannot push it
+    who["u"] = USERS["lead"]
     assert c.post(f"{base}/lessons/push", json={"paths": [reading["path"]]}).status_code == 409
     who["u"] = USERS["lead"]; assert c.post(f"{base}/lessons/approve", json={"paths": [reading["path"]]}).status_code == 403
     who["u"] = USERS["boss"]
     assert c.post(f"{base}/lessons/approve", json={"paths": [reading["path"]]}).status_code == 200
     assert c.post(f"{base}/lessons/approve", json={"paths": ["reading/nope.md"]}).status_code == 400
+    assert c.post(f"{base}/lessons/push", json={"paths": [reading["path"]]}).status_code == 403   # the manager never pushes
     # the lead can push what the manager approved; the package itself stays under review
     who["u"] = USERS["lead"]
     ev = [json.loads(x) for x in c.post(f"{base}/lessons/push", json={"paths": [reading["path"]]}).text.splitlines()]
@@ -331,7 +334,7 @@ def test_lead_edits_own_lesson_as_new_version():
     # once sent and approved, a lead edit withdraws the approval and sends it back for review
     c.post(f"{base}/send")
     who["u"] = USERS["boss"]
-    assert c.post(f"{base}/decision", json={"action": "approve", "push": False}).json()["status"] == "Approved"
+    assert c.post(f"{base}/decision", json={"action": "approve"}).json()["status"] == "Approved"
     who["u"] = USERS["lead"]
     r = c.post(f"{base}/reading", json={"key": key, "markdown": got["markdown"] + "\n\nSecond.", "note": ""}).json()
     assert r["version"] == 3 and r["status"] == "Under Review"

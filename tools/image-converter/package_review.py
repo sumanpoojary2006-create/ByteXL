@@ -496,7 +496,6 @@ def mark_done(review_id: str, comment_id: str, payload: Done, user=Depends(studi
 class Decision(BaseModel):
     action: str = Field(pattern="^(approve|request_changes)$")
     text: str = Field(default="", max_length=4000)
-    push: bool = True   # approving a course sends it to the platform on its own; the page sends false when it streams the push itself
 
 
 @router.post("/{review_id}/decision")
@@ -522,9 +521,6 @@ def decide(review_id: str, payload: Decision, user=Depends(studio.who)):
         r["updated"] = now()
         save(r, f"{r['title']}: {r['status']}")
         review_notify.notify("approved" if r["status"] == APPROVED else "changes", r, user)
-        if r["status"] == APPROVED and payload.push and r["kind"] == "course" and _api["m"] is not None and r["id"] not in _pushing:
-            _pushing.add(r["id"])
-            start_push(r, user)
     return row(r)
 
 
@@ -617,13 +613,13 @@ def start_push(r, user, paths=None):
 
 @router.post("/{review_id}/push")
 def push(review_id: str, user=Depends(studio.who)):
-    """The manager sends the approved version to the platform, streaming what happens. A failure leaves it Approved so it can be tried again."""
+    """The content lead who owns the package sends the approved version to the platform, streaming what happens. A failure leaves it Approved so it can be tried again."""
     import json as _json
     from fastapi.responses import StreamingResponse
-    if not is_manager(user):
-        raise HTTPException(403, "Only the manager can push a package to the platform.")
     with _lock:
         r = get(review_id, user)
+        if is_manager(user) or r["ownerEmail"] != user["email"]:
+            raise HTTPException(403, "Only the content lead who owns this package can push it to the platform.")
         if r["status"] != APPROVED or not r.get("approvedVersion"):
             raise HTTPException(409, "Only an approved package can be pushed to the platform.")
         if r["kind"] != "course":
@@ -678,12 +674,12 @@ def approve_lessons(review_id: str, payload: Lessons, user=Depends(studio.who)):
 
 @router.post("/{review_id}/lessons/push")
 def push_lessons(review_id: str, payload: Lessons, user=Depends(studio.who)):
-    """Send approved lessons (one topic, a chapter, or any selection) to the platform. The manager or the content lead who owns the package can do this."""
+    """Send approved lessons (one topic, a chapter, or any selection) to the platform. Only the content lead who owns the package can do this."""
     from fastapi.responses import StreamingResponse
     with _lock:
         r = get(review_id, user)
-        if not is_manager(user) and r["ownerEmail"] != user["email"]:
-            raise HTTPException(403, "Only the manager or the content lead who owns this package can push lessons.")
+        if is_manager(user) or r["ownerEmail"] != user["email"]:
+            raise HTTPException(403, "Only the content lead who owns this package can push lessons.")
         if r["kind"] != "course" or r["status"] == PUBLISHED:
             raise HTTPException(409, "Only lessons of a course that is not yet fully published can be pushed.")
         digests, state = _lesson_digests(r), r.get("lessons", {})
