@@ -2,6 +2,7 @@
 A content lead sends it for review from here; the manager reviews it like any package; once approved, only the lessons
 that changed are written back into the same series."""
 import io
+import json
 import re
 import threading
 import uuid
@@ -12,7 +13,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 import package_review as pr
+import review_auth
 import review_notify
+import review_store
 import studio
 
 router = APIRouter(prefix="/studio/api/reading")
@@ -60,6 +63,88 @@ def published_through_review():
     return {r.get("readingId") for r in pr.records().values() if r.get("source") == "platform" and r["status"] == pr.PUBLISHED}
 
 
+def claims():
+    """Series a lead took over from someone else: {series id: {email, name}}."""
+    out = {}
+    for path in review_store.store().list("claims/"):
+        raw = review_store.store().get(path)
+        if raw:
+            c = json.loads(raw)
+            out[c["id"]] = c
+    return out
+
+
+def bytexl_id(user):
+    try:
+        return str(next((p for p in review_auth.team() if p["email"] == user["email"]), {}).get("bytexlId") or "")
+    except Exception:
+        return ""
+
+
+def made_by(x, uid):
+    """Created by this ByteXL user, or listed among the series' authors."""
+    if not uid:
+        return False
+    c = x.get("createdBy") or {}
+    return (c.get("_id") if isinstance(c, dict) else c) == uid or any((a or {}).get("_id") == uid for a in x.get("authors") or [] if isinstance(a, dict))
+
+
+def series_row(x, r=None, claimed=False):
+    return dict(id=x["_id"], title=x.get("title") or "", owner=creator_name(x), lessons=x.get("topicCount") or 0, chapters=x.get("chapterCount") or 0,
+                updated=x.get("lastUpdatedAt") or "", status=r["status"] if r else "Open", reviewId=r["id"] if r else "",
+                sentBy=r["ownerName"] if r else "", claimed=claimed)
+
+
+@router.get("/mine")
+def my_open_series(user=Depends(studio.who)):
+    """The lead's own Open list: series they created, plus ones they took over, that no course page uses and that are not in review yet."""
+    if pr.is_manager(user):
+        return dict(rows=[])
+    m = platform()
+    used = used_series(m) | published_through_review()
+    uid, taken = bytexl_id(user), claims()
+    rows = []
+    for x in series_list(m):
+        sid = x["_id"]
+        if sid in used or review_of(sid):
+            continue
+        claim = taken.get(sid)
+        if claim:
+            if claim["email"] == user["email"]:
+                rows.append(series_row(x, claimed=True))
+        elif made_by(x, uid):
+            rows.append(series_row(x))
+    rows.sort(key=lambda r: r["title"].casefold())
+    return dict(rows=rows)
+
+
+@router.post("/{series_id}/claim")
+def take_over(series_id: str, user=Depends(studio.who)):
+    """Take a series someone else made into your own Open list."""
+    if pr.is_manager(user):
+        raise HTTPException(403, "Only content leads take over reading material.")
+    m = platform()
+    series = next((x for x in series_list(m) if x["_id"] == series_id), None)
+    if not series:
+        raise HTTPException(404, "That series is not on the platform.")
+    if series_id in used_series(m) | published_through_review():
+        raise HTTPException(409, "This series is already published.")
+    r = review_of(series_id)
+    if r and r["ownerEmail"] != user["email"]:
+        raise HTTPException(409, f"{r['ownerName']} already has this series in review.")
+    review_store.store().put(f"claims/{series_id}.json", json.dumps(dict(id=series_id, email=user["email"], name=user["name"], at=pr.now())).encode(), f"{user['name']} took over {series.get('title')}")
+    return series_row(series, claimed=True)
+
+
+@router.delete("/{series_id}/claim")
+def release(series_id: str, user=Depends(studio.who)):
+    c = claims().get(series_id)
+    if not c or c["email"] != user["email"]:
+        raise HTTPException(404, "You have not taken this series over.")
+    review_store.store().delete(f"claims/{series_id}.json")
+    return dict(ok=True)
+
+
 def creator_name(x):
     c = x.get("createdBy") or {}
     return c.get("name", "") if isinstance(c, dict) else ""
@@ -71,6 +156,7 @@ def open_series(q: str = "", user=Depends(studio.who)):
     m = platform()
     used = used_series(m) | published_through_review()
     words = re.findall(r"[a-z0-9]+", q.lower())
+    uid, taken = bytexl_id(user), claims()
     rows = []
     for x in series_list(m):
         if x["_id"] in used:
@@ -79,9 +165,8 @@ def open_series(q: str = "", user=Depends(studio.who)):
         if words and not all(w in title.lower() or w in creator_name(x).lower() for w in words):
             continue
         r = review_of(x["_id"])
-        rows.append(dict(id=x["_id"], title=title, owner=creator_name(x), lessons=x.get("topicCount") or 0, chapters=x.get("chapterCount") or 0,
-                         updated=x.get("lastUpdatedAt") or "", status=r["status"] if r else "Open", reviewId=r["id"] if r else "",
-                         sentBy=r["ownerName"] if r else ""))
+        claim = taken.get(x["_id"])
+        rows.append(dict(series_row(x, r), mine=(claim["email"] == user["email"]) if claim else made_by(x, uid)))
     rows.sort(key=lambda r: (r["status"] != "Open", r["title"].casefold()))
     return dict(total=len(rows), rows=rows[:60])
 

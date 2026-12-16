@@ -462,7 +462,7 @@ dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
    <div id="acBody"></div>
   </section>
   <section class="card pr" id="prv" hidden aria-label="Reviews">
-   <div class="qbh"><h1 class="t">Reviews</h1><div class="prtools"><div class="seg2" id="prView2"><button id="prBoard" class="on">Board</button><button id="prListBtn">List</button></div><select class="ghost" id="prWho" hidden aria-label="Filter by content lead"></select><button class="ghost" id="prMe">Waiting on me</button><a class="ghost" id="prTpl" href="#">↓ Template ZIP</a><button class="ghost" id="prPlat" hidden>From the platform</button><label class="ghost" id="prSend" hidden>+ New package<input id="prFile" type="file" accept=".zip" hidden></label></div></div>
+   <div class="qbh"><h1 class="t">Reviews</h1><div class="prtools"><div class="seg2" id="prView2"><button id="prBoard" class="on">Board</button><button id="prListBtn">List</button></div><select class="ghost" id="prWho" hidden aria-label="Filter by content lead"></select><button class="ghost" id="prMe">Waiting on me</button><a class="ghost" id="prTpl" href="#">↓ Template ZIP</a><button class="ghost" id="prPlat" hidden>Take over a course</button><label class="ghost" id="prSend" hidden>+ New package<input id="prFile" type="file" accept=".zip" hidden></label></div></div>
    <div id="prHome"></div><div id="prMain" hidden></div>
   </section>
   <div class="right">
@@ -882,7 +882,7 @@ function qbStepperDone(r){return '<div class="qsteps">'+QSTEPS.map(s=>'<div clas
 /* ---------- reviews ---------- */
 const PRCOL=[['Open','#9aa9b5'],['Under Review','#f0a93b'],['Changes Requested','#d9573b'],['Approved','#2bb583'],['Published','#5b6fd6']];
 const PRST={'Open':'c-kind','Under Review':'c-await','Changes Requested':'c-chg','Approved':'c-ok','Published':'c-pub'};
-let prSec='',prExp={},prRows=[],prCur=null,prData=null,prItems=null,prSel='',prVer=0,pubPkg=null,prMode=localStorage.getItem('prMode')||'board',prLoaded=false,prWho='',prMeOnly=false;
+let prSec='',prExp={},prRows=[],prCur=null,prData=null,prItems=null,prSel='',prVer=0,pubPkg=null,prMode=localStorage.getItem('prMode')||'board',prLoaded=false,prWho='',prMeOnly=false,prMine=[];
 const isMgr=()=>user&&user.role==='reviewer',myRole=()=>isMgr()?'manager':'lead';
 const pl=(n,w)=>n+' '+w+(n===1?'':'s');
 const ini=n=>String(n||'?').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
@@ -935,7 +935,7 @@ const assetUrls=new Map();
 
 async function prRefresh(){
  let stopB=()=>{};if(!prLoaded&&!prCur)stopB=showWait(el('prHome'),'Loading the reviews',[[0,'Asking the server'],[5,'The server is waking up, this can take up to a minute']]);
- try{prRows=await api('/studio/api/packages');prLoaded=true;stopB()}catch(e){stopB();el('prHome').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
+ try{const [pk,mine]=await Promise.all([api('/studio/api/packages'),isMgr()?{rows:[]}:api('/studio/api/reading/mine',true).catch(()=>({rows:[]}))]);prRows=pk;prMine=mine.rows;prLoaded=true;stopB()}catch(e){stopB();el('prHome').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
  el('prSend').hidden=isMgr();el('prPlat').hidden=isMgr();el('prBoard').classList.toggle('on',prMode==='board');el('prListBtn').classList.toggle('on',prMode==='list');el('prMe').classList.toggle('on',prMeOnly);
  if(prCur)return prDetail(false);
  prHome()
@@ -951,14 +951,16 @@ function prHome(){
  el('prMain').hidden=true;el('prHome').hidden=false;el('prv').classList.remove('detail');
  prWhoFill();
  const rows=prRows.filter(r=>(!prMeOnly||r.waitingOn===myRole())&&(!prWho||r.ownerEmail===prWho));
- if(!rows.length){el('prHome').innerHTML='<div class="hintx">'+(prMeOnly?'Nothing is waiting on you.':'No packages yet.')+'</div>';return}
+ if(!rows.length&&!prMine.length){el('prHome').innerHTML='<div class="hintx">'+(prMeOnly?'Nothing is waiting on you.':'No packages yet.')+'</div>';return}
  if(prMode==='list'){
   el('prHome').innerHTML='<table class="ptable"><tr><th>Name</th><th>Status</th><th>Waiting on</th><th>Owner</th><th>Due</th><th>Version</th></tr>'+rows.map(r=>'<tr class="row2" data-id="'+r.id+'"><td><b>'+esc(r.title)+'</b> <span class="chip2 c-kind">'+(r.kind==='course'?'Course':'Questions')+'</span></td><td><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span></td><td>'+waitChip(r)+'</td><td>'+esc(r.owner)+'</td><td>'+(dueChip(r)||'—')+'</td><td>v'+r.version+(r.openComments?' · '+r.openComments+' open':'')+'</td></tr>').join('')+'</table>';
  }else{
   const cols=PRCOL.filter(c=>!(isMgr()&&c[0]==='Open'));
-  el('prHome').innerHTML='<div class="pboard">'+cols.map(([name,color])=>{const list=rows.filter(r=>r.status===name);return '<div class="pcol" style="--c:'+color+'"><h4>'+name+' <i>'+list.length+'</i></h4>'+(list.length?'':'<div class="pempty">Empty</div>')+list.map(r=>'<div class="pcard" data-id="'+r.id+'"><b>'+esc(r.title)+'</b><div class="pmeta"><span class="chip2 c-kind">'+(r.kind==='course'?'Course':'Questions')+' · v'+r.version+'</span>'+dueChip(r)+'</div><div class="pmeta"><span class="pav" title="'+esc(r.owner)+'">'+ini(r.owner)+'</span><span class="pown">'+esc(r.owner)+'</span>'+waitChip(r)+(r.openComments?'<span>💬 '+r.openComments+'</span>':'')+'</div></div>').join('')+'</div>'}).join('')+'</div>';
+  el('prHome').innerHTML='<div class="pboard">'+cols.map(([name,color])=>{const list=rows.filter(r=>r.status===name);return '<div class="pcol" style="--c:'+color+'"><h4>'+name+' <i>'+(list.length+(name==='Open'&&!prMeOnly&&!prWho?prMine.length:0))+'</i></h4>'+(list.length||(name==='Open'&&prMine.length&&!prMeOnly&&!prWho)?'':'<div class="pempty">Empty</div>')+(name==='Open'&&!prMeOnly&&!prWho?prMine.map(s=>'<div class="pcard" data-series="'+esc(s.id)+'"><b>'+esc(s.title)+'</b><div class="pmeta"><span class="chip2 c-kind">On the platform · '+s.lessons+' lessons</span></div><div class="pmeta"><button class="ok" data-send="'+esc(s.id)+'">Send for review</button>'+(s.claimed?'<button class="ghost" data-rel="'+esc(s.id)+'">Release</button>':'')+'</div></div>').join(''):'')+list.map(r=>'<div class="pcard" data-id="'+r.id+'"><b>'+esc(r.title)+'</b><div class="pmeta"><span class="chip2 c-kind">'+(r.kind==='course'?'Course':'Questions')+' · v'+r.version+'</span>'+dueChip(r)+'</div><div class="pmeta"><span class="pav" title="'+esc(r.owner)+'">'+ini(r.owner)+'</span><span class="pown">'+esc(r.owner)+'</span>'+waitChip(r)+(r.openComments?'<span>💬 '+r.openComments+'</span>':'')+'</div></div>').join('')+'</div>'}).join('')+'</div>';
  }
  el('prHome').querySelectorAll('[data-id]').forEach(n=>n.onclick=()=>prOpen(n.dataset.id));
+ el('prHome').querySelectorAll('[data-send]').forEach(b=>b.onclick=async e=>{e.stopPropagation();b.disabled=true;b.textContent='Copying the lessons…';try{const r=await post('/studio/api/reading/'+b.dataset.send+'/review');prCur=null;await prRefresh();await prOpen(r.id)}catch(x){b.disabled=false;b.textContent='Send for review';alert(x.message)}});
+ el('prHome').querySelectorAll('[data-rel]').forEach(b=>b.onclick=async e=>{e.stopPropagation();try{const h=await auth(),res=await fetch(base+'/studio/api/reading/'+b.dataset.rel+'/claim',{method:'DELETE',headers:h});if(!res.ok)throw Error('Could not release it');await prRefresh()}catch(x){alert(x.message)}});
 }
 async function prOpen(id){prExp={};prCur=id;prSel='';prVer=0;prItems=null;
  el('prHome').hidden=true;el('prMain').hidden=false;el('prv').classList.add('detail');
@@ -1215,15 +1217,15 @@ async function prPublish(){
 async function pubDone(){if(!pubPkg)return;const id=pubPkg;pubPkg=null;try{await post('/studio/api/packages/'+id+'/published');prCur=id;prRefresh()}catch(e){}}
 el('prPlat').onclick=()=>prPlatform();
 async function prPlatform(){
- const dlg=el('prUp'),box=el('prUpB');el('prUpT').textContent='Reading material on the platform';
+ const dlg=el('prUp'),box=el('prUpB');el('prUpT').textContent='Take over a course';
  box.innerHTML='<input id="plQ" class="plq" placeholder="Search by series or author" autocomplete="off"><div id="plL" class="pll"><div class="pu-note">Loading the platform…</div></div><div id="plE"></div><div class="pu-act"><button class="ghost" id="plX">Close</button></div>';
  if(!dlg.open)dlg.showModal();dlg.oncancel=e=>{e.preventDefault();dlg.close()};el('plX').onclick=()=>dlg.close();
  let timer=null,seq=0;
  const load=async()=>{const me=++seq;let d;try{d=await api('/studio/api/reading/open?q='+encodeURIComponent(el('plQ').value))}catch(e){el('plL').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
   if(me!==seq)return;
-  el('plL').innerHTML=d.rows.length?d.rows.map(x=>'<div class="plr"><div><b>'+esc(x.title)+'</b><small>'+esc(x.owner||'')+' · '+x.lessons+' lessons</small></div><span class="chip2 '+(PRST[x.status]||'')+'">'+esc(x.status)+'</span>'+(x.reviewId?'<button class="ghost" data-open="'+x.reviewId+'">Open review</button>':'<button class="ok" data-send="'+esc(x.id)+'">Send for review</button>')+'</div>').join('')+(d.total>d.rows.length?'<div class="pu-note">Showing '+d.rows.length+' of '+d.total+'. Search to narrow it down.</div>':''):'<div class="pu-note">Nothing open'+(el('plQ').value?' matches that':'')+'.</div>';
+  el('plL').innerHTML=d.rows.length?d.rows.map(x=>'<div class="plr"><div><b>'+esc(x.title)+'</b><small>'+esc(x.owner||'')+' · '+x.lessons+' lessons</small></div><span class="chip2 '+(PRST[x.status]||'')+'">'+esc(x.status)+'</span>'+(x.reviewId?'<button class="ghost" data-open="'+x.reviewId+'">Open review</button>':x.mine?'<span class="chip2 c-ok">In your Open</span>':'<button class="ok" data-send="'+esc(x.id)+'">Add to my Open</button>')+'</div>').join('')+(d.total>d.rows.length?'<div class="pu-note">Showing '+d.rows.length+' of '+d.total+'. Search to narrow it down.</div>':''):'<div class="pu-note">Nothing open'+(el('plQ').value?' matches that':'')+'.</div>';
   el('plL').querySelectorAll('[data-open]').forEach(b=>b.onclick=async()=>{dlg.close();await prRefresh();prOpen(b.dataset.open)});
-  el('plL').querySelectorAll('[data-send]').forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent='Copying the lessons…';el('plE').innerHTML='';try{const r=await post('/studio/api/reading/'+b.dataset.send+'/review');dlg.close();prCur=null;await prRefresh();await prOpen(r.id)}catch(e){el('plE').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';b.disabled=false;b.textContent='Send for review'}})};
+  el('plL').querySelectorAll('[data-send]').forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent='Adding…';el('plE').innerHTML='';try{await post('/studio/api/reading/'+b.dataset.send+'/claim');await prRefresh();await load()}catch(e){el('plE').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';b.disabled=false;b.textContent='Add to my Open'}})};
  el('plQ').oninput=()=>{clearTimeout(timer);timer=setTimeout(load,250)};load()
 }
 el('prFile').onchange=()=>{const file=el('prFile').files[0];el('prFile').value='';if(file)prUpload('/studio/api/packages',file,async r=>{prCur=null;await prRefresh();await prOpen(r.id)})};

@@ -122,3 +122,34 @@ def test_edits_made_in_the_review_are_not_lost_by_sending_again():
     assert resend.status_code == 409 and "not on the platform" in resend.json()["detail"]
     who["u"] = USERS["other"]
     assert c.post("/studio/api/reading/s1/review").status_code == 409                   # someone else's review
+
+
+def test_my_open_list_fills_itself_and_a_lead_can_take_over_someone_elses_course(monkeypatch):
+    team = {"manager": {"email": "boss@x.test", "name": "Boss"},
+            "contentLeads": [{"email": "lead@x.test", "name": "Lead", "bytexlId": "u1"}, {"email": "other@x.test", "name": "Other", "bytexlId": "u9"}]}
+    monkeypatch.setenv("REVIEW_TEAM_JSON", json.dumps(team))
+    c, who, fake = make()
+    fake.series["s3"] = {"_id": "s3", "title": "Someone Else's Course", "createdBy": {"_id": "u7", "name": "Priya"}, "topicCount": 1, "chapterCount": 1,
+                         "contentSections": [{"_id": "z", "title": "Arrays", "contentPages": [{"_id": "p9", "title": "Array basics"}]}]}
+    fake.pages["p9"] = "# Arrays"
+    # no search needed: what I created and nobody uses yet is already in my Open list (s2 is on a course page)
+    assert [r["id"] for r in c.get("/studio/api/reading/mine").json()["rows"]] == ["s1"]
+    who["u"] = USERS["other"]
+    assert c.get("/studio/api/reading/mine").json()["rows"] == []
+    # taking over someone else's course puts it in my Open list, and releasing takes it out again
+    assert c.post("/studio/api/reading/s3/claim").status_code == 200
+    assert [r["id"] for r in c.get("/studio/api/reading/mine").json()["rows"]] == ["s3"]
+    who["u"] = USERS["lead"]
+    assert [r["id"] for r in c.get("/studio/api/reading/mine").json()["rows"]] == ["s1"]
+    assert {r["id"]: r["mine"] for r in c.get("/studio/api/reading/open").json()["rows"]} == {"s1": True, "s3": False}
+    assert c.delete("/studio/api/reading/s3/claim").status_code == 404                  # not mine to release
+    who["u"] = USERS["other"]
+    assert c.delete("/studio/api/reading/s3/claim").status_code == 200
+    assert c.get("/studio/api/reading/mine").json()["rows"] == []
+    # once I send it for review it leaves Open and sits in the board's review columns
+    who["u"] = USERS["lead"]
+    assert c.post("/studio/api/reading/s1/review").status_code == 201
+    assert c.get("/studio/api/reading/mine").json()["rows"] == []
+    who["u"] = USERS["boss"]
+    assert c.get("/studio/api/reading/mine").json()["rows"] == []
+    assert c.post("/studio/api/reading/s3/claim").status_code == 403
