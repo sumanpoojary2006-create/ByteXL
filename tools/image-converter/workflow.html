@@ -1033,15 +1033,19 @@ function prRender(){
  if(prSel==='_overall')view='<h3 style="margin-top:0">'+esc(r.title)+'</h3><p>'+(r.kind==='course'?pl(sum.readings,'reading')+' · '+pl(sum.questions,'question')+' · '+pl(sum.tests,'test'):pl(sum.questions,'question')+' · '+sum.mcq+' MCQ · '+sum.coding+' coding')+'</p><h4>Activity</h4>'+prTimeline(r,items);
  else if(it){view='<h3 style="margin-top:0">'+esc(it.title)+'</h3>';
   if(it.type==='reading'&&r.kind==='course'&&r.status!=='Published'&&prVer===r.version){
-   const grp=items.filter(x=>x.type==='reading'&&x.group===it.group),pend=grp.filter(x=>x.approved&&!x.pushed),todo=grp.filter(x=>!x.pushed);
-   let a='';
-   if(r.source==='platform')a+='<button class="ghost" id="prEdit">Edit this lesson</button>';
-   else if(mgr){a+='<button class="ghost" id="prEdit">Edit this lesson</button>';
-    const unappr=grp.filter(x=>!x.approved&&!x.pushed);
-    if(!it.approved&&!it.pushed)a+='<button class="ok" id="lsA1">Approve this lesson</button>';
-    if(unappr.length>1)a+='<button class="ok" id="lsAG">Approve this chapter ('+unappr.length+')</button>';window.lsApr={one:it,all:unappr}}
-   else{a+='<button class="ghost" id="prEdit">Edit this lesson</button>';if(it.approved&&!it.pushed)a+='<button class="ok" id="lsOne">Push this lesson</button>';
-    if(pend.length>1)a+='<button class="ok" id="lsGrp">Push approved lessons in this chapter ('+pend.length+')</button>'}
+   const plat=r.source==='platform',chg=x=>!plat||x.digest!==(r.baseline||{})[x.path];   /* on a copy of the platform only lessons that differ from it need uploading */
+   const grp=items.filter(x=>x.type==='reading'&&x.group===it.group),unit=items.filter(x=>x.type==='reading'&&(x.unit||'')===(it.unit||'')),pend=grp.filter(x=>x.approved&&!x.pushed&&chg(x)),pendU=unit.filter(x=>x.approved&&!x.pushed&&chg(x)),todo=grp.filter(x=>!x.pushed);
+   let a='<button class="ghost" id="prEdit">Edit this lesson</button>';
+   if(mgr){
+    const unappr=grp.filter(x=>!x.approved&&!x.pushed),unapprU=unit.filter(x=>!x.approved&&!x.pushed);
+    if(!it.approved&&!it.pushed)a+='<button class="ok" id="lsA1">Approve this topic</button>';
+    if(unappr.length>1)a+='<button class="ok" id="lsAG">Approve this chapter ('+unappr.length+')</button>';
+    if(it.unit&&unit.length>grp.length&&unapprU.length>unappr.length)a+='<button class="ok" id="lsAU">Approve '+esc(it.unit)+' ('+unapprU.length+')</button>';
+    window.lsApr={one:it,all:unappr,unit:unapprU}}
+   else{if(it.approved&&!it.pushed&&chg(it))a+='<button class="ok" id="lsOne">Push this topic</button>';
+    if(pend.length>1)a+='<button class="ok" id="lsGrp">Push approved topics in this chapter ('+pend.length+')</button>';
+    if(it.unit&&pendU.length>pend.length)a+='<button class="ok" id="lsUn">Push approved topics in '+esc(it.unit)+' ('+pendU.length+')</button>';
+    window.lsUnit=pendU}
    const st=it.pushed?'<span class="chip2 c-pub">On the platform</span>':it.approved?'<span class="chip2 c-ok">Approved</span>':'';
    view='<div class="pedit" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">'+st+a+'</div>'+view;
    window.lsCtx={one:it,pend,todo}}
@@ -1084,7 +1088,7 @@ function prRender(){
   if(!changed.length){if(!confirm('No lesson differs from the platform, so nothing needs uploading. Mark this as published?'))return;try{await post('/studio/api/packages/'+prCur+'/published');await after()}catch(x){fail(x)}return}
   if(!confirm(changed.length+' lesson'+(changed.length!==1?'s differ':' differs')+' from the platform. Upload '+(changed.length!==1?'them':'it')+' into the series?'))return;prPush(changed,null,true)};
  if(el('prEdit'))el('prEdit').onclick=()=>prEdit(prSel,it.title);
- const lsRun=(list,label)=>{const dlg=el('prUp'),box=el('prUpB');el('prUpT').textContent='Push '+label;
+ const lsRun=(list,label)=>{if(r.source==='platform'){if(confirm('Upload '+label+' into the series on the platform?'))prPush(list.map(x=>x.path),null,true);return}const dlg=el('prUp'),box=el('prUpB');el('prUpT').textContent='Push '+label;
   box.innerHTML='<div class="pu-file"><b>'+esc(r.title)+'</b></div><div id="tgBox"></div><label class="sw" style="margin-top:10px"><input type="checkbox" id="lpEd"'+(localStorage.getItem('studioEditors')!=='off'?' checked':'')+'><i></i><span>Convert code to OneCompiler editors</span></label><div class="pu-act" style="gap:8px"><button class="ghost" id="lpX">Cancel</button><button class="ok" id="lpGo">Push</button></div>';if(!dlg.open)dlg.showModal();dlg.oncancel=e=>{e.preventDefault();dlg.close()};
   el('lpX').onclick=()=>dlg.close();el('lpGo').onclick=()=>{if(!tgState.ready){el('tgBox').insertAdjacentHTML('afterend','<div class="err-box" id="tgE">Choose which series this goes into, or create a new one, before pushing.</div>');setTimeout(()=>{const e=el('tgE');if(e)e.remove()},4000);return}localStorage.setItem('studioEditors',el('lpEd').checked?'on':'off');prPush(list.map(x=>x.path),null,el('lpEd').checked)};prTarget(el('tgBox'))};
  const lsOk=async list=>{try{await post('/studio/api/packages/'+prCur+'/lessons/approve',{paths:list.map(x=>x.path)});await after()}catch(x){fail(x)}};
@@ -1092,6 +1096,8 @@ function prRender(){
  if(el('lsGrp'))el('lsGrp').onclick=()=>lsRun(lsCtx.pend,lsCtx.pend.length+' lessons');
  if(el('lsA1'))el('lsA1').onclick=()=>lsOk([it]);
  if(el('lsAG'))el('lsAG').onclick=()=>lsOk(lsApr.all);
+ if(el('lsAU'))el('lsAU').onclick=()=>lsOk(lsApr.unit);
+ if(el('lsUn'))el('lsUn').onclick=()=>lsRun(lsUnit,lsUnit.length+' topics of this unit');
  if(el('prDel'))el('prDel').onclick=async()=>{if(!confirm('Delete "'+r.title+'" with all its versions and comments? This cannot be undone.'+(r.status==='Published'?' What was already pushed to the platform stays there.':'')))return;try{const h=await auth(),res=await fetch(base+'/studio/api/packages/'+prCur,{method:'DELETE',headers:h});if(!res.ok){const d=await res.json().catch(()=>({}));throw Error(d.detail||'Could not delete')}prClose()}catch(x){fail(x)}};
  prLoadAssets(el('prView'));
  if(it&&it.type==='reading'&&(it.editors||[]).some(e=>e.pending)&&!it._mk){it._mk=true;

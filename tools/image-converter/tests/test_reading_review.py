@@ -154,3 +154,40 @@ def test_my_open_list_fills_itself_and_a_lead_can_take_over_someone_elses_course
     who["u"] = USERS["boss"]
     assert c.get("/studio/api/reading/mine").json()["rows"] == []
     assert c.post("/studio/api/reading/s3/claim").status_code == 403
+
+
+def test_manager_approves_a_topic_a_chapter_or_a_unit_and_the_lead_uploads_only_what_changed(monkeypatch):
+    c, who, fake = make()
+    fake.series["s1"]["contentSections"] = [
+        {"_id": "a", "title": "1.1 - Intro", "contentPages": [{"_id": "p1", "title": "If statements"}, {"_id": "p2", "title": "Loops"}]},
+        {"_id": "b", "title": "1.2 - Functions", "contentPages": [{"_id": "p3", "title": "Defining"}]},
+        {"_id": "c", "title": "2.1 - Files", "contentPages": [{"_id": "p4", "title": "Reading files"}]}]
+    fake.pages.update(p3="# Defining", p4="# Files")
+    pid = c.post("/studio/api/reading/s1/review").json()["id"]
+    base = f"/studio/api/packages/{pid}"
+    who["u"] = USERS["boss"]
+    items = {i["title"]: i for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading"}
+    assert {t: i["unit"] for t, i in items.items()} == {"If statements": "Unit 1", "Loops": "Unit 1", "Defining": "Unit 1", "Reading files": "Unit 2"}
+    # the manager rewrites one topic, then approves in three different sizes
+    assert c.post(f"{base}/reading", json={"key": items["Loops"]["key"], "markdown": "# Loops\nrewritten", "note": ""}).status_code == 200
+    who["u"] = USERS["boss"]
+    items = {i["title"]: i for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading"}
+    assert c.post(f"{base}/lessons/approve", json={"paths": [items["Reading files"]["path"]]}).status_code == 200                 # one topic
+    chapter = [items["If statements"]["path"], items["Loops"]["path"]]
+    assert c.post(f"{base}/lessons/approve", json={"paths": chapter}).status_code == 200                                             # a chapter
+    assert c.post(f"{base}/lessons/approve", json={"paths": [i["path"] for i in items.values() if i["unit"] == "Unit 1"]}).status_code == 200   # a unit
+    got = {i["title"]: i["approved"] for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading"}
+    assert all(got.values())
+    # the lead uploads: only the rewritten topic differs from the platform, and uploading it publishes the review
+    calls = []
+
+    async def fake_run(api, raw, rid, progress, selected, owner, **kw):
+        calls.append(kw.get("only"))
+    monkeypatch.setattr(course_package, "run", fake_run)
+    who["u"] = USERS["lead"]
+    d = c.get(base).json()
+    changed = [p for p, dg in {i["path"]: i["digest"] for i in c.get(f"{base}/items").json()["items"] if i["type"] == "reading"}.items() if d["baseline"].get(p) != dg]
+    assert changed == [items["Loops"]["path"]]
+    ev = [json.loads(x) for x in c.post(f"{base}/lessons/push", json={"paths": changed}).text.splitlines()]
+    assert ev[-1]["kind"] == "success" and calls == [set(changed)]
+    assert c.get(base).json()["status"] == "Published"

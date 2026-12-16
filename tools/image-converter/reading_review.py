@@ -198,11 +198,13 @@ def snapshot(m, series_id):
     order = {}
     for (section, page), text in zip(pages, texts):
         sec = section.get("title") or "Lessons"
+        unit_no = re.match(r"\s*(\d+)\s*[.\-:–]", sec)
+        unit = f"Unit {unit_no.group(1)}" if unit_no else sec   # the platform numbers sections 1.1, 1.2, 2.1 …: the first number is the unit
         number = order.setdefault(sec, len(order) + 1)
         folder = f"reading/{number:02d} - {safe(sec)}"
         path = f"{folder}/{sum(1 for p in files if p.startswith(folder)) + 1:02d} - {safe(page['title'])}.md"
         files[path] = text
-        book["Course outline"].append([sec, sec, sec, page["title"], path, None])
+        book["Course outline"].append([unit, sec, sec, page["title"], path, None])
     book.save(out)
     wrapped = io.BytesIO()
     with zipfile.ZipFile(wrapped, "w", zipfile.ZIP_DEFLATED) as z:

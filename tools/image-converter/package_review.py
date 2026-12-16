@@ -741,9 +741,12 @@ def start_push(r, user, paths=None, parts=None, available=None, editors=True):
                         r.setdefault("lessons", {}).setdefault(path, {})["pushedHash"] = digests.get(path)
                     r["updated"] = now()
                     history(r, user, "Pushed lessons to ByteXL", f"{len(paths)} lesson{'s' if len(paths) != 1 else ''}: " + ", ".join(PurePosixPath(x).stem for x in paths[:4]) + (" …" if len(paths) > 4 else ""))
-                    if r.get("source") == "platform" and r["status"] == APPROVED and number == r.get("approvedVersion"):
-                        r["status"] = PUBLISHED
-                        history(r, user, "Published to ByteXL", f"Version {number}, the changed lessons are back in the series")
+                    if r.get("source") == "platform" and r["status"] != PUBLISHED:
+                        # every lesson that differs from the platform copy is now on the platform: nothing is left to upload
+                        left = [p for p, d in _lesson_digests(r).items() if r.get("baseline", {}).get(p) != d and r.get("lessons", {}).get(p, {}).get("pushedHash") != d]
+                        if not left:
+                            r["status"] = PUBLISHED
+                            history(r, user, "Published to ByteXL", "Every changed lesson is back in the series")
                     save(r, f"{r['title']}: {len(paths)} lessons pushed")
                 review_notify.notify("lessons", r, user)
                 events.put(dict(kind="success", completed=completed, report=report, summary=m.summarize(report)))
