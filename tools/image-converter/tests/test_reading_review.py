@@ -66,13 +66,12 @@ def make():
 def test_open_means_no_course_page_uses_it_and_the_cycle_ends_in_a_partial_upload(monkeypatch):
     c, who, fake = make()
     rows = c.get("/studio/api/reading/open").json()["rows"]
-    assert [r["id"] for r in rows] == ["s1"] and rows[0]["status"] == "Open"          # s2 is linked from a course page: published
+    assert [r["id"] for r in rows] == ["s1", "s2"] and rows[0]["status"] == "Open" and rows[1]["inCourse"]   # s2 is on a course page: listed, and marked
     sent = c.post("/studio/api/reading/s1/review")
     assert sent.status_code == 201 and sent.json()["status"] == "Under Review"
     pid = sent.json()["id"]
     assert c.post("/studio/api/reading/s1/review").status_code == 409                   # already with the manager
-    assert c.get("/studio/api/reading/open").json()["rows"][0]["status"] == "Under Review"
-    assert c.post("/studio/api/reading/s2/review").status_code == 409                   # already published
+    assert {r["id"]: r["status"] for r in c.get("/studio/api/reading/open").json()["rows"]}["s1"] == "Under Review"
     who["u"] = USERS["boss"]
     assert c.post("/studio/api/reading/s1/review").status_code == 403
     items = [i for i in c.get(f"/studio/api/packages/{pid}/items").json()["items"] if i["type"] == "reading"]
@@ -103,7 +102,8 @@ def test_open_means_no_course_page_uses_it_and_the_cycle_ends_in_a_partial_uploa
     ev = [json.loads(x) for x in c.post(f"/studio/api/packages/{pid}/lessons/push", json={"paths": list(now)[:1]}).text.splitlines()]
     assert ev[-1]["kind"] == "success" and calls == [("s1", ["reading"], {list(now)[0]})]
     assert c.get(f"/studio/api/packages/{pid}").json()["status"] == "Published"
-    assert c.get("/studio/api/reading/open").json()["rows"] == []                       # uploaded after review: published, no longer open
+    again = {r["id"]: r for r in c.get("/studio/api/reading/open").json()["rows"]}
+    assert again["s1"]["status"] == "Open" and again["s1"]["reviewed"]                  # uploaded after review: can be reviewed again later
 
 
 def test_edits_made_in_the_review_are_not_lost_by_sending_again():
@@ -133,15 +133,16 @@ def test_my_open_list_fills_itself_and_a_lead_can_take_over_someone_elses_course
                          "contentSections": [{"_id": "z", "title": "Arrays", "contentPages": [{"_id": "p9", "title": "Array basics"}]}]}
     fake.pages["p9"] = "# Arrays"
     # no search needed: what I created and nobody uses yet is already in my Open list (s2 is on a course page)
-    assert [r["id"] for r in c.get("/studio/api/reading/mine").json()["rows"]] == ["s1"]
+    mine = c.get("/studio/api/reading/mine").json()["rows"]
+    assert [r["id"] for r in mine] == ["s1", "s2"] and [r["inCourse"] for r in mine] == [False, True]   # everything under my name, course-page ones marked
     who["u"] = USERS["other"]
     assert c.get("/studio/api/reading/mine").json()["rows"] == []
     # taking over someone else's course puts it in my Open list, and releasing takes it out again
     assert c.post("/studio/api/reading/s3/claim").status_code == 200
     assert [r["id"] for r in c.get("/studio/api/reading/mine").json()["rows"]] == ["s3"]
     who["u"] = USERS["lead"]
-    assert [r["id"] for r in c.get("/studio/api/reading/mine").json()["rows"]] == ["s1"]
-    assert {r["id"]: r["mine"] for r in c.get("/studio/api/reading/open").json()["rows"]} == {"s1": True, "s3": False}
+    assert [r["id"] for r in c.get("/studio/api/reading/mine").json()["rows"]] == ["s1", "s2"]
+    assert {r["id"]: r["mine"] for r in c.get("/studio/api/reading/open").json()["rows"]} == {"s1": True, "s2": True, "s3": False}
     assert c.delete("/studio/api/reading/s3/claim").status_code == 404                  # not mine to release
     who["u"] = USERS["other"]
     assert c.delete("/studio/api/reading/s3/claim").status_code == 200
@@ -149,7 +150,7 @@ def test_my_open_list_fills_itself_and_a_lead_can_take_over_someone_elses_course
     # once I send it for review it leaves Open and sits in the board's review columns
     who["u"] = USERS["lead"]
     assert c.post("/studio/api/reading/s1/review").status_code == 201
-    assert c.get("/studio/api/reading/mine").json()["rows"] == []
+    assert [r["id"] for r in c.get("/studio/api/reading/mine").json()["rows"]] == ["s2"]
     who["u"] = USERS["boss"]
     assert c.get("/studio/api/reading/mine").json()["rows"] == []
     assert c.post("/studio/api/reading/s3/claim").status_code == 403

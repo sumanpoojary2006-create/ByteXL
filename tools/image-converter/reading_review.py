@@ -89,32 +89,32 @@ def made_by(x, uid):
     return (c.get("_id") if isinstance(c, dict) else c) == uid or any((a or {}).get("_id") == uid for a in x.get("authors") or [] if isinstance(a, dict))
 
 
-def series_row(x, r=None, claimed=False):
-    return dict(id=x["_id"], title=x.get("title") or "", owner=creator_name(x), lessons=x.get("topicCount") or 0, chapters=x.get("chapterCount") or 0,
+def series_row(x, r=None, claimed=False, in_course=False, reviewed=False):
+    return dict(inCourse=in_course, reviewed=reviewed, id=x["_id"], title=x.get("title") or "", owner=creator_name(x), lessons=x.get("topicCount") or 0, chapters=x.get("chapterCount") or 0,
                 updated=x.get("lastUpdatedAt") or "", status=r["status"] if r else "Open", reviewId=r["id"] if r else "",
                 sentBy=r["ownerName"] if r else "", claimed=claimed)
 
 
 @router.get("/mine")
 def my_open_series(user=Depends(studio.who)):
-    """The lead's own Open list: series they created, plus ones they took over, that no course page uses and that are not in review yet."""
+    """The lead's own Open list: every series they created or took over that is not in a review right now. Ones a course page already uses are marked."""
     if pr.is_manager(user):
         return dict(rows=[])
     m = platform()
-    used = used_series(m) | published_through_review()
+    used, done = used_series(m), published_through_review()
     uid, taken = bytexl_id(user), claims()
     rows = []
     for x in series_list(m):
         sid = x["_id"]
-        if sid in used or review_of(sid):
+        if review_of(sid):
             continue
         claim = taken.get(sid)
         if claim:
             if claim["email"] == user["email"]:
-                rows.append(series_row(x, claimed=True))
+                rows.append(series_row(x, claimed=True, in_course=sid in used, reviewed=sid in done))
         elif made_by(x, uid):
-            rows.append(series_row(x))
-    rows.sort(key=lambda r: r["title"].casefold())
+            rows.append(series_row(x, in_course=sid in used, reviewed=sid in done))
+    rows.sort(key=lambda r: (r["inCourse"], r["title"].casefold()))   # ones no course page uses yet come first
     return dict(rows=rows)
 
 
@@ -127,8 +127,6 @@ def take_over(series_id: str, user=Depends(studio.who)):
     series = next((x for x in series_list(m) if x["_id"] == series_id), None)
     if not series:
         raise HTTPException(404, "That series is not on the platform.")
-    if series_id in used_series(m) | published_through_review():
-        raise HTTPException(409, "This series is already published.")
     r = review_of(series_id)
     if r and r["ownerEmail"] != user["email"]:
         raise HTTPException(409, f"{r['ownerName']} already has this series in review.")
@@ -152,22 +150,20 @@ def creator_name(x):
 
 @router.get("/open")
 def open_series(q: str = "", user=Depends(studio.who)):
-    """Reading series on the platform that no course page uses: open, or already in a review."""
+    """Every reading series on the platform, the lead's own first, with whether it is in a review or a course page."""
     m = platform()
-    used = used_series(m) | published_through_review()
+    used, done = used_series(m), published_through_review()
     words = re.findall(r"[a-z0-9]+", q.lower())
     uid, taken = bytexl_id(user), claims()
     rows = []
     for x in series_list(m):
-        if x["_id"] in used:
-            continue
         title = x.get("title") or ""
         if words and not all(w in title.lower() or w in creator_name(x).lower() for w in words):
             continue
         r = review_of(x["_id"])
         claim = taken.get(x["_id"])
-        rows.append(dict(series_row(x, r), mine=(claim["email"] == user["email"]) if claim else made_by(x, uid)))
-    rows.sort(key=lambda r: (r["status"] != "Open", r["title"].casefold()))
+        rows.append(dict(series_row(x, r, in_course=x["_id"] in used, reviewed=x["_id"] in done), mine=(claim["email"] == user["email"]) if claim else made_by(x, uid)))
+    rows.sort(key=lambda r: (not r["mine"], r["status"] != "Open", r["inCourse"], r["title"].casefold()))
     return dict(total=len(rows), rows=rows[:60])
 
 
@@ -226,8 +222,6 @@ def send_for_review(series_id: str, user=Depends(studio.who)):
     if pr.is_manager(user):
         raise HTTPException(403, "Only content leads send reading material for review.")
     m = platform()
-    if series_id in used_series(m) | published_through_review():
-        raise HTTPException(409, "This series is already published: a course page uses it, or its review was uploaded.")
     with _lock:
         r = review_of(series_id)
         if r and r["ownerEmail"] != user["email"]:
