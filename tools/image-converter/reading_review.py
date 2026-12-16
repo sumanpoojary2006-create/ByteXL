@@ -180,7 +180,7 @@ def snapshot(m, series_id):
     pages = [(s, p) for s in content.get("contentSections") or [] for p in s.get("contentPages") or [] if (p.get("title") or "").strip()]
     if not pages:
         raise HTTPException(409, "This series has no lessons yet, so there is nothing to review.")
-    texts = course_package.pmap(lambda sp: (m.fetch_content_page(sp[1]["_id"]).get("markdown") or ""), pages)
+    texts = course_package.pmap(lambda sp: (m.fetch_content_page(sp[1]["_id"]).get("markdown") or ""), pages, workers=24)   # the page reads are waiting on the platform, so many at once
     with zipfile.ZipFile(Path(__file__).parent / "packages" / "full.zip") as z:
         book = load_workbook(io.BytesIO(z.read("course.xlsx")))
     for row in book["Setup"].iter_rows(min_row=2):

@@ -423,6 +423,8 @@ dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
  #prHome .pcol{min-height:0;overflow-y:auto;overscroll-behavior:contain}
  #prHome .pcol h4{position:sticky;top:-10px;z-index:1;background:#f4f8fb;padding:10px 4px 6px;margin:-10px -4px 4px}
 }
+.pfind{width:100%;box-sizing:border-box;height:36px;border:1px solid #cfe0ec;border-radius:12px;padding:0 12px;margin:2px 0 8px;font:13px -apple-system,sans-serif;background:#fff;outline:none}.pfind:focus{border-color:#159bd6;box-shadow:0 0 0 3px #159bd622}
+.pcol.open{overflow:hidden!important}.pol{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>
@@ -889,7 +891,7 @@ function qbStepperDone(r){return '<div class="qsteps">'+QSTEPS.map(s=>'<div clas
 /* ---------- reviews ---------- */
 const PRCOL=[['Open','#9aa9b5'],['Under Review','#f0a93b'],['Changes Requested','#d9573b'],['Approved','#2bb583'],['Published','#5b6fd6']];
 const PRST={'Open':'c-kind','Under Review':'c-await','Changes Requested':'c-chg','Approved':'c-ok','Published':'c-pub'};
-let prSec='',prExp={},prRows=[],prCur=null,prData=null,prItems=null,prSel='',prVer=0,pubPkg=null,prMode=localStorage.getItem('prMode')||'board',prLoaded=false,prWho='',prMeOnly=false,prMine=[];
+let prSec='',prExp={},prRows=[],prCur=null,prData=null,prItems=null,prSel='',prVer=0,pubPkg=null,prMode=localStorage.getItem('prMode')||'board',prLoaded=false,prWho='',prMeOnly=false,prMine=[],prFind='';
 const isMgr=()=>user&&user.role==='reviewer',myRole=()=>isMgr()?'manager':'lead';
 const pl=(n,w)=>n+' '+w+(n===1?'':'s');
 const ini=n=>String(n||'?').split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
@@ -912,6 +914,8 @@ function mdHtml(src,editors){
   let h='<pre><code>'+esc(c)+'</code></pre>';
   if(editors&&/^(python|java|javascript|cpp|c|sql)$/.test(l)){const e=editors[runIdx++];if(e&&e.url&&e.code===c.trim().slice(0,40)&&/^https:\/\//.test(e.url))h='<div class="runcode"><div class="rc-h">Runs here on OneCompiler</div><iframe src="'+esc(e.url)+'" title="Code editor" loading="lazy" allow="clipboard-read; clipboard-write; fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"></iframe></div>'}
   blocks.push(h);return '\u0000'+(blocks.length-1)+'\u0000'});
+ /* comments (image prompts, notes to the author) are not part of the lesson a learner sees */
+ t=t.replace(/<!--[\s\S]*?-->/g,'');
  t=esc(t);
  t=t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,(m,a,u)=>u.startsWith('asset:')?'<img alt="'+a+'" data-asset="'+u.slice(6)+'">':/^https?:/.test(u)?'<img alt="'+a+'" src="'+u+'">':'');
  t=t.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/(^|\W)\*([^*\n]+)\*/g,'$1<i>$2</i>');
@@ -954,6 +958,13 @@ function prWhoFill(){
  sel.innerHTML='<option value="">All content leads ('+prRows.length+')</option>'+[...m].sort((a,b)=>a[1].n.localeCompare(b[1].n)).map(([e,o])=>'<option value="'+esc(e)+'">'+esc(o.n)+' ('+o.c+')</option>').join('');
  sel.value=prWho;
 }
+function prWire(root){
+ root.querySelectorAll('[data-send]').forEach(b=>b.onclick=async e=>{e.stopPropagation();b.disabled=true;b.textContent='Copying the lessons…';try{const r=await post('/studio/api/reading/'+b.dataset.send+'/review');prCur=null;await prRefresh();await prOpen(r.id)}catch(x){b.disabled=false;b.textContent='Send for review';alert(x.message)}});
+ root.querySelectorAll('[data-rel]').forEach(b=>b.onclick=async e=>{e.stopPropagation();try{const h=await auth(),res=await fetch(base+'/studio/api/reading/'+b.dataset.rel+'/claim',{method:'DELETE',headers:h});if(!res.ok)throw Error('Could not release it');await prRefresh()}catch(x){alert(x.message)}});
+  root.querySelectorAll('[data-id]').forEach(n=>n.onclick=()=>prOpen(n.dataset.id))
+}
+function prOpenCards(){const q=prFind.toLowerCase().split(/\s+/).filter(Boolean);
+ return prMine.filter(s=>q.every(w=>s.title.toLowerCase().includes(w))).map(s=>'<div class="pcard" data-series="'+esc(s.id)+'"><b>'+esc(s.title)+'</b><div class="pmeta"><span class="chip2 c-kind">On the platform · '+s.lessons+' lessons</span>'+(s.inCourse?'<span class="chip2 c-ok">In a course page</span>':'')+(s.reviewed?'<span class="chip2 c-pub">Reviewed before</span>':'')+'</div><div class="pmeta"><button class="ok" data-send="'+esc(s.id)+'">Send for review</button>'+(s.claimed?'<button class="ghost" data-rel="'+esc(s.id)+'">Release</button>':'')+'</div></div>').join('')||(prFind?'<div class="pempty">No course matches</div>':'')}
 function prHome(){
  el('prMain').hidden=true;el('prHome').hidden=false;el('prv').classList.remove('detail');
  prWhoFill();
@@ -963,11 +974,14 @@ function prHome(){
   el('prHome').innerHTML='<table class="ptable"><tr><th>Name</th><th>Status</th><th>Waiting on</th><th>Owner</th><th>Due</th><th>Version</th></tr>'+rows.map(r=>'<tr class="row2" data-id="'+r.id+'"><td><b>'+esc(r.title)+'</b> <span class="chip2 c-kind">'+(r.kind==='course'?'Course':'Questions')+'</span></td><td><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span></td><td>'+waitChip(r)+'</td><td>'+esc(r.owner)+'</td><td>'+(dueChip(r)||'—')+'</td><td>v'+r.version+(r.openComments?' · '+r.openComments+' open':'')+'</td></tr>').join('')+'</table>';
  }else{
   const cols=PRCOL.filter(c=>!(isMgr()&&c[0]==='Open'));
-  el('prHome').innerHTML='<div class="pboard">'+cols.map(([name,color])=>{const list=rows.filter(r=>r.status===name);return '<div class="pcol" style="--c:'+color+'"><h4>'+name+' <i>'+(list.length+(name==='Open'&&!prMeOnly&&!prWho?prMine.length:0))+'</i></h4>'+(list.length||(name==='Open'&&prMine.length&&!prMeOnly&&!prWho)?'':'<div class="pempty">Empty</div>')+(name==='Open'&&!prMeOnly&&!prWho?prMine.map(s=>'<div class="pcard" data-series="'+esc(s.id)+'"><b>'+esc(s.title)+'</b><div class="pmeta"><span class="chip2 c-kind">On the platform · '+s.lessons+' lessons</span>'+(s.inCourse?'<span class="chip2 c-ok">In a course page</span>':'')+(s.reviewed?'<span class="chip2 c-pub">Reviewed before</span>':'')+'</div><div class="pmeta"><button class="ok" data-send="'+esc(s.id)+'">Send for review</button>'+(s.claimed?'<button class="ghost" data-rel="'+esc(s.id)+'">Release</button>':'')+'</div></div>').join(''):'')+list.map(r=>'<div class="pcard" data-id="'+r.id+'"><b>'+esc(r.title)+'</b><div class="pmeta"><span class="chip2 c-kind">'+(r.kind==='course'?'Course':'Questions')+' · v'+r.version+'</span>'+dueChip(r)+'</div><div class="pmeta"><span class="pav" title="'+esc(r.owner)+'">'+ini(r.owner)+'</span><span class="pown">'+esc(r.owner)+'</span>'+waitChip(r)+(r.openComments?'<span>💬 '+r.openComments+'</span>':'')+'</div></div>').join('')+'</div>'}).join('')+'</div>';
+  const pk=r=>'<div class="pcard" data-id="'+r.id+'"><b>'+esc(r.title)+'</b><div class="pmeta"><span class="chip2 c-kind">'+(r.kind==='course'?'Course':'Questions')+' · v'+r.version+'</span>'+dueChip(r)+'</div><div class="pmeta"><span class="pav" title="'+esc(r.owner)+'">'+ini(r.owner)+'</span><span class="pown">'+esc(r.owner)+'</span>'+waitChip(r)+(r.openComments?'<span>💬 '+r.openComments+'</span>':'')+'</div></div>';
+  el('prHome').innerHTML='<div class="pboard">'+cols.map(([name,color])=>{const list=rows.filter(r=>r.status===name),mine=name==='Open'&&!prMeOnly&&!prWho;
+   if(mine)return '<div class="pcol open" style="--c:'+color+'"><h4>Open <i>'+(list.length+prMine.length)+'</i></h4><input id="prFind" class="pfind" placeholder="Search your courses" autocomplete="off" value="'+esc(prFind)+'"><div class="pol" id="prOpenList">'+prOpenCards()+list.map(pk).join('')+'</div></div>';
+   return '<div class="pcol" style="--c:'+color+'"><h4>'+name+' <i>'+list.length+'</i></h4>'+(list.length?'':'<div class="pempty">Empty</div>')+list.map(pk).join('')+'</div>'}).join('')+'</div>';
+  const f=el('prFind');if(f)f.oninput=()=>{prFind=f.value;const box=el('prOpenList');box.innerHTML=prOpenCards()+rows.filter(r=>r.status==='Open').map(pk).join('');prWire(box)};
  }
  el('prHome').querySelectorAll('[data-id]').forEach(n=>n.onclick=()=>prOpen(n.dataset.id));
- el('prHome').querySelectorAll('[data-send]').forEach(b=>b.onclick=async e=>{e.stopPropagation();b.disabled=true;b.textContent='Copying the lessons…';try{const r=await post('/studio/api/reading/'+b.dataset.send+'/review');prCur=null;await prRefresh();await prOpen(r.id)}catch(x){b.disabled=false;b.textContent='Send for review';alert(x.message)}});
- el('prHome').querySelectorAll('[data-rel]').forEach(b=>b.onclick=async e=>{e.stopPropagation();try{const h=await auth(),res=await fetch(base+'/studio/api/reading/'+b.dataset.rel+'/claim',{method:'DELETE',headers:h});if(!res.ok)throw Error('Could not release it');await prRefresh()}catch(x){alert(x.message)}});
+ prWire(el('prHome'));
 }
 async function prOpen(id){prExp={};prCur=id;prSel='';prVer=0;prItems=null;
  el('prHome').hidden=true;el('prMain').hidden=false;el('prv').classList.add('detail');
@@ -1004,7 +1018,7 @@ function prRender(){
   nav+='<button class="tn top" data-t="course"><b class="ar">'+(cOpen?'▾':'▸')+'</b><span>'+esc(prItems.summary.title||r.title)+'</span></button>';
   if(cOpen)for(const c of chapters){
    const k='c:'+c.unit+'|'+c.name,open=isOpen(k,c.list.some(i=>i.key===prSel)),n=c.list.reduce((a,i)=>a+count(i.key),0);
-   nav+='<button class="tn ch" data-t="'+esc(k)+'"><b class="ar">'+(open?'▾':'▸')+'</b><span>'+esc(c.num+' - '+c.name.replace(/^\s*\d+(\.\d+)?\s*[-–:.]\s*/,''))+'</span>'+badge(n)+'</button>';
+   nav+='<button class="tn ch" data-t="'+esc(k)+'"><b class="ar">'+(open?'▾':'▸')+'</b><span>'+esc(r.source==='platform'?c.name:c.num+' - '+c.name.replace(/^\s*\d+(\.\d+)?\s*[-–:.]\s*/,''))+'</span>'+badge(n)+'</button>';
    if(open)nav+=c.list.map(i=>'<div class="tl2">'+lnk(i)+'</div>').join('');
   }
  }else if(sec){
