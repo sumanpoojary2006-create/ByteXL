@@ -1,0 +1,124 @@
+import json
+import sys
+import types
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import course_package
+import package_review as pr
+import reading_review as rr
+import review_store
+import studio
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+USERS = {"lead": {"email": "lead@x.test", "name": "Lead", "role": "author"},
+         "other": {"email": "other@x.test", "name": "Other", "role": "author"},
+         "boss": {"email": "boss@x.test", "name": "Boss", "role": "reviewer"}}
+
+
+class Fake:
+    """A platform with two reading series; one is already linked from a course page."""
+    def __init__(self):
+        self.pages = {"p1": "# If\nbody one", "p2": "# Loops\nbody two", "p3": "# Old\nold"}
+        self.series = {
+            "s1": {"_id": "s1", "title": "Python Basics", "createdBy": {"_id": "u1", "name": "Lead"}, "topicCount": 2, "chapterCount": 1,
+                   "contentSections": [{"_id": "a", "title": "Control flow", "contentPages": [{"_id": "p1", "title": "If statements"}, {"_id": "p2", "title": "Loops"}]}]},
+            "s2": {"_id": "s2", "title": "Finished Course", "createdBy": {"_id": "u1", "name": "Lead"}, "topicCount": 1, "chapterCount": 1,
+                   "contentSections": [{"_id": "b", "title": "Old", "contentPages": [{"_id": "p3", "title": "Old lesson"}]}]}}
+        self.courses = [{"_id": "c1", "title": "Finished", "modules": [{"topics": [{"subTopics": [
+            {"topicType": "readingMaterial", "data": "https://app.bytexl.ai/reading/s2/finished-course/p3/old/old-lesson"},
+            {"topicType": "challenge", "data": "t1"}]}]}]}]
+        self.saved = []
+
+    def cached_list(self, key, build):
+        return build()
+
+    def bytexl_get(self, path):
+        return {"items": [{k: v for k, v in s.items() if k != "contentSections"} | {"lastUpdatedAt": "2026-12-01"} for s in self.series.values()]}
+
+    def fetch_content(self, sid):
+        return self.series[sid]
+
+    def fetch_content_page(self, pid):
+        return {"_id": pid, "markdown": self.pages[pid]}
+
+    def courses_cached(self):
+        return self.courses
+
+
+def make():
+    review_store.use(review_store.LocalStore(Path(__import__("tempfile").mkdtemp())))
+    pr._records["data"] = None
+    pr._items_cache.clear()
+    fake = Fake()
+    rr.configure(fake)
+    pr.configure(types.SimpleNamespace(package_uploader=lambda: {"_id": "u"}, summarize=lambda r: {}))
+    app = FastAPI()
+    app.include_router(pr.router)
+    app.include_router(rr.router)
+    who = {"u": USERS["lead"]}
+    app.dependency_overrides[studio.who] = lambda: who["u"]
+    return TestClient(app), who, fake
+
+
+def test_open_means_no_course_page_uses_it_and_the_cycle_ends_in_a_partial_upload(monkeypatch):
+    c, who, fake = make()
+    rows = c.get("/studio/api/reading/open").json()["rows"]
+    assert [r["id"] for r in rows] == ["s1"] and rows[0]["status"] == "Open"          # s2 is linked from a course page: published
+    sent = c.post("/studio/api/reading/s1/review")
+    assert sent.status_code == 201 and sent.json()["status"] == "Under Review"
+    pid = sent.json()["id"]
+    assert c.post("/studio/api/reading/s1/review").status_code == 409                   # already with the manager
+    assert c.get("/studio/api/reading/open").json()["rows"][0]["status"] == "Under Review"
+    assert c.post("/studio/api/reading/s2/review").status_code == 409                   # already published
+    who["u"] = USERS["boss"]
+    assert c.post("/studio/api/reading/s1/review").status_code == 403
+    items = [i for i in c.get(f"/studio/api/packages/{pid}/items").json()["items"] if i["type"] == "reading"]
+    assert [i["title"] for i in items] == ["If statements", "Loops"] and "body one" in items[0]["markdown"]
+    c.post(f"/studio/api/packages/{pid}/comments", json={"text": "Tighten the intro", "item": items[0]["key"]})
+    assert c.post(f"/studio/api/packages/{pid}/decision", json={"action": "request_changes", "text": "see comment"}).json()["status"] == "Changes Requested"
+    # the lead fixes it on the platform and sends it again: the new text is what the manager now reads
+    who["u"] = USERS["lead"]
+    fake.pages["p1"] = "# If\nbody one, tightened"
+    again = c.post("/studio/api/reading/s1/review")
+    assert again.status_code == 201 and again.json()["version"] == 2 and again.json()["status"] == "Under Review"
+    who["u"] = USERS["boss"]
+    items = [i for i in c.get(f"/studio/api/packages/{pid}/items?version=2").json()["items"] if i["type"] == "reading"]
+    assert "tightened" in items[0]["markdown"]
+    for cm in c.get(f"/studio/api/packages/{pid}").json()["comments"]:
+        c.post(f"/studio/api/packages/{pid}/comments/{cm['id']}/done", json={"done": True})
+    assert c.post(f"/studio/api/packages/{pid}/decision", json={"action": "approve"}).json()["status"] == "Approved"
+    # the lead uploads the approved text: only lessons that differ from the platform are written, and it becomes Published
+    calls = []
+
+    async def fake_run(api, raw, rid, progress, selected, owner, **kw):
+        calls.append((rid, selected, kw.get("only")))
+    monkeypatch.setattr(course_package, "run", fake_run)
+    who["u"] = USERS["lead"]
+    d = c.get(f"/studio/api/packages/{pid}").json()
+    now = {i["path"]: i["digest"] for i in c.get(f"/studio/api/packages/{pid}/items").json()["items"] if i["type"] == "reading"}
+    assert d["baseline"] == now                                                          # nothing changed since the copy: nothing to upload
+    ev = [json.loads(x) for x in c.post(f"/studio/api/packages/{pid}/lessons/push", json={"paths": list(now)[:1]}).text.splitlines()]
+    assert ev[-1]["kind"] == "success" and calls == [("s1", ["reading"], {list(now)[0]})]
+    assert c.get(f"/studio/api/packages/{pid}").json()["status"] == "Published"
+    assert c.get("/studio/api/reading/open").json()["rows"] == []                       # uploaded after review: published, no longer open
+
+
+def test_edits_made_in_the_review_are_not_lost_by_sending_again():
+    c, who, fake = make()
+    pid = c.post("/studio/api/reading/s1/review").json()["id"]
+    who["u"] = USERS["boss"]
+    key = next(i for i in c.get(f"/studio/api/packages/{pid}/items").json()["items"] if i["type"] == "reading")["key"]
+    assert c.post(f"/studio/api/packages/{pid}/reading", json={"key": key, "markdown": "# If\nmanager rewrote this", "note": ""}).status_code == 200
+    who["u"] = USERS["lead"]
+    assert c.get(f"/studio/api/packages/{pid}").json()["status"] == "Under Review"
+    assert c.post("/studio/api/reading/s1/review").status_code == 409                   # still with the manager
+    who["u"] = USERS["boss"]
+    c.post(f"/studio/api/packages/{pid}/decision", json={"action": "request_changes", "text": "one more"})
+    who["u"] = USERS["lead"]
+    resend = c.post("/studio/api/reading/s1/review")
+    assert resend.status_code == 409 and "not on the platform" in resend.json()["detail"]
+    who["u"] = USERS["other"]
+    assert c.post("/studio/api/reading/s1/review").status_code == 409                   # someone else's review

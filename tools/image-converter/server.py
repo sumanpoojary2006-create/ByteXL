@@ -42,9 +42,12 @@ import course_add
 app.include_router(course_add.router)
 import course_plan
 app.include_router(course_plan.router)
+import reading_review
+app.include_router(reading_review.router)
 question_bank.configure(sys.modules[__name__])
 package_review.configure(sys.modules[__name__])
 course_add.configure(sys.modules[__name__])
+reading_review.configure(sys.modules[__name__])
 studio.configure(get=lambda path: bytexl_get(path), stream=lambda path: bytexl_stream_items(path))
 
 

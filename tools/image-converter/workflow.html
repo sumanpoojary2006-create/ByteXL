@@ -412,6 +412,10 @@ dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
 .pctl .ghost#prDl{width:38px;height:38px;padding:0;font-size:17px;border-radius:12px}
 .pr .pctl select,.pr .pctl input[type=date]{height:38px;border-radius:12px;padding:0 12px;box-sizing:border-box}
 .pr .pcm form{align-items:stretch}.pr .pcm input{height:40px;border-radius:12px}.pr .pcm .btn{height:40px}
+.plq{width:100%;box-sizing:border-box;height:40px;border:1px solid var(--line,#d8e0e7);border-radius:12px;padding:0 12px;margin-bottom:10px}
+.pll{max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.plr{display:flex;align-items:center;gap:10px;border:1px solid var(--line,#e1e8ee);border-radius:12px;padding:10px 12px}
+.plr>div{flex:1;min-width:0}.plr b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plr small{color:#6b7c8a}
 </style>
 <div id="login"><div class="sign"><div class="logo">byte<span>XL</span></div><h1>Content Studio</h1>
  <div id="devBox" class="dev" hidden><span class="badge-dev">LOCAL TEST SIGN-IN</span><input id="devEmail" type="email" placeholder="work email" autocomplete="email"><button class="go" id="devGo">Sign in</button></div>
@@ -458,7 +462,7 @@ dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
    <div id="acBody"></div>
   </section>
   <section class="card pr" id="prv" hidden aria-label="Reviews">
-   <div class="qbh"><h1 class="t">Reviews</h1><div class="prtools"><div class="seg2" id="prView2"><button id="prBoard" class="on">Board</button><button id="prListBtn">List</button></div><select class="ghost" id="prWho" hidden aria-label="Filter by content lead"></select><button class="ghost" id="prMe">Waiting on me</button><a class="ghost" id="prTpl" href="#">↓ Template ZIP</a><label class="ghost" id="prSend" hidden>+ New package<input id="prFile" type="file" accept=".zip" hidden></label></div></div>
+   <div class="qbh"><h1 class="t">Reviews</h1><div class="prtools"><div class="seg2" id="prView2"><button id="prBoard" class="on">Board</button><button id="prListBtn">List</button></div><select class="ghost" id="prWho" hidden aria-label="Filter by content lead"></select><button class="ghost" id="prMe">Waiting on me</button><a class="ghost" id="prTpl" href="#">↓ Template ZIP</a><button class="ghost" id="prPlat" hidden>From the platform</button><label class="ghost" id="prSend" hidden>+ New package<input id="prFile" type="file" accept=".zip" hidden></label></div></div>
    <div id="prHome"></div><div id="prMain" hidden></div>
   </section>
   <div class="right">
@@ -932,7 +936,7 @@ const assetUrls=new Map();
 async function prRefresh(){
  let stopB=()=>{};if(!prLoaded&&!prCur)stopB=showWait(el('prHome'),'Loading the reviews',[[0,'Asking the server'],[5,'The server is waking up, this can take up to a minute']]);
  try{prRows=await api('/studio/api/packages');prLoaded=true;stopB()}catch(e){stopB();el('prHome').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
- el('prSend').hidden=isMgr();el('prBoard').classList.toggle('on',prMode==='board');el('prListBtn').classList.toggle('on',prMode==='list');el('prMe').classList.toggle('on',prMeOnly);
+ el('prSend').hidden=isMgr();el('prPlat').hidden=isMgr();el('prBoard').classList.toggle('on',prMode==='board');el('prListBtn').classList.toggle('on',prMode==='list');el('prMe').classList.toggle('on',prMeOnly);
  if(prCur)return prDetail(false);
  prHome()
 }
@@ -1008,7 +1012,8 @@ function prRender(){
   if(it.type==='reading'&&r.kind==='course'&&r.status!=='Published'&&prVer===r.version){
    const grp=items.filter(x=>x.type==='reading'&&x.group===it.group),pend=grp.filter(x=>x.approved&&!x.pushed),todo=grp.filter(x=>!x.pushed);
    let a='';
-   if(mgr){a+='<button class="ghost" id="prEdit">Edit this lesson</button>';
+   if(r.source==='platform')a+='<button class="ghost" id="prEdit">Edit this lesson</button>';
+   else if(mgr){a+='<button class="ghost" id="prEdit">Edit this lesson</button>';
     const unappr=grp.filter(x=>!x.approved&&!x.pushed);
     if(!it.approved&&!it.pushed)a+='<button class="ok" id="lsA1">Approve this lesson</button>';
     if(unappr.length>1)a+='<button class="ok" id="lsAG">Approve this chapter ('+unappr.length+')</button>';window.lsApr={one:it,all:unappr}}
@@ -1030,7 +1035,7 @@ function prRender(){
  if(mgr&&r.status==='Under Review')bar='<div class="pbar"><textarea id="prNote" rows="2" placeholder="Note to the content lead"></textarea><button class="warn" id="prChg">Request changes</button>'+upl+'<button class="ok" id="prOk">Accept v'+r.version+'</button></div>';
  else if(mgr&&r.status==='Approved')bar='<div class="pbar">'+upl+'</div>';
  else if(mgr&&r.status==='Changes Requested')bar='<div class="pbar">'+upl+'</div>';
- else if(!mgr&&r.status!=='Published')bar='<div class="pbar">'+((r.status==='Open'||r.status==='Changes Requested')?'<button class="ok" id="prSendNow">'+(r.status==='Open'?'Send for review':'Send back for review')+'</button>':'')+'<label class="ghost">Send new version<input id="prNew" type="file" accept=".zip" hidden></label>'+(r.status==='Approved'?(r.kind==='course'?'<button class="ok" id="prPush">Push v'+r.approvedVersion+' to the platform</button>':'<button class="ok" id="prPub">Publish approved v'+r.approvedVersion+'</button>'):'')+'</div>';
+ else if(!mgr&&r.status!=='Published')bar='<div class="pbar">'+((r.status==='Open'||r.status==='Changes Requested')?'<button class="ok" id="prSendNow">'+(r.status==='Open'?'Send for review':'Send back for review')+'</button>':'')+'<label class="ghost">Send new version<input id="prNew" type="file" accept=".zip" hidden></label>'+((r.status==='Changes Requested'||r.status==='Approved')&&r.source==='platform'?'<button class="ghost" id="prResend">Copy the platform again</button>':'')+(r.status==='Approved'?(r.source==='platform'?'<button class="ok" id="prUpPlat">Upload the updated version to the platform</button>':r.kind==='course'?'<button class="ok" id="prPush">Push v'+r.approvedVersion+' to the platform</button>':'<button class="ok" id="prPub">Publish approved v'+r.approvedVersion+'</button>'):'')+'</div>';
  if(!bar.includes('id="prDel"'))bar=bar?bar.replace(/<\/div>$/,'<button class="danger" id="prDel">Delete</button></div>'):'<div class="pbar"><button class="danger" id="prDel">Delete</button></div>';
  el('prMain').innerHTML='<button class="pback" id="prBk">← Reviews</button><div class="phead"><h2>'+esc(r.title)+'</h2><div class="pctl"><span class="chip2 '+PRST[r.status]+'">'+r.status+'</span>'+waitChip(rw)+'<input type="date" id="prDue" value="'+esc(r.due||'')+'" title="Due date"'+(r.status==='Published'?' disabled':'')+'> <select id="prV">'+r.versions.map(v=>'<option value="'+v.number+'"'+(v.number===prVer?' selected':'')+'>Version '+v.number+'</option>').join('')+'</select><button class="ghost" id="prDl" title="Download this version">↓</button></div></div>'+bar+
   '<div class="pbody"><div class="pnav">'+nav+'</div><div class="pwrap"><div class="pview" id="prView">'+view+'</div><div class="pcm">'+cm+(live?'<form id="prForm"><input id="prText" placeholder="'+(it&&prSel!=='_overall'?'Comment on this '+(it.type==='mcq'||it.type==='coding'?'question':it.type):'Comment on the whole package')+'" maxlength="4000"><button class="btn" id="prAdd">Comment</button></form>':'')+'<div id="prErr"></div></div></div></div>';
@@ -1051,6 +1056,10 @@ function prRender(){
  if(el('prNew'))el('prNew').onchange=()=>{const file=el('prNew').files[0];el('prNew').value='';if(file)prUpload('/studio/api/packages/'+prCur+'/versions',file,async()=>{prVer=0;prItems=null;await prDetail(true)},'Sending the new version')};
  if(el('prPub'))el('prPub').onclick=prPublish;
  if(el('prPush'))el('prPush').onclick=()=>prChoose();
+ if(el('prResend'))el('prResend').onclick=async()=>{try{await post('/studio/api/reading/'+r.readingId+'/review');prVer=0;prItems=null;await prDetail(true)}catch(x){fail(x)}};
+ if(el('prUpPlat'))el('prUpPlat').onclick=async()=>{const base0=r.baseline||{},changed=prItems.items.filter(i=>i.type==='reading'&&i.digest!==base0[i.path]).map(i=>i.path);
+  if(!changed.length){if(!confirm('No lesson differs from the platform, so nothing needs uploading. Mark this as published?'))return;try{await post('/studio/api/packages/'+prCur+'/published');await after()}catch(x){fail(x)}return}
+  if(!confirm(changed.length+' lesson'+(changed.length!==1?'s differ':' differs')+' from the platform. Upload '+(changed.length!==1?'them':'it')+' into the series?'))return;prPush(changed,null,true)};
  if(el('prEdit'))el('prEdit').onclick=()=>prEdit(prSel,it.title);
  const lsRun=(list,label)=>{const dlg=el('prUp'),box=el('prUpB');el('prUpT').textContent='Push '+label;
   box.innerHTML='<div class="pu-file"><b>'+esc(r.title)+'</b></div><div id="tgBox"></div><label class="sw" style="margin-top:10px"><input type="checkbox" id="lpEd"'+(localStorage.getItem('studioEditors')!=='off'?' checked':'')+'><i></i><span>Convert code to OneCompiler editors</span></label><div class="pu-act" style="gap:8px"><button class="ghost" id="lpX">Cancel</button><button class="ok" id="lpGo">Push</button></div>';if(!dlg.open)dlg.showModal();dlg.oncancel=e=>{e.preventDefault();dlg.close()};
@@ -1204,6 +1213,19 @@ async function prPublish(){
  }catch(e){el('prErr').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}
 }
 async function pubDone(){if(!pubPkg)return;const id=pubPkg;pubPkg=null;try{await post('/studio/api/packages/'+id+'/published');prCur=id;prRefresh()}catch(e){}}
+el('prPlat').onclick=()=>prPlatform();
+async function prPlatform(){
+ const dlg=el('prUp'),box=el('prUpB');el('prUpT').textContent='Reading material on the platform';
+ box.innerHTML='<input id="plQ" class="plq" placeholder="Search by series or author" autocomplete="off"><div id="plL" class="pll"><div class="pu-note">Loading the platform…</div></div><div id="plE"></div><div class="pu-act"><button class="ghost" id="plX">Close</button></div>';
+ if(!dlg.open)dlg.showModal();dlg.oncancel=e=>{e.preventDefault();dlg.close()};el('plX').onclick=()=>dlg.close();
+ let timer=null,seq=0;
+ const load=async()=>{const me=++seq;let d;try{d=await api('/studio/api/reading/open?q='+encodeURIComponent(el('plQ').value))}catch(e){el('plL').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
+  if(me!==seq)return;
+  el('plL').innerHTML=d.rows.length?d.rows.map(x=>'<div class="plr"><div><b>'+esc(x.title)+'</b><small>'+esc(x.owner||'')+' · '+x.lessons+' lessons</small></div><span class="chip2 '+(PRST[x.status]||'')+'">'+esc(x.status)+'</span>'+(x.reviewId?'<button class="ghost" data-open="'+x.reviewId+'">Open review</button>':'<button class="ok" data-send="'+esc(x.id)+'">Send for review</button>')+'</div>').join('')+(d.total>d.rows.length?'<div class="pu-note">Showing '+d.rows.length+' of '+d.total+'. Search to narrow it down.</div>':''):'<div class="pu-note">Nothing open'+(el('plQ').value?' matches that':'')+'.</div>';
+  el('plL').querySelectorAll('[data-open]').forEach(b=>b.onclick=async()=>{dlg.close();await prRefresh();prOpen(b.dataset.open)});
+  el('plL').querySelectorAll('[data-send]').forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent='Copying the lessons…';el('plE').innerHTML='';try{const r=await post('/studio/api/reading/'+b.dataset.send+'/review');dlg.close();prCur=null;await prRefresh();await prOpen(r.id)}catch(e){el('plE').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';b.disabled=false;b.textContent='Send for review'}})};
+ el('plQ').oninput=()=>{clearTimeout(timer);timer=setTimeout(load,250)};load()
+}
 el('prFile').onchange=()=>{const file=el('prFile').files[0];el('prFile').value='';if(file)prUpload('/studio/api/packages',file,async r=>{prCur=null;await prRefresh();await prOpen(r.id)})};
 const PR_MAX=50e6,mb=n=>(n/1e6).toFixed(n<1e7?1:0)+' MB';
 function prUpload(path,file,done,title){
