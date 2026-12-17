@@ -730,6 +730,7 @@ function renderCards(){
   if(key==='taxonomy')c.classList.toggle('off',want.questions===false);
   c.append(chipsFor(counts(sub)));box.append(c)}
 }
+function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{renderCards();renderDetails()})}
 function renderDetails(){
  const box=el('groups');box.replaceChildren();
  for(const[key,label]of STAGES){const sub=items.filter(i=>i.stage===key);if(!sub.length)continue;
