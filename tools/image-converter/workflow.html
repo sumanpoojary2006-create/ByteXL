@@ -456,9 +456,9 @@ dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
 .sc .sct{display:flex;align-items:center;gap:8px}.sc .sct b{flex:1}.sc .fol{font-size:11px;opacity:.85}
 .sc .plat{font-size:12px;font-weight:700;opacity:.95;margin:2px 0 4px}
 .sc.off{filter:grayscale(.85) brightness(1.05);opacity:.62}
-.sw{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
-.sw i{position:absolute;inset:0;border-radius:999px;background:#ffffff55;transition:.15s}.sw i:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:.15s}
-.sw input:checked+i{background:#ffffffcc}.sw input:checked+i:after{left:19px;background:#1a8fc2}.sw input:focus-visible+i{outline:2px solid #fff;outline-offset:2px}
+.pk{position:relative;display:inline-block;width:38px;height:22px;flex:none;cursor:pointer}.pk input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
+.pk i{position:absolute;inset:0;border-radius:999px;background:#ffffff55;transition:.15s}.pk i:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:.15s}
+.pk input:checked+i{background:#ffffffcc}.pk input:checked+i:after{left:19px;background:#1a8fc2}.pk input:focus-visible+i{outline:2px solid #fff;outline-offset:2px}
 /* smaller laptop screens: nothing overlaps, the panels scroll instead */
 .sync{overflow:auto}.sync>*{flex-shrink:0}.sync .zone{min-height:300px;flex-shrink:1}.sync .foot{flex:none}
 .right{grid-template-rows:auto auto auto}.trend{min-height:200px}.syncs{min-height:150px}
@@ -723,7 +723,7 @@ function renderCards(){
   const sel=PARTS.includes(key),off=sel&&want[key]===false;
   const c=document.createElement('div');c.className='sc g-'+key+(busy&&current===key?' live':'')+(off?' off':'');
   const top=document.createElement('div');top.className='sct';const ic=document.createElement('div');ic.className='ic';ic.textContent=icon;const b=document.createElement('b');b.textContent=label;top.append(ic,b);
-  if(pick&&sel){const sw=document.createElement('label');sw.className='sw';sw.title=off?'Not included in this sync':'Included in this sync';const cb=document.createElement('input');cb.type='checkbox';cb.checked=!off;cb.setAttribute('aria-label','Include '+label);const kn=document.createElement('i');sw.append(cb,kn);cb.onchange=()=>{want[key]=cb.checked;renderCards();update()};top.append(sw)}
+  if(pick&&sel){const sw=document.createElement('label');sw.className='pk';sw.title=off?'Not included in this sync':'Included in this sync';const cb=document.createElement('input');cb.type='checkbox';cb.checked=!off;cb.setAttribute('aria-label','Include '+label);const kn=document.createElement('i');sw.append(cb,kn);cb.onchange=()=>{want[key]=cb.checked;renderCards();update()};top.append(sw)}
   else if(pick&&key==='taxonomy'){const f=document.createElement('small');f.className='fol';f.textContent='goes with Questions';top.append(f)}
   c.append(top);
   if(planned&&mode==='plan'){const st=onPlatform(sub);if(st){const s=document.createElement('div');s.className='plat';s.textContent=off?'Left out':st;c.append(s)}}
