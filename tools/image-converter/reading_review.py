@@ -36,7 +36,7 @@ def platform():
 
 def series_list(m):
     import course_package
-    return m.cached_list(("series",), lambda: course_package.listing(m.bytexl_get("/api/content/v2/list?pageSize=10000")))
+    return m.cached_list(("series",), lambda: course_package.listing(m.bytexl_get("/api/content/v2/list?pageSize=10000")), stale=True)
 
 
 def used_series(m):

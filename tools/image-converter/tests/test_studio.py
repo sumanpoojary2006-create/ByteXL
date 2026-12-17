@@ -91,3 +91,55 @@ def test_preview_streams_its_steps_and_honours_the_editor_switch(client, monkeyp
     assert kinds[0] == "step" and "found" in kinds and kinds[-1] == "result"
     assert events[-1]["planned"] is True and events[-1]["items"][0]["title"] == "Lesson"
     assert seen["editors"] is False
+
+
+def test_a_host_that_woke_up_answers_from_the_saved_numbers_and_the_saved_list(client, tmp_path, monkeypatch):
+    import review_store
+    review_store.use(review_store.LocalStore(tmp_path))
+    try:
+        built = studio.build_board()
+        studio.save_snapshot(built)
+        studio._cache.update(at=0.0, data=None)
+        assert studio.load_snapshot() is True
+        again = studio._cache["data"]
+        assert again["totals"] == built["totals"] and again["people"]["u1"]["questions"] == 3
+        assert again["people"]["u1"]["names"] == {"Asha Rao"} and dict(again["people"]["u1"]["months"]) == dict(built["people"]["u1"]["months"])
+        # the saved numbers are served as they are: no 245 MB read is started for them
+        monkeypatch.setattr(studio, "TTL_SECONDS", 10 ** 9)
+        studio._cache["at"] = __import__("time").time()
+        assert studio.board()["totals"]["questions"] == built["totals"]["questions"]
+        # the course list: saved once, served at once on the next cold start, then replaced behind the scenes
+        studio.clear_picker()
+        studio._picker_fresh["skip"] = False
+        studio._picker_build()
+        studio._picker.update(at=0.0, data=None)
+        got = studio.picker_lists()
+        assert got[0] and isinstance(got[1], set)
+    finally:
+        studio._picker.update(at=0.0, data=None)
+        review_store.use(None)
+
+
+def test_an_expired_small_list_is_served_at_once_and_replaced_behind_it(monkeypatch):
+    import threading
+    import time
+    server._LIST_CACHE.clear()
+    calls, release = [], threading.Event()
+
+    def build():
+        calls.append(1)
+        if len(calls) > 1:
+            release.wait(5)
+        return [len(calls)]
+    assert server.cached_list(("series",), build, stale=True) == [1]
+    server._LIST_CACHE[("series",)] = (time.time() - 10_000, [1])
+    assert server.cached_list(("series",), build, stale=True) == [1]          # answered without waiting for the second download
+    release.set()
+    for _ in range(50):
+        if server._LIST_CACHE[("series",)][1] == [2]:
+            break
+        time.sleep(0.02)
+    assert server.cached_list(("series",), build, stale=True) == [2]
+    # a big list is not kept once it expires
+    server._LIST_CACHE[("big",)] = (time.time() - 10_000, ["x"])
+    assert server.cached_list(("big",), lambda: ["fresh"]) == ["fresh"]

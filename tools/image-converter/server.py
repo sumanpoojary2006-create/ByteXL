@@ -988,28 +988,50 @@ def clear_list_cache():
     studio.clear_picker()
 
 
-def cached_list(key, build):
-    """Remember a big ByteXL list for a few minutes. One download per list at a time; others wait and reuse it."""
+_STALE_KEYS = {("series",)}
+LIST_STALE = 6 * 3600     # an expired list is still served, at once, while a new one is fetched behind it
+
+
+def cached_list(key, build, stale=False):
+    """Remember a big ByteXL list for a few minutes. One download per list at a time; others wait and reuse it.
+    After the few minutes the old copy is still answered immediately and replaced in the background, so a tab never
+    waits on a 20-second download just because someone last looked a while ago. Only for small lists (stale=True): the big ones
+    are dropped when they expire, because the host has 512 MB."""
     with _LIST_LOCK:
         hit = _LIST_CACHE.get(key)
         if hit and time.time() - hit[0] < LIST_TTL:
             return hit[1]
         gate = _LIST_GATES.setdefault(key, threading.Lock())
+    if stale and hit and time.time() - hit[0] < LIST_STALE:
+        if gate.acquire(blocking=False):
+            def again():
+                try:
+                    _cached_list_build(key, build)
+                except Exception:
+                    pass
+                finally:
+                    gate.release()
+            threading.Thread(target=again, daemon=True).start()
+        return hit[1]
     with gate:
         with _LIST_LOCK:
             hit = _LIST_CACHE.get(key)
             if hit and time.time() - hit[0] < LIST_TTL:
                 return hit[1]
-        value = build()
-        with _LIST_LOCK:
-            now = time.time()
-            for old in [k for k, (at, _) in _LIST_CACHE.items() if now - at >= LIST_TTL]:
-                del _LIST_CACHE[old]                       # an expired list is only dead weight in memory
-            while len(_LIST_CACHE) >= 3:                   # and never keep more than a few of the big ones
-                del _LIST_CACHE[min(_LIST_CACHE, key=lambda k: _LIST_CACHE[k][0])]
-            _LIST_CACHE[key] = (now, value)
-        course_package.release_memory()
-        return value
+        return _cached_list_build(key, build)
+
+
+def _cached_list_build(key, build):
+    value = build()
+    with _LIST_LOCK:
+        now = time.time()
+        for old in [k for k, (at, _) in _LIST_CACHE.items() if now - at >= (LIST_STALE if k in _STALE_KEYS else LIST_TTL)]:
+            del _LIST_CACHE[old]                       # an expired list is only dead weight in memory
+        while len(_LIST_CACHE) >= 3:                   # and never keep more than a few of the big ones
+            del _LIST_CACHE[min(_LIST_CACHE, key=lambda k: _LIST_CACHE[k][0])]
+        _LIST_CACHE[key] = (now, value)
+    course_package.release_memory()
+    return value
 
 
 def published_questions_named(titles) -> list[dict[str, Any]]:

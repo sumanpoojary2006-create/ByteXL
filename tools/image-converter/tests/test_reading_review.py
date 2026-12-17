@@ -32,7 +32,7 @@ class Fake:
             {"topicType": "challenge", "data": "t1"}]}]}]}]
         self.saved = []
 
-    def cached_list(self, key, build):
+    def cached_list(self, key, build, stale=False):
         return build()
 
     def bytexl_get(self, path):

@@ -364,6 +364,31 @@ dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
 /* ---- add to a course ---- */
 #addc{gap:16px}#addc h1.t{margin:0}
 #addc .ac-find{position:relative;max-width:560px}#addc input[type=search],#addc .ac-new input,#addc .ac-new select{border:1px solid #cfe0ec;border-radius:12px;padding:10px 14px;font:inherit;background:#fff;outline:0}#addc input[type=search]:focus,#addc .ac-new input:focus{border-color:#169bd6}#addc .ac-find input{width:100%;box-sizing:border-box;padding-right:80px}
+#addc .acl-hero{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:6px 0 18px;padding:18px 22px;border-radius:20px;color:#fff;background:linear-gradient(120deg,#169bd6 0%,#6a73e0 55%,#a05fd6 100%);position:relative;overflow:hidden}
+#addc .acl-hero::before,#addc .acl-hero::after{content:"";position:absolute;border-radius:50%;background:#ffffff1f;pointer-events:none}
+#addc .acl-hero::before{width:220px;height:220px;right:-50px;top:-110px}#addc .acl-hero::after{width:130px;height:130px;right:150px;bottom:-80px}
+#addc .acl-hero .st{position:relative;display:flex;gap:10px;flex-wrap:wrap;flex:1}
+#addc .acl-hero .st div{background:#ffffff26;border:1px solid #ffffff40;border-radius:14px;padding:8px 16px;min-width:92px;backdrop-filter:blur(2px)}
+#addc .acl-hero .st b{display:block;font-size:24px;line-height:1.1}#addc .acl-hero .st span{font-size:12px;opacity:.9;letter-spacing:.02em}
+#addc .acl-seg{position:relative;display:inline-flex;background:#ffffff2e;border-radius:999px;padding:3px}
+#addc .acl-seg button{border:0;background:none;color:#fff;font:inherit;font-weight:600;font-size:13px;padding:6px 16px;border-radius:999px;cursor:pointer}
+#addc .acl-seg button.on{background:#fff;color:#2c5fa8}
+#addc .acl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+#addc .acl-card{display:flex;flex-direction:column;gap:10px;text-align:left;border:1px solid #dbe8f2;background:#fff;border-radius:18px;padding:14px;cursor:pointer;font:inherit;color:#26394a;transition:transform .18s,box-shadow .18s,border-color .18s;position:relative;animation:acin .35s both}
+#addc .acl-card:hover,#addc .acl-card:focus-visible{transform:translateY(-3px);box-shadow:0 14px 30px #2a608426;border-color:#9fd0ee;outline:0}
+#addc .acl-card .top{display:flex;gap:12px;align-items:center}
+#addc .acl-card .mk{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:16px;letter-spacing:.02em;background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 6px 14px color-mix(in srgb,var(--a) 40%,transparent)}
+#addc .acl-card h3{margin:0;font-size:15px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#addc .acl-card .meta{display:flex;gap:6px;flex-wrap:wrap}#addc .acl-card .meta span{background:#eef6fc;color:#2c6a97;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+#addc .acl-card .meta span.pg{background:#e9f8f1;color:#1d8a63}
+#addc .acl-card .bar{height:6px;border-radius:99px;background:#e6eff6;overflow:hidden}#addc .acl-card .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--a),var(--b))}
+#addc .acl-card .foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#7d92a1}
+#addc .acl-card .go{font-weight:700;color:#169bd6;opacity:0;transform:translateX(-4px);transition:.18s}#addc .acl-card:hover .go,#addc .acl-card:focus-visible .go{opacity:1;transform:none}
+#addc .acl-card.sk{pointer-events:none;animation:none}#addc .acl-card.sk .mk,#addc .acl-card.sk h3,#addc .acl-card.sk .meta,#addc .acl-card.sk .bar{background:linear-gradient(90deg,#eef4f9 25%,#f8fbfd 50%,#eef4f9 75%);background-size:200% 100%;animation:acsh 1.2s infinite;color:transparent;box-shadow:none}
+#addc .acl-card.sk h3{height:16px;border-radius:8px;width:75%}#addc .acl-card.sk .meta{height:22px;border-radius:99px;width:60%}
+#addc .acl-none{display:grid;place-items:center;gap:10px;padding:40px 10px;color:#7d92a1}
+@keyframes acin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes acsh{to{background-position:-200% 0}}
+.qfill{grid-column:1/-1;height:8px;border-radius:99px;background:#dde9f2;overflow:hidden}.qfill i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#169bd6,#8b5fd6);transition:width .6s}
 #addc .ac-res{position:absolute;z-index:5;left:0;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid #d6e6f2;border-radius:14px;box-shadow:0 10px 30px #2a608426;max-height:300px;overflow:auto}
 #addc .ac-res button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;padding:9px 14px;cursor:pointer;font:inherit;color:#26394a;border-radius:0}
 #addc .ac-res button:hover{background:#eef6fc}#addc .ac-res small{color:#7d92a1}
@@ -466,7 +491,7 @@ dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
   </div>
  </section>
   <section class="card qb" id="addc" hidden aria-label="Add to a course">
-   <div class="qbh"><h1 class="t">Add to a course</h1></div>
+   <div class="qbh"><h1 class="t">Add to a course</h1><button class="ghost" id="acBack" type="button" hidden>← Courses</button></div>
    <div class="ac-find"><input id="acQ" type="search" placeholder="Search a course on the platform" autocomplete="off" aria-label="Search a course"><button id="acScope" class="ghost" type="button" title="Your courses or all courses" style="position:absolute;right:6px;top:5px">Mine</button><div class="ac-res" id="acRes" hidden></div></div>
    <div id="acBody"></div>
   </section>
@@ -532,7 +557,7 @@ function showError(m){el('authError').hidden=!m;el('authError').textContent=m||'
 async function enter(){
  try{user=await api('/studio/api/me')}catch(e){showError(e.message);devEmail='';sessionStorage.removeItem('studioEmail');return false}
  el('login').hidden=true;el('app').hidden=false;el('meName').textContent=user.name;el('avatar').textContent=user.name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
- setMode("review");loadMine();loadCatalog();return true;
+ setMode("review");loadMine();loadCatalog();acPrefetch();return true;
 }
 async function boot(){
  if(location.protocol==='file:'){showError('Open Content Studio from its web address, not from the file. Start the platform and visit /workflow.');return}
@@ -809,8 +834,8 @@ function qaRender(d){
 }
 let qaTimer=null;
 function qaBuilding(d){
- const sec=d.elapsed||0;
- el('qaTiles').innerHTML='<div class="qload"><div class="qring"></div><div><b>Reading the question bank</b><span>'+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+'</span></div><div class="qtrack"><i></i></div></div>';
+ const sec=d.elapsed||0,read=d.read||0,exp=d.expected||0,pct=exp?Math.min(97,Math.round(read/exp*100)):0;
+ el('qaTiles').innerHTML='<div class="qload"><div class="qring"></div><div><b>Reading the question bank</b><span>'+(read?fmt(read)+(exp?' of about '+fmt(exp):'')+' questions · ':'')+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+'</span></div>'+(exp&&read?'<div class="qfill"><i style="width:'+pct+'%"></i></div>':'<div class="qtrack"><i></i></div>')+'</div>';
  el('qaPanels').replaceChildren();
 }
 async function qaLoad(force){
@@ -1291,15 +1316,32 @@ el("modeSync").onclick=()=>setMode("sync");el("modeBank").onclick=()=>setMode("b
 /* ---------- add lessons to a course already on the platform ---------- */
 const AC={open:new Set(),view:'lessons',plan:null,pset:{quiz:10,lab:2,assessMcq:15,assessCoding:1,prefix:''},pexclude:[],pcourse:true,scope:'mine',list:null,course:null,target:'new',unit:'',after:'',files:[],titles:{},skip:[],order:[],images:localStorage.getItem('acImages')!=='off',editors:localStorage.getItem('acEditors')!=='off',pv:null,busy:false,result:null};
 let acTimer=null,acSeq=0;
-async function acStart(){if(AC.list)return acResults();try{const r=await api('/studio/api/courses?scope='+AC.scope);AC.list=r.items;acResults()}catch(e){el('acRes').hidden=false;el('acRes').innerHTML='<div class="ac-empty">'+esc(e.message)+'</div>'}}
-function acResults(){const q=el('acQ').value.trim().toLowerCase(),rows=(AC.list||[]).filter(c=>!q||c.title.toLowerCase().includes(q)||c.id.toLowerCase().includes(q)).slice(0,8),box=el('acRes');
+async function acRefresh(){try{const r=await api('/studio/api/courses?scope='+AC.scope);if(JSON.stringify(r.items)!==JSON.stringify(AC.list)){AC.list=r.items;acResults()}}catch(e){}}
+async function acStart(){if(AC.list){acResults();acRefresh();return}acLanding();try{const r=await api('/studio/api/courses?scope='+AC.scope);AC.list=r.items;acResults()}catch(e){if(!AC.course)el('acBody').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}}
+const AC_TONES=[['#169bd6','#6a73e0'],['#8b5fd6','#d65f9f'],['#2bb583','#169bd6'],['#f0a93b','#d9573b'],['#3d7be0','#2bb5b0'],['#d65f9f','#f0a93b']];
+const acTone=id=>{let n=0;for(const ch of String(id))n=(n*31+ch.charCodeAt(0))>>>0;return AC_TONES[n%AC_TONES.length]};
+const acInit=t=>{const w=String(t).replace(/[^A-Za-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);return ((w[0]||'?')[0]+((w[1]||'')[0]||(w[0]||'')[1]||'')).toUpperCase()};
+function acLanding(){if(AC.course)return;el('acBack').hidden=true;el('acScope').hidden=true;el('acRes').hidden=true;
+ const body=el('acBody');
+ if(!AC.list){body.innerHTML='<div class="acl-grid">'+Array(6).fill('<div class="acl-card sk"><div class="top"><div class="mk"></div><h3>.</h3></div><div class="meta">.</div><div class="bar"></div></div>').join('')+'</div>';return}
+ const q=el('acQ').value.trim().toLowerCase(),all=AC.list,rows=all.filter(c=>!q||c.title.toLowerCase().includes(q)||c.id.toLowerCase().includes(q));
+ const lessons=all.reduce((s,c)=>s+c.topics,0),units=all.reduce((s,c)=>s+c.chapters,0),top=Math.max(1,...all.map(c=>c.topics));
+ const hero='<div class="acl-hero"><div class="st"><div><b>'+fmt(all.length)+'</b><span>courses</span></div><div><b>'+fmt(units)+'</b><span>units</span></div><div><b>'+fmt(lessons)+'</b><span>lessons</span></div></div><div class="acl-seg" role="group" aria-label="Whose courses"><button type="button" data-s="mine" class="'+(AC.scope==='mine'?'on':'')+'">Mine</button><button type="button" data-s="all" class="'+(AC.scope==='all'?'on':'')+'">All</button></div></div>';
+ const cards=rows.map((c,i)=>{const t=acTone(c.id);return '<button type="button" class="acl-card" data-id="'+esc(c.id)+'" style="--a:'+t[0]+';--b:'+t[1]+';animation-delay:'+Math.min(i,14)*28+'ms"><div class="top"><div class="mk">'+esc(acInit(c.title))+'</div><h3>'+esc(c.title)+'</h3></div><div class="meta"><span>'+c.chapters+' units</span><span>'+c.topics+' lessons</span>'+(c.course?'<span class="pg">On a course page</span>':'')+'</div><div class="bar"><i style="width:'+Math.max(4,Math.round(c.topics/top*100))+'%"></i></div><div class="foot"><span>'+esc(ago(c.updated))+'</span><span class="go">Open →</span></div></button>'}).join('');
+ body.innerHTML=hero+(rows.length?'<div class="acl-grid">'+cards+'</div>':'<div class="acl-none"><svg width="84" height="84" viewBox="0 0 84 84" fill="none"><rect x="14" y="22" width="44" height="52" rx="8" fill="#eef6fc" stroke="#9fd0ee" stroke-width="2"/><rect x="24" y="12" width="44" height="52" rx="8" fill="#fff" stroke="#169bd6" stroke-width="2"/><path d="M34 30h24M34 40h24M34 50h14" stroke="#9fd0ee" stroke-width="3" stroke-linecap="round"/><circle cx="64" cy="62" r="13" fill="#169bd6"/><path d="M64 56v12M58 62h12" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><b>No course matches</b></div>');
+ body.querySelectorAll('.acl-card').forEach(b=>b.onclick=()=>acOpen(b.dataset.id));
+ body.querySelectorAll('.acl-seg button').forEach(b=>b.onclick=()=>{if(AC.scope===b.dataset.s)return;AC.scope=b.dataset.s;el('acScope').textContent=AC.scope==='mine'?'Mine':'All';AC.list=null;acStart()})}
+function acResults(){if(!AC.course)return acLanding();const q=el('acQ').value.trim().toLowerCase(),rows=(AC.list||[]).filter(c=>!q||c.title.toLowerCase().includes(q)||c.id.toLowerCase().includes(q)).slice(0,8),box=el('acRes');
  box.innerHTML=rows.length?rows.map(c=>'<button data-id="'+esc(c.id)+'"><b>'+esc(c.title)+'</b><small>'+c.chapters+' units · '+c.topics+' lessons</small></button>').join(''):'<div class="ac-empty">No course matches</div>';
  box.querySelectorAll('button').forEach(b=>b.onmousedown=()=>acOpen(b.dataset.id))}
-el('acQ').addEventListener('focus',()=>{el('acRes').hidden=false;acStart()});el('acQ').addEventListener('input',()=>{el('acRes').hidden=false;acResults()});el('acQ').addEventListener('blur',()=>setTimeout(()=>{el('acRes').hidden=true},150));
-el('acScope').onclick=()=>{AC.scope=AC.scope==='mine'?'all':'mine';el('acScope').textContent=AC.scope==='mine'?'Mine':'All';AC.list=null;el('acRes').hidden=false;acStart()};
+async function acPrefetch(){try{if(!AC.list)AC.list=(await api('/studio/api/courses?scope='+AC.scope)).items}catch(e){}}
+function acClose(){AC.course=null;el('acQ').value='';acLanding()}
+el('acBack').onclick=acClose;
+el('acQ').addEventListener('focus',()=>{if(AC.course){el('acRes').hidden=false;acStart()}});el('acQ').addEventListener('input',()=>{if(AC.course)el('acRes').hidden=false;acResults()});el('acQ').addEventListener('blur',()=>setTimeout(()=>{el('acRes').hidden=true},150));
+el('acScope').onclick=()=>{AC.scope=AC.scope==='mine'?'all':'mine';el('acScope').textContent=AC.scope==='mine'?'Mine':'All';AC.list=null;el('acRes').hidden=!AC.course;acStart()};
 async function acOpen(id){el('acRes').hidden=true;el('acBody').innerHTML='<div class="ac-empty">Opening the course…</div>';
- try{const c=await api('/studio/api/add/course/'+encodeURIComponent(id));AC.course=c;AC.open=new Set();AC.target='new';AC.unit='';AC.after='';AC.files=[];AC.titles={};AC.skip=[];AC.order=[];AC.pv=null;AC.result=null;el('acQ').value=c.title;acDraw()}catch(e){el('acBody').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}}
-function acDraw(){const c=AC.course;if(!c){el('acBody').innerHTML='';return}
+ try{const c=await api('/studio/api/add/course/'+encodeURIComponent(id));AC.course=c;AC.open=new Set();AC.target='new';AC.unit='';AC.after='';AC.files=[];AC.titles={};AC.skip=[];AC.order=[];AC.pv=null;AC.result=null;el('acQ').value=c.title;acDraw()}catch(e){el('acBack').hidden=false;el('acBody').innerHTML='<div class="err-box">'+esc(e.message)+'</div>'}}
+function acDraw(){const c=AC.course;if(!c){acLanding();return}el('acBack').hidden=false;el('acScope').hidden=false;
  if(!c.canAdd){el('acBody').innerHTML='<div class="err-box">'+esc(c.why||'You cannot add lessons to this course.')+'</div>'+acTree(true);acTreeWire();return}
  const pl=AC.view==='plan';el('acBody').innerHTML=(c.mine||!c.madeBy?'':'<div class="sub" style="margin-bottom:8px">This course was made by <b>'+esc(c.madeBy)+'</b>. Lessons and tests you add are saved to it.</div>')+'<div class="seg" style="margin-bottom:12px"><button id="acVL" class="'+(pl?'':'on')+'">Add lessons</button><button id="acVP" class="'+(pl?'on':'')+'">Plan tests and course page</button></div><div class="ac-cols">'+acTree(pl)+'<div class="ac-right" id="acRight"></div></div>';el('acVL').onclick=()=>{AC.view='lessons';acDraw()};el('acVP').onclick=()=>{AC.view='plan';acDraw()};acTreeWire();if(pl)acPlan();else acRight()}
 const acName=t=>String(t||'');   // exactly as the platform names it

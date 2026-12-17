@@ -1,5 +1,6 @@
 """Dashboard data for the signed-in Content Studio: a person's own numbers and the team leaderboards."""
 import bisect
+import json
 import os
 import threading
 import time
@@ -9,13 +10,17 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 import review_auth
+import review_store
 import sync_ledger
 
 router = APIRouter(prefix="/studio/api")
 _fetch = {}
 _lock = threading.Lock()
 _cache = {"at": 0.0, "data": None}
-TTL_SECONDS = 300
+TTL_SECONDS = int(os.getenv("STUDIO_BOARD_TTL", "3600"))   # the 245 MB question read is the heaviest thing the host does: once an hour is plenty
+SNAPSHOT = "studio/board.json"
+PICKER_SNAPSHOT = "studio/picker.json"
+progress = {"read": 0, "expected": 0}
 
 
 def configure(**functions):
@@ -97,8 +102,10 @@ def build_board():
 
     question_total = 0
     kinds, levels, subjects, by_month = Counter(), Counter(), Counter(), Counter()
+    progress["read"] = 0
     for question in _fetch["stream"]("/api/questions?status=published&summaryScreen=true"):
         question_total += 1
+        progress["read"] = question_total
         entry = person(question.get("createdBy"))
         entry["questions"] += 1
         if question.get("type") == "multipleChoice":
@@ -148,11 +155,52 @@ def quick_questions():
                 generatedAt=data.get("asOf"), cached=True, ageSeconds=int(time.time() - at), quick=True)
 
 
+def pack(data):
+    """The board as plain JSON: sets and Counters do not survive json.dumps."""
+    people = {k: dict(v, names=sorted(v["names"]), months=dict(v["months"])) for k, v in data["people"].items()}
+    return dict(data, people=people)
+
+
+def unpack(raw):
+    people = defaultdict(blank)
+    for k, v in raw["people"].items():
+        people[k] = dict(v, names=set(v["names"]), months=Counter(v["months"]))
+    return dict(raw, people=people)
+
+
+def save_snapshot(data):
+    try:
+        review_store.store().put(SNAPSHOT, json.dumps(pack(data)).encode(), "Update the numbers snapshot")
+    except Exception:
+        pass
+
+
+def load_snapshot():
+    """Last hour's numbers, so a host that just woke up answers at once instead of reading 245 MB again."""
+    try:
+        raw = review_store.store().get(SNAPSHOT)
+        if not raw:
+            return False
+        data = unpack(json.loads(raw))
+    except Exception:
+        return False
+    with _lock:
+        if not _cache["data"]:
+            _cache.update(data=data, at=float(data.get("builtAt") or 0))
+    return True
+
+
 _refreshing = {"on": False}
 
 
 def is_refreshing():
     return _refreshing["on"]
+
+
+def refresh_progress():
+    with _lock:
+        last = ((_cache["data"] or {}).get("totals") or {}).get("questions")
+    return dict(read=progress["read"], expected=last or progress["expected"] or 106000)
 
 
 def refresh_seconds():
@@ -166,6 +214,7 @@ def refresh_in_background():
                 fresh = build_board()
             with _lock:
                 _cache.update(data=fresh, at=time.time())
+            save_snapshot(fresh)
         except Exception:
             pass
         finally:
@@ -195,7 +244,8 @@ def board(force=False):
         fresh = build_board()
         with _lock:
             _cache.update(data=fresh, at=time.time())
-            return fresh
+        save_snapshot(fresh)
+        return fresh
 
 
 def _safe(fn):
@@ -206,9 +256,18 @@ def _safe(fn):
 
 
 def warm():
-    """Start building fresh numbers when the server starts, so nobody opens a dashboard that is weeks old."""
+    """On start: the lists the tabs need first, and the saved numbers. The 245 MB question read waits until the first people have been
+    served (it shares one small CPU with them) and only runs at all when the saved numbers are older than the hour."""
     threading.Thread(target=lambda: _safe(picker_lists), daemon=True).start()
-    refresh_in_background()
+
+    def later():
+        have = load_snapshot()
+        time.sleep(int(os.getenv("STUDIO_WARM_DELAY", "120")))
+        with _lock:
+            stale = (not _cache["data"]) or time.time() - _cache["at"] > TTL_SECONDS
+        if stale or not have:
+            refresh_in_background()
+    threading.Thread(target=lambda: _safe(later), daemon=True).start()
 
 
 def freshness(data):
@@ -307,24 +366,72 @@ _picker = {"at": 0.0, "data": None}
 _picker_lock = threading.Lock()
 
 
+def _picker_build():
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(2) as pool:
+        a = pool.submit(lambda: listing(_fetch["get"]("/api/content/v2/list?pageSize=10000")))
+        b = pool.submit(lambda: listing(_fetch["get"]("/api/courses")))
+        series, courses = a.result(), b.result()
+    titles = {" ".join(str(c.get("title") or "").split()).casefold() for c in courses}
+    _picker.update(at=time.time(), data=(series, titles))
+    _picker_fresh["skip"] = False
+    try:
+        review_store.store().put(PICKER_SNAPSHOT, json.dumps(dict(series=series, titles=sorted(titles))).encode(), "Update the course list snapshot")
+    except Exception:
+        pass
+    return _picker["data"]
+
+
+_picker_fresh = {"on": False, "skip": False}
+
+
+_picker_build_lock = threading.Lock()
+
+
 def picker_lists():
-    """The reading series and course titles behind the picker, fetched together and kept for a few minutes."""
+    """The reading series and course titles behind the picker. Fresh for five minutes; after that the last copy is served at once
+    (or the one saved in the store, on a host that just woke up) while a new one is fetched behind it."""
     with _picker_lock:
-        if _picker["data"] and time.time() - _picker["at"] < 300:
-            return _picker["data"]
-        from concurrent.futures import ThreadPoolExecutor
-        with ThreadPoolExecutor(2) as pool:
-            a = pool.submit(lambda: listing(_fetch["get"]("/api/content/v2/list?pageSize=10000")))
-            b = pool.submit(lambda: listing(_fetch["get"]("/api/courses")))
-            series, courses = a.result(), b.result()
-        titles = {" ".join(str(c.get("title") or "").split()).casefold() for c in courses}
-        _picker.update(at=time.time(), data=(series, titles))
-        return _picker["data"]
+        data, age = _picker["data"], time.time() - _picker["at"]
+    if data and age < 300:
+        return data
+    if not data and not _picker_fresh["skip"]:
+        try:
+            raw = json.loads(review_store.store().get(PICKER_SNAPSHOT) or "null")
+        except Exception:
+            raw = None
+        if raw:
+            data = (raw["series"], set(raw["titles"]))
+            with _picker_lock:
+                if not _picker["data"]:
+                    _picker.update(at=1.0, data=data)                     # a saved copy is old by definition, so it is refreshed below
+    if data:
+        with _picker_lock:
+            start = not _picker_fresh["on"]
+            _picker_fresh["on"] = True
+        if start:
+            def again():
+                try:
+                    with _picker_build_lock:
+                        _picker_build()
+                except Exception:
+                    pass
+                finally:
+                    _picker_fresh["on"] = False
+            threading.Thread(target=again, daemon=True).start()
+        return data
+    with _picker_build_lock:                                              # nothing to show yet: wait for the one download
+        with _picker_lock:
+            if _picker["data"]:
+                return _picker["data"]
+        return _picker_build()
 
 
 def clear_picker():
     with _picker_lock:
         _picker["data"] = None
+        _picker["at"] = 0.0
+        _picker_fresh["skip"] = True                                      # the list just changed: wait for a real download, not the saved copy
 
 
 @router.get("/courses")
