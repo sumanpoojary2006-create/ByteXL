@@ -387,6 +387,7 @@ dialog[open]{animation:dlgin .22s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdro
 #addc .acl-card.sk{pointer-events:none;animation:none}#addc .acl-card.sk .mk,#addc .acl-card.sk h3,#addc .acl-card.sk .meta,#addc .acl-card.sk .bar{background:linear-gradient(90deg,#eef4f9 25%,#f8fbfd 50%,#eef4f9 75%);background-size:200% 100%;animation:acsh 1.2s infinite;color:transparent;box-shadow:none}
 #addc .acl-card.sk h3{height:16px;border-radius:8px;width:75%}#addc .acl-card.sk .meta{height:22px;border-radius:99px;width:60%}
 #addc .acl-none{display:grid;place-items:center;gap:10px;padding:40px 10px;color:#7d92a1}
+#boards .ovnote{grid-column:1/-1;background:#eef6fc;color:#2c6a97;border-radius:12px;padding:9px 14px;font-size:13px;font-weight:600;margin-bottom:10px}#boards .ovnote.bad{background:#fdeeea;color:#b3472e}
 @keyframes acin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes acsh{to{background-position:-200% 0}}
 .qfill{grid-column:1/-1;height:8px;border-radius:99px;background:#dde9f2;overflow:hidden}.qfill i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#169bd6,#8b5fd6);transition:width .6s}
 #addc .ac-res{position:absolute;z-index:5;left:0;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid #d6e6f2;border-radius:14px;box-shadow:0 10px 30px #2a608426;max-height:300px;overflow:auto}
@@ -547,7 +548,7 @@ const counts=l=>{const c={};for(const i of l)c[i.action]=(c[i.action]||0)+1;retu
 const changed=l=>l.filter(i=>i.action==='created'||i.action==='updated').length;
 function waitHtml(title,note){return '<div class="wait"><div class="wait-ring"></div><div class="wait-t"><b>'+esc(title)+'</b><span class="wait-n">'+esc(note||'')+'</span></div><div class="wait-bar"><i></i></div></div>'}
 function showWait(host,title,steps,keep){const t0=Date.now();if(!keep)host.innerHTML=waitHtml(title,steps[0][1]);const timer=setInterval(()=>{const n=host.querySelector('.wait-n');if(!n){clearInterval(timer);return}const s=(Date.now()-t0)/1000,cur=[...steps].reverse().find(x=>s>=x[0])||steps[0];n.textContent=cur[1]+' · '+Math.floor(s)+' s'},500);return()=>clearInterval(timer)}
-const fmt=n=>Number(n||0).toLocaleString();
+const fmt=n=>n===null?'…':Number(n||0).toLocaleString();   // null means "still being counted", never a zero
 async function auth(){const h={};if(devEmail)h['X-Studio-Email']=devEmail;else if(clerk&&clerk.session)h.Authorization='Bearer '+await clerk.session.getToken();return h}
 async function api(path,quiet){const r=await fetch(base+path,{headers:await auth(),quiet,cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
 
@@ -577,20 +578,20 @@ el('refresh').onclick=()=>{el('refresh').disabled=true;loadMine(true).finally(()
 el('signout').onclick=async()=>{sessionStorage.removeItem('studioEmail');if(clerk)await clerk.signOut();location.reload()};
 
 /* ---------- my metrics ---------- */
-function countUp(node,to){const start=performance.now(),from=0;const step=t=>{const p=Math.min(1,(t-start)/700);node.textContent=fmt(Math.round(from+(to-from)*(1-Math.pow(1-p,3))));if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+function countUp(node,to){if(to==null){node.textContent='…';return}const start=performance.now(),from=0;const step=t=>{const p=Math.min(1,(t-start)/700);node.textContent=fmt(Math.round(from+(to-from)*(1-Math.pow(1-p,3))));if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
 let mineTries=0;
 async function loadMine(refresh=false){
  if(!mineTries)el('trendSum').textContent='Gathering your numbers. The first visit can take a minute.';
  try{
   const d=await api('/studio/api/metrics/me'+(refresh?'?refresh=true':''));const m=d.mine;
   const set=(k,v,sub)=>{const t=document.querySelector('.tile[data-k="'+k+'"]');t.classList.remove('skel');countUp(t.querySelector('.v'),v);t.querySelector('.s').textContent=sub||' '};
-  set('questions',m.questions,'MCQ '+fmt(m.mcq)+' · Coding '+fmt(m.coding));set('readings',m.readings);set('courses',m.courses);set('tests',m.tests);
+  set('questions',m.questions,m.questions==null?(d.error?'Could not count':'Counting…'):'MCQ '+fmt(m.mcq)+' · Coding '+fmt(m.coding));set('readings',m.readings);set('courses',m.courses);set('tests',m.tests);
   if(d.rank.questions){el('rankQ').hidden=false;el('rankQ').textContent='#'+d.rank.questions}
   if(d.rank.courses){el('rankC').hidden=false;el('rankC').textContent='#'+d.rank.courses}
   mineTries=0;const max=Math.max(1,...m.trend);el('bars').replaceChildren();
   d.months.forEach((mo,i)=>{const col=document.createElement('div');const v=document.createElement('em');v.textContent=m.trend[i]||'';const b=document.createElement('i');b.style.height=Math.max(4,m.trend[i]/max*100)+'%';const l=document.createElement('small');l.textContent=new Date(mo+'-01T00:00:00').toLocaleString('en',{month:'short'}).slice(0,3);col.append(v,b,l);el('bars').append(col)});
-  el('trendSum').textContent=fmt(m.trend.reduce((a,b)=>a+b,0))+' in 12 months'+(d.asOf?' · as of '+new Date(d.asOf).toLocaleDateString('en',{day:'numeric',month:'short'}):'')+(d.refreshing?' · refreshing…':'');
-  clearTimeout(window.mineTimer);if(d.refreshing)window.mineTimer=setTimeout(()=>loadMine(),20000);
+  el('trendSum').textContent=(d.pending?'Your tests, courses and readings are ready':fmt(m.trend.reduce((a,b)=>a+b,0))+' in 12 months')+(!d.pending&&d.asOf?' · as of '+new Date(d.asOf).toLocaleDateString('en',{day:'numeric',month:'short'}):'')+(d.pending?(d.error?' · the question counts could not be read':' · counting questions'+(d.read?' ('+fmt(d.read)+' of about '+fmt(d.expected)+')':'')):d.refreshing?' · refreshing…':'');
+  clearTimeout(window.mineTimer);if(d.pending&&!d.error)window.mineTimer=setTimeout(()=>loadMine(),3000);else if(d.refreshing)window.mineTimer=setTimeout(()=>loadMine(),20000);
   renderSyncs(d.syncs);
  }catch(e){renderSyncs([]);if(++mineTries<6){el('trendSum').textContent='Still gathering your numbers…';clearTimeout(window.mineTimer);window.mineTimer=setTimeout(()=>loadMine(),12000)}else{el('trendSum').textContent='Could not load numbers. Press ↻ to try again.';for(const t of $$('.tile.skel')){t.classList.remove('skel');t.querySelector('.v').textContent='–'}}}
 }
@@ -602,16 +603,20 @@ function renderSyncs(rows){
 }
 /* ---------- overall ---------- */
 const BOARDS=[['questions','Questions','linear-gradient(90deg,#169bd6,#2a62c4)'],['courses','Courses','linear-gradient(90deg,#8b5fd6,#d4569b)'],['tests','Tests','linear-gradient(90deg,#f29a43,#e0623c)'],['readings','Readings','linear-gradient(90deg,#1fb8a0,#1a8fc2)']];
-el('overallBtn').onclick=async()=>{
- el('overall').showModal();el('boards').replaceChildren();el('otiles').replaceChildren();
- const stopO=showWait(el('boards'),'Loading the team overview',[[0,'Asking the server'],[6,'Counting questions, readings, courses and tests'],[25,'The server is rebuilding the numbers. Almost there']]);
- try{const d=await api('/studio/api/metrics/overall');stopO();el('boards').replaceChildren();
+const pendNote=d=>d.error?'The question counts could not be read: '+d.error:'Counting questions'+(d.read?' · '+fmt(d.read)+' of about '+fmt(d.expected):'')+' · the other numbers are ready';
+async function ovLoad(first){
+ clearTimeout(window.ovTimer);
+ try{const d=await api('/studio/api/metrics/overall',!first);
+  el('boards').replaceChildren();el('otiles').replaceChildren();
+  if(d.pending){const n=document.createElement('div');n.className='ovnote'+(d.error?' bad':'');n.textContent=pendNote(d);el('boards').append(n)}
   for(const[k,label,bg]of BOARDS){const t=document.createElement('div');t.className='tile';t.style.background=bg;t.innerHTML='<div class="l"></div><div class="v"></div>';t.querySelector('.l').textContent=label+' · team';t.querySelector('.v').textContent=fmt(d.totals[k]);el('otiles').append(t)}
-  for(const[k,label,bg]of BOARDS){const rows=[...d.leads].sort((a,b)=>b[k]-a[k]).slice(0,8),max=Math.max(1,rows[0]?rows[0][k]:1);const b=document.createElement('div');b.className='board';const h=document.createElement('h3');h.textContent=label;b.append(h);
-   rows.forEach((r,i)=>{const row=document.createElement('div');row.className='lrow';const p=document.createElement('span');p.className='pos'+(i<3?' p'+(i+1):'');p.textContent=i+1;const n=document.createElement('span');n.className='nm';n.textContent=r.name;if(r.name===user.name)n.style.fontWeight='800';const tr=document.createElement('span');tr.className='tr';const f=document.createElement('i');f.style.width=(r[k]/max*100)+'%';f.style.background=bg;tr.append(f);const v=document.createElement('span');v.className='v';v.textContent=fmt(r[k]);row.append(p,n,tr,v);b.append(row)});el('boards').append(b)}
- }catch(e){stopO();el('boards').textContent=e.message}
-};
-el('overallClose').onclick=()=>el('overall').close();
+  for(const[k,label,bg]of BOARDS){const rows=[...d.leads].sort((a,b)=>(b[k]||0)-(a[k]||0)).slice(0,8),max=Math.max(1,rows[0]?rows[0][k]||0:1);const b=document.createElement('div');b.className='board';const h=document.createElement('h3');h.textContent=label;b.append(h);
+   rows.forEach((r,i)=>{const row=document.createElement('div');row.className='lrow';const p=document.createElement('span');p.className='pos'+(i<3?' p'+(i+1):'');p.textContent=i+1;const n=document.createElement('span');n.className='nm';n.textContent=r.name;if(r.name===user.name)n.style.fontWeight='800';const tr=document.createElement('span');tr.className='tr';const f=document.createElement('i');f.style.width=((r[k]||0)/max*100)+'%';f.style.background=bg;tr.append(f);const v=document.createElement('span');v.className='v';v.textContent=fmt(r[k]);row.append(p,n,tr,v);b.append(row)});el('boards').append(b)}
+  if(d.pending&&!d.error&&el('overall').open)window.ovTimer=setTimeout(()=>ovLoad(false),3000);
+ }catch(e){el('boards').textContent=e.message}
+}
+el('overallBtn').onclick=()=>{el('overall').showModal();el('boards').replaceChildren();el('otiles').replaceChildren();ovLoad(true)};
+el('overallClose').onclick=()=>{clearTimeout(window.ovTimer);el('overall').close()};
 
 /* ---------- sync ---------- */
 let catalogLoading=true,catalog=[],scope='mine',targetId='',targetTitle='',pick=-1;

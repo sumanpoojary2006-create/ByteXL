@@ -48,7 +48,7 @@ question_bank.configure(sys.modules[__name__])
 package_review.configure(sys.modules[__name__])
 course_add.configure(sys.modules[__name__])
 reading_review.configure(sys.modules[__name__])
-studio.configure(get=lambda path: bytexl_get(path), stream=lambda path: bytexl_stream_items(path))
+studio.configure(get=lambda path: bytexl_get(path), stream=lambda path: bytexl_stream_large(path))   # the 245 MB question read must not go through the proxy that aborts at 45 s
 
 
 @app.on_event("startup")

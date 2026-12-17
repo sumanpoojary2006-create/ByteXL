@@ -270,8 +270,8 @@ def analytics(refresh: bool = False, user=Depends(studio.who)):
         studio.refresh_in_background()
     quick = studio.quick_questions()
     if quick is None:
-        studio.refresh_in_background()
-        return dict(building=True, ready=False, elapsed=studio.refresh_seconds(), error="", **studio.refresh_progress())
+        studio.ensure_building()
+        return dict(building=studio.is_refreshing(), ready=False, elapsed=studio.refresh_seconds(), error=studio.last_error(), **studio.refresh_progress())
     return dict(quick, building=studio.is_refreshing(), ready=True, error="")
 
 

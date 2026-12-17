@@ -17,7 +17,11 @@ def client(monkeypatch):
     monkeypatch.setenv("STUDIO_DEV_LOGIN", "1")
     monkeypatch.setenv("REVIEW_TEAM_JSON", json.dumps(TEAM))
     studio._cache.update(at=0.0, data=None)
-    monkeypatch.setattr(studio, "refresh_in_background", lambda: None)
+    def build_now():
+        fresh = studio.build_board()
+        studio._cache.update(data=fresh, at=__import__("time").time())
+    monkeypatch.setattr(studio, "refresh_in_background", build_now)   # the real one runs in a thread; tests want its result at once
+    studio._refreshing.update(on=False, error="", failedAt=0)
     asha, jai = {"_id": "u1", "name": "Asha Rao"}, {"_id": "u2", "name": "Jai Gupta"}
     def fetch(path):
         if "questions" in path:
@@ -143,3 +147,36 @@ def test_an_expired_small_list_is_served_at_once_and_replaced_behind_it(monkeypa
     # a big list is not kept once it expires
     server._LIST_CACHE[("big",)] = (time.time() - 10_000, ["x"])
     assert server.cached_list(("big",), lambda: ["fresh"]) == ["fresh"]
+
+
+def test_a_cold_host_shows_the_small_lists_at_once_and_never_a_wrong_zero_for_questions(client, monkeypatch):
+    studio._cache.update(at=0.0, data=None)
+    started = []
+    monkeypatch.setattr(studio, "refresh_in_background", lambda: started.append(1))   # the big read has not finished
+    mine = client.get("/studio/api/metrics/me", headers=login("asha@example.com")).json()
+    assert started == [1]
+    assert mine["pending"] is True and mine["mine"]["questions"] is None and mine["mine"]["mcq"] is None
+    assert mine["mine"]["tests"] == 1 and mine["mine"]["readings"] == 7 and mine["rank"]["questions"] is None
+    overall = client.get("/studio/api/metrics/overall", headers=login("manny@example.com")).json()
+    assert overall["pending"] is True and all(row["questions"] is None for row in overall["leads"])
+
+
+def test_a_failed_read_is_reported_and_is_not_retried_in_a_loop(client, monkeypatch):
+    studio._cache.update(at=0.0, data=None)
+    monkeypatch.undo()
+    calls = []
+
+    def broken(path):
+        calls.append(path)
+        raise RuntimeError("proxy aborted")
+    monkeypatch.setenv("STUDIO_DEV_LOGIN", "1")
+    studio._refreshing.update(on=False, error="", failedAt=0)
+    studio.configure(get=lambda p: [], stream=broken)
+    studio.refresh_in_background()
+    for _ in range(100):
+        if not studio.is_refreshing():
+            break
+        __import__("time").sleep(0.02)
+    assert "proxy aborted" in studio.last_error() and len(calls) == 1
+    studio.ensure_building()                      # a build failed a moment ago: asking again does not start another
+    assert not studio.is_refreshing() and len(calls) == 1

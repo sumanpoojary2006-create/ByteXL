@@ -1,6 +1,7 @@
 """Dashboard data for the signed-in Content Studio: a person's own numbers and the team leaderboards."""
 import bisect
 import json
+import logging
 import os
 import threading
 import time
@@ -13,6 +14,7 @@ import review_auth
 import review_store
 import sync_ledger
 
+log = logging.getLogger("studio")
 router = APIRouter(prefix="/studio/api")
 _fetch = {}
 _lock = threading.Lock()
@@ -80,10 +82,49 @@ def id_key(value):
     return (len(value), value)
 
 
-def build_board():
-    """Everyone's figures, keyed by ByteXL user id. Uses the light list endpoints that answer in seconds."""
+def build_light():
+    """Everyone's tests, courses and reading counts, which come from small lists that answer in a few seconds.
+    The question counts are not in it yet (pending): they need the 245 MB read in build_board."""
     people = defaultdict(blank)
-    tests = listing(_fetch["get"]("/api/tests?builderListView=true"))
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(3) as pool:      # three small downloads: together they take as long as the slowest
+        t_job = pool.submit(lambda: listing(_fetch["get"]("/api/tests?builderListView=true")))
+        s_job = pool.submit(lambda: listing(_fetch["get"]("/api/content/v2/list?pageSize=10000")))
+        c_job = pool.submit(lambda: listing(_fetch["get"]("/api/courses")))
+        tests, series, courses = t_job.result(), s_job.result(), c_job.result()
+
+    def person(creator):
+        creator = creator if isinstance(creator, dict) else {}
+        entry = people[creator.get("_id") or "unattributed"]
+        if creator.get("name"):
+            entry["names"].add(creator["name"])
+        return entry
+
+    for test in tests:
+        person(test.get("createdBy"))["tests"] += 1
+    readings = 0
+    for item in series:
+        entry = person(item.get("createdBy"))
+        entry["series"] += 1
+        entry["readings"] += int(item.get("topicCount") or 0)
+        readings += int(item.get("topicCount") or 0)
+    for course in courses:
+        creator = course.get("createdBy")
+        entry = people[(creator.get("_id") if isinstance(creator, dict) else creator) or "unattributed"]
+        entry["courses"] += 1
+    data = dict(people=people, totals=dict(questions=None, courses=len(courses), tests=len(tests), readings=readings),
+                qbank=None, pending=True, builtAt=time.time(), asOf=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    return data, tests
+
+
+def build_board(on_light=None):
+    """Everyone's figures, keyed by ByteXL user id. The light figures are ready first (on_light gets them); the question
+    counts follow once the big read has finished."""
+    data, tests = build_light()
+    if on_light:
+        on_light(data)
+    people = defaultdict(blank, {k: dict(v, names=set(v["names"]), months=Counter(v["months"])) for k, v in data["people"].items()})   # a copy: the pages are reading the light one
+    data = dict(data, people=people, totals=dict(data["totals"]))
     anchors = sorted((id_key(t["_id"]), str(t["created"])[:7]) for t in tests if t.get("_id") and t.get("created"))
     keys = [a[0] for a in anchors]
 
@@ -117,24 +158,11 @@ def build_board():
         for name in (question.get("subjects") or ["(no subject)"]):
             subjects[str(name)] += 1
         if question.get("_id"):
-            entry["months"][month_of(question["_id"])] += 1
-            by_month[month_of(question["_id"])] += 1
-    for test in tests:
-        person(test.get("createdBy"))["tests"] += 1
-    series = listing(_fetch["get"]("/api/content/v2/list?pageSize=10000"))
-    readings = 0
-    for item in series:
-        entry = person(item.get("createdBy"))
-        entry["series"] += 1
-        entry["readings"] += int(item.get("topicCount") or 0)
-        readings += int(item.get("topicCount") or 0)
-    courses = listing(_fetch["get"]("/api/courses"))
-    for course in courses:
-        creator = course.get("createdBy")
-        entry = people[(creator.get("_id") if isinstance(creator, dict) else creator) or "unattributed"]
-        entry["courses"] += 1
-    return dict(people=people, totals=dict(questions=question_total, courses=len(courses), tests=len(tests), readings=readings),
-                qbank=dict(kinds=dict(kinds), levels=dict(levels), subjects=dict(subjects), months=dict(by_month)),
+            month = month_of(question["_id"])
+            entry["months"][month] += 1
+            by_month[month] += 1
+    data["totals"]["questions"] = question_total
+    return dict(data, pending=False, qbank=dict(kinds=dict(kinds), levels=dict(levels), subjects=dict(subjects), months=dict(by_month)),
                 builtAt=time.time(), asOf=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
 
 
@@ -190,11 +218,15 @@ def load_snapshot():
     return True
 
 
-_refreshing = {"on": False}
+_refreshing = {"on": False, "error": ""}
 
 
 def is_refreshing():
     return _refreshing["on"]
+
+
+def last_error():
+    return _refreshing["error"]
 
 
 def refresh_progress():
@@ -207,16 +239,33 @@ def refresh_seconds():
     return int(time.time() - _refreshing.get("since", time.time())) if _refreshing["on"] else 0
 
 
+def _show_light(light):
+    """Once the small lists are in, show them at once, unless saved full numbers are already on screen."""
+    with _lock:
+        if not _cache["data"] or _cache["data"].get("pending"):
+            _cache.update(data=light, at=0.0)
+
+
+def ensure_building():
+    """Start a build unless one is running or one failed a moment ago (so a page that keeps asking cannot hammer ByteXL)."""
+    if _refreshing["on"] or time.time() - _refreshing.get("failedAt", 0) < 60:
+        return
+    refresh_in_background()
+
+
 def refresh_in_background():
     def work():
         try:
             with _build_lock:
-                fresh = build_board()
+                fresh = build_board(on_light=_show_light)
             with _lock:
                 _cache.update(data=fresh, at=time.time())
+            _refreshing["error"] = ""
             save_snapshot(fresh)
-        except Exception:
-            pass
+        except Exception as exc:
+            _refreshing["error"] = str(getattr(exc, "detail", exc))[:300] or exc.__class__.__name__
+            _refreshing["failedAt"] = time.time()
+            log.exception("The numbers could not be built")
         finally:
             _refreshing["on"] = False
     if not _refreshing["on"]:
@@ -235,17 +284,21 @@ def board(force=False):
         if data and not force and age <= TTL_SECONDS:
             return data
         if data:
-            refresh_in_background()
+            if force:
+                refresh_in_background()
+            else:
+                ensure_building()
             return data
-    with _build_lock:  # one build at a time: two at once would double the memory
-        with _lock:
-            if _cache["data"]:
-                return _cache["data"]
-        fresh = build_board()
-        with _lock:
-            _cache.update(data=fresh, at=time.time())
-        save_snapshot(fresh)
-        return fresh
+    # nothing to show yet (a host that just started with no saved numbers): the small lists answer in seconds, so show those
+    # and let the question counts arrive behind them instead of making everyone wait for the 245 MB read
+    light, _ = build_light()
+    with _lock:
+        if not _cache["data"]:
+            _cache.update(data=light, at=0.0)
+        data = _cache["data"]
+    ensure_building()
+    with _lock:
+        return _cache["data"]
 
 
 def _safe(fn):
@@ -271,7 +324,8 @@ def warm():
 
 
 def freshness(data):
-    return dict(asOf=data.get("asOf", ""), refreshing=_refreshing["on"])
+    return dict(asOf=data.get("asOf", ""), refreshing=_refreshing["on"], pending=bool(data.get("pending")),
+                error=_refreshing["error"] if data.get("pending") else "", **(refresh_progress() if data.get("pending") else {}))
 
 
 def match(name, names):
@@ -297,8 +351,10 @@ def resolve(person, data):
     return (hits[0], True) if len(hits) == 1 else (None, False)
 
 
-def figures(entry, months):
-    return dict(questions=entry["questions"], mcq=entry["mcq"], coding=entry["coding"], tests=entry["tests"],
+def figures(entry, months, pending=False):
+    """pending: the question counts are still being read, so they are None (the page shows a dash), not a wrong zero."""
+    return dict(questions=None if pending else entry["questions"], mcq=None if pending else entry["mcq"],
+                coding=None if pending else entry["coding"], tests=entry["tests"],
                 courses=entry["courses"], readings=entry["readings"],
                 trend=[entry["months"].get(m, 0) for m in months])
 
@@ -332,7 +388,7 @@ def my_metrics(refresh: bool = False, user=Depends(who)):
     months = recent_months()
     key, fuzzy = resolve(user, data)
     name = sorted(data["people"][key]["names"])[0] if key else None
-    mine = figures(data["people"][key] if key else blank(), months)
+    mine = figures(data["people"][key] if key else blank(), months, data.get("pending", False))
     leads = [p for p in review_auth.team() if p["role"] == "author"]
     standings = []
     for person in leads:
@@ -342,7 +398,7 @@ def my_metrics(refresh: bool = False, user=Depends(who)):
         order = sorted(standings, key=lambda row: -(row[1][field] if row[1] else 0))
         return next((i + 1 for i, row in enumerate(order) if row[0] == user["email"]), None)
     return dict(freshness(data), name=user["name"], matchedAs=name, fuzzy=fuzzy, months=months, mine=mine,
-                rank=dict(questions=rank("questions"), courses=rank("courses"), of=len(leads)),
+                rank=dict(questions=None if data.get("pending") else rank("questions"), courses=rank("courses"), of=len(leads)),
                 syncs=recent_syncs(user["email"]))
 
 
@@ -355,8 +411,10 @@ def overall(refresh: bool = False, user=Depends(who)):
         if person["role"] != "author":
             continue
         found, _ = resolve(person, data)
-        row = figures(data["people"][found], months) if found else None
-        leads.append(dict(name=person["name"], **(row or dict(questions=0, mcq=0, coding=0, tests=0, courses=0, readings=0, trend=[0] * len(months)))))
+        pend = data.get("pending", False)
+        row = figures(data["people"][found], months, pend) if found else None
+        empty = None if pend else 0
+        leads.append(dict(name=person["name"], **(row or dict(questions=empty, mcq=empty, coding=empty, tests=0, courses=0, readings=0, trend=[0] * len(months)))))
         if row:
             trend = [a + b for a, b in zip(trend, row["trend"])]
     return dict(freshness(data), totals=data["totals"], months=months, leads=leads, trend=trend)
