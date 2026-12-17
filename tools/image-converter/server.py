@@ -1853,6 +1853,20 @@ def find_page(section: dict[str, Any], record: dict[str, Any]) -> tuple[Optional
     return best
 
 
+def find_page_anywhere(content: dict[str, Any], record: dict[str, Any]) -> tuple[Optional[dict[str, Any]], Optional[dict[str, Any]], float]:
+    """The same lesson wherever it already sits in the series, matched by its title. A unit that was named differently the first time
+    ("Unit 1" against "01 - Unit I - Data Representation...") must not make the lesson look new. If it is in two places, the one whose
+    unit title is closer wins."""
+    best, key = (None, None, 0.0), (0.0, 0.0)
+    for section in content.get("contentSections", []) or []:
+        unit_score = similarity(record["unitTitle"], section.get("title", ""))
+        for page in section.get("contentPages", []) or []:
+            score = similarity(record["topicTitle"], page.get("title", ""))
+            if score >= 0.9 and (score, unit_score) > key:
+                best, key = (section, page, score), (score, unit_score)
+    return best
+
+
 def build_upload_plan(
     content: dict[str, Any],
     records: list[dict[str, Any]],
@@ -1866,19 +1880,32 @@ def build_upload_plan(
     for record in records:
         section, section_score = find_section(content, record)
         section_action = "update"
+        anywhere = None
         if not section or section_score < 0.72:
-            if not create_missing:
+            anywhere = find_page_anywhere(content, record)
+            if anywhere[1] is not None:                 # the lesson is already in the series, under a unit with another name
+                section, section_score = anywhere[0], 0.72
+            elif not create_missing:
                 unmatched.append({**record, "reason": "No matching unit/chapter"})
                 continue
-            section = None
-            section_action = "create"
+            else:
+                section = None
+                section_action = "create"
 
         page = None
         page_score = 0.0
         page_match = "new"
         page_action = "create"
         if section:
-            page, page_score, page_match = find_page(section, record)
+            if anywhere is not None and anywhere[1] is not None:
+                page, page_score, page_match = anywhere[1], anywhere[2], "title"
+            else:
+                page, page_score, page_match = find_page(section, record)
+            if (not page or page_score < 0.62) and anywhere is None:
+                found = find_page_anywhere(content, record)       # not in this unit, but in another one
+                if found[1] is not None:
+                    section, section_score = found[0], max(section_score, 0.72)
+                    page, page_score, page_match = found[1], found[2], "title"
             if page and page_score >= 0.62:
                 page_action = "update"
             elif not create_missing:

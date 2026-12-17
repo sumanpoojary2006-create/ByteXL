@@ -48,3 +48,27 @@ def test_the_question_index_answers_by_title_and_id_and_learns_new_questions():
     assert [q["_id"] for q in server.published_questions_named(["Brand new"])] == ["n1"]     # known at once, without reading ByteXL again
     assert time.time() - started < 0.2
     server._QI.update(at=0.0, title={}, dups=set(), id={})
+
+
+def test_a_lesson_already_in_the_series_is_replaced_even_when_its_unit_was_named_differently():
+    series = {"_id": "s1", "title": "demo", "contentSections": [
+        {"_id": "old", "title": "Unit 1", "contentPages": [{"_id": "p1", "title": "Binary Numbers and Number Systems"}, {"_id": "p2", "title": "Octal and Hexadecimal Numbers"}]}]}
+    records = server.markdown_records([
+        {"path": "reading/01 - Unit I - Data Representation/01.01 - Binary Numbers and Number Systems.md", "markdown": "# a"},
+        {"path": "reading/01 - Unit I - Data Representation/01.02 - Octal and Hexadecimal Numbers.md", "markdown": "# b"},
+        {"path": "reading/02 - Unit II - Digital Logic/02.01 - Brand New Lesson.md", "markdown": "# c"}])
+    plan = server.build_upload_plan(series, records, True)
+    by_title = {i["topicTitle"]: i for i in plan["items"]}
+    assert (plan["updates"], plan["creates"]) == (2, 1)                              # the two lessons that exist are replaced, not made again
+    assert {by_title[t]["pageId"] for t in by_title if by_title[t]["pageAction"] == "update"} == {"p1", "p2"}
+    assert all(by_title[t]["sectionId"] == "old" for t in by_title if by_title[t]["pageAction"] == "update")      # in the unit where they already are
+    assert [i["pageAction"] for i in plan["items"] if "Brand New" in i["topicTitle"]] == ["create"]
+
+
+def test_the_same_lesson_in_two_units_is_updated_in_the_closer_one():
+    series = {"_id": "s1", "title": "demo", "contentSections": [
+        {"_id": "old", "title": "Unit 1", "contentPages": [{"_id": "p1", "title": "Binary Numbers"}]},
+        {"_id": "new", "title": "01 - Unit I - Data Representation", "contentPages": [{"_id": "p9", "title": "Binary Numbers"}]}]}
+    records = server.markdown_records([{"path": "reading/01 - Unit I - Data Representation/01.01 - Binary Numbers.md", "markdown": "# a"}])
+    plan = server.build_upload_plan(series, records, True)
+    assert [(i["sectionId"], i["pageId"]) for i in plan["items"]] == [("new", "p9")]
