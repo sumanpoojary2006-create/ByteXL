@@ -550,51 +550,67 @@ function waitHtml(title,note){return '<div class="wait"><div class="wait-ring"><
 function showWait(host,title,steps,keep){const t0=Date.now();if(!keep)host.innerHTML=waitHtml(title,steps[0][1]);const timer=setInterval(()=>{const n=host.querySelector('.wait-n');if(!n){clearInterval(timer);return}const s=(Date.now()-t0)/1000,cur=[...steps].reverse().find(x=>s>=x[0])||steps[0];n.textContent=cur[1]+' · '+Math.floor(s)+' s'},500);return()=>clearInterval(timer)}
 const fmt=n=>n===null?'…':Number(n||0).toLocaleString();   // null means "still being counted", never a zero
 async function auth(){const h={};if(devEmail)h['X-Studio-Email']=devEmail;else if(clerk&&clerk.session)h.Authorization='Bearer '+await clerk.session.getToken();return h}
+/* ---------- saved copy: the last answers are kept in this browser and drawn at once; the server's answer then replaces them ---------- */
+const SCK='studioSaved:';
+function saved(k){try{const o=JSON.parse(localStorage.getItem(SCK+(user?user.email:'')+':'+k)||'null');return o&&Date.now()-o.t<14*864e5?o.d:null}catch(e){return null}}
+function save(k,d){try{if(user&&!user.warm)localStorage.setItem(SCK+user.email+':'+k,JSON.stringify({t:Date.now(),d}))}catch(e){}}
+function forgetSaved(){try{Object.keys(localStorage).filter(k=>k.startsWith(SCK)||k==='studioWarmMe').forEach(k=>localStorage.removeItem(k))}catch(e){}}
+const isWarm=()=>!!(user&&user.warm);
+function warmMe(){try{const m=JSON.parse(localStorage.getItem('studioWarmMe')||'null');if(!m||!m.email)return null;if(!devEmail&&!/__client_uat[^=;]*=[1-9]/.test(document.cookie))return null;return Object.assign({},m,{warm:true})}catch(e){return null}}
 async function api(path,quiet){const r=await fetch(base+path,{headers:await auth(),quiet,cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
 
 /* ---------- sign in ---------- */
 function loadScript(src,attrs={}){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.crossOrigin='anonymous';for(const[k,v]of Object.entries(attrs))s.setAttribute(k,v);s.onload=ok;s.onerror=()=>no(Error('Email sign-in could not load. Check your connection.'));document.head.append(s)})}
 function showError(m){el('authError').hidden=!m;el('authError').textContent=m||''}
 async function enter(){
- try{user=await api('/studio/api/me')}catch(e){showError(e.message);devEmail='';sessionStorage.removeItem('studioEmail');return false}
+ try{user=await api('/studio/api/me');try{localStorage.setItem('studioWarmMe',JSON.stringify(user))}catch(e){}}catch(e){user=null;el('app').hidden=true;el('login').hidden=false;showError(e.message);devEmail='';sessionStorage.removeItem('studioEmail');return false}
  el('login').hidden=true;el('app').hidden=false;el('meName').textContent=user.name;el('avatar').textContent=user.name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
  setMode("review");loadMine();loadCatalog();acPrefetch();return true;
 }
+function warmShell(){const wm=warmMe();if(!wm)return;user=wm;el('login').hidden=true;el('app').hidden=false;el('meName').textContent=user.name;el('avatar').textContent=user.name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();setMode('review');drawSavedMine()}
+function coldShell(){if(isWarm()){user=null;el('app').hidden=true;el('login').hidden=false}}
 async function boot(){
+ warmShell();
  if(location.protocol==='file:'){showError('Open Content Studio from its web address, not from the file. Start the platform and visit /workflow.');return}
  try{
   const cfg=await (await fetch(base+'/studio/api/config')).json();
-  if(cfg.dev){el('devBox').hidden=false;const go=()=>{devEmail=el('devEmail').value.trim().toLowerCase();if(!devEmail)return;sessionStorage.setItem('studioEmail',devEmail);showError('');enter()};el('devGo').onclick=go;el('devEmail').onkeydown=e=>{if(e.key==='Enter')go()};if(devEmail){el('devEmail').value=devEmail;enter()}return}
+  if(cfg.dev){el('devBox').hidden=false;const go=()=>{devEmail=el('devEmail').value.trim().toLowerCase();if(!devEmail)return;sessionStorage.setItem('studioEmail',devEmail);showError('');enter()};el('devGo').onclick=go;el('devEmail').onkeydown=e=>{if(e.key==='Enter')go()};if(devEmail){el('devEmail').value=devEmail;enter()}else coldShell();return}
   if(!cfg.ready){showError('Email sign-in is not connected yet.');return}
   const issuer=new URL(cfg.issuer);if(issuer.protocol!=='https:'||!/^pk_(test|live)_/.test(cfg.publishableKey))throw Error('Email sign-in configuration is invalid.');
   await loadScript(issuer.origin+'/npm/@clerk/ui@1/dist/ui.browser.js');
   await loadScript(issuer.origin+'/npm/@clerk/clerk-js@6/dist/clerk.browser.js',{'data-clerk-publishable-key':cfg.publishableKey});
   clerk=window.Clerk;await clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});
   if(clerk.user){if(!await enter()){el('authMount').innerHTML='<button id="other">Use a different email</button>';el('other').onclick=async()=>{await clerk.signOut();location.reload()}}}
-  else{document.querySelector('.sign').classList.add('clerk');clerk.mountSignIn(el('authMount'),{routing:'hash',fallbackRedirectUrl:location.origin+'/workflow'});clerk.addListener(s=>{if(s.user&&!user)enter()})}
- }catch(e){showError(e.message)}
+  else{coldShell();document.querySelector('.sign').classList.add('clerk');clerk.mountSignIn(el('authMount'),{routing:'hash',fallbackRedirectUrl:location.origin+'/workflow'});clerk.addListener(s=>{if(s.user&&(!user||user.warm))enter()})}
+ }catch(e){coldShell();showError(e.message)}
 }
 el('refresh').onclick=()=>{el('refresh').disabled=true;loadMine(true).finally(()=>el('refresh').disabled=false)};
-el('signout').onclick=async()=>{sessionStorage.removeItem('studioEmail');if(clerk)await clerk.signOut();location.reload()};
+el('signout').onclick=async()=>{forgetSaved();sessionStorage.removeItem('studioEmail');if(clerk)await clerk.signOut();location.reload()};
 
 /* ---------- my metrics ---------- */
 function countUp(node,to){if(to==null){node.textContent='…';return}const start=performance.now(),from=0;const step=t=>{const p=Math.min(1,(t-start)/700);node.textContent=fmt(Math.round(from+(to-from)*(1-Math.pow(1-p,3))));if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
 let mineTries=0;
-async function loadMine(refresh=false){
- if(!mineTries)el('trendSum').textContent='Gathering your numbers. The first visit can take a minute.';
- try{
-  const d=await api('/studio/api/metrics/me'+(refresh?'?refresh=true':''));const m=d.mine;
-  const set=(k,v,sub)=>{const t=document.querySelector('.tile[data-k="'+k+'"]');t.classList.remove('skel');countUp(t.querySelector('.v'),v);t.querySelector('.s').textContent=sub||' '};
+function drawMine(d){const m=d.mine;
+  const set=(k,v,sub)=>{const t=document.querySelector('.tile[data-k="'+k+'"]');t.classList.remove('skel');countUp(t.querySelector('.v'),v);t.querySelector('.s').textContent=sub||' '};
   set('questions',m.questions,m.questions==null?(d.error?'Could not count':'Counting…'):'MCQ '+fmt(m.mcq)+' · Coding '+fmt(m.coding));set('readings',m.readings);set('courses',m.courses);set('tests',m.tests);
   if(d.rank.questions){el('rankQ').hidden=false;el('rankQ').textContent='#'+d.rank.questions}
   if(d.rank.courses){el('rankC').hidden=false;el('rankC').textContent='#'+d.rank.courses}
-  mineTries=0;const max=Math.max(1,...m.trend);el('bars').replaceChildren();
+  const max=Math.max(1,...m.trend);el('bars').replaceChildren();
   d.months.forEach((mo,i)=>{const col=document.createElement('div');const v=document.createElement('em');v.textContent=m.trend[i]||'';const b=document.createElement('i');b.style.height=Math.max(4,m.trend[i]/max*100)+'%';const l=document.createElement('small');l.textContent=new Date(mo+'-01T00:00:00').toLocaleString('en',{month:'short'}).slice(0,3);col.append(v,b,l);el('bars').append(col)});
   el('trendSum').textContent=(d.pending?'Your tests, courses and readings are ready':fmt(m.trend.reduce((a,b)=>a+b,0))+' in 12 months')+(!d.pending&&d.asOf?' · as of '+new Date(d.asOf).toLocaleDateString('en',{day:'numeric',month:'short'}):'')+(d.pending?(d.error?' · the question counts could not be read':' · counting questions'+(d.read?' ('+fmt(d.read)+' of about '+fmt(d.expected)+')':'')):d.refreshing?' · refreshing…':'');
+  renderSyncs(d.syncs||[]);
+}
+function drawSavedMine(){const c=saved('metrics');if(c){try{drawMine(c)}catch(e){}}}
+async function loadMine(refresh=false){
+ if(isWarm())return;
+ if(!mineTries&&!document.querySelector('.tile:not(.skel)'))drawSavedMine();
+ try{
+  const d=await api('/studio/api/metrics/me'+(refresh?'?refresh=true':''));
+  drawMine(d);if(!d.pending)save('metrics',d);mineTries=0;
   clearTimeout(window.mineTimer);if(d.pending&&!d.error)window.mineTimer=setTimeout(()=>loadMine(),3000);else if(d.refreshing)window.mineTimer=setTimeout(()=>loadMine(),20000);
-  renderSyncs(d.syncs);
  }catch(e){renderSyncs([]);if(++mineTries<6){el('trendSum').textContent='Still gathering your numbers…';clearTimeout(window.mineTimer);window.mineTimer=setTimeout(()=>loadMine(),12000)}else{el('trendSum').textContent='Could not load numbers. Press ↻ to try again.';for(const t of $$('.tile.skel')){t.classList.remove('skel');t.querySelector('.v').textContent='–'}}}
 }
+
 function renderSyncs(rows){
  const box=el('syncRows');box.replaceChildren();
  for(let i=0;i<4;i++){const r=rows[i],row=document.createElement('div');row.className='srow'+(r?'':' ghost');
@@ -622,7 +638,7 @@ el('overallClose').onclick=()=>{clearTimeout(window.ovTimer);el('overall').close
 let catalogLoading=true,catalog=[],scope='mine',targetId='',targetTitle='',pick=-1;
 const ACC=['#169bd6','#1fb8a0','#8b5fd6','#f29a43','#d4569b'];const GRAD=['linear-gradient(135deg,#169bd6,#2a62c4)','linear-gradient(135deg,#1fb8a0,#1a8fc2)','linear-gradient(135deg,#8b5fd6,#d4569b)','linear-gradient(135deg,#f29a43,#e0623c)','linear-gradient(135deg,#7f6be0,#a456c4)'];
 const ago=t=>{if(!t)return '';const d=Math.floor((Date.now()-Date.parse(t))/864e5);return d<1?'today':d===1?'yesterday':d<30?d+' days ago':new Date(t).toLocaleDateString('en',{day:'numeric',month:'short'})};
-async function loadCatalog(){catalogLoading=true;renderMine();try{catalog=(await api('/studio/api/courses?scope='+scope)).items}catch(e){catalog=[]}catalogLoading=false;renderMine();renderResults()}
+async function loadCatalog(){if(isWarm())return;const sc=saved('courses:'+scope);if(sc){catalog=sc.items;catalogLoading=false}else catalogLoading=true;renderMine();try{const r=await api('/studio/api/courses?scope='+scope);catalog=r.items;save('courses:'+scope,r)}catch(e){if(!sc)catalog=[]}catalogLoading=false;renderMine();renderResults()}
 const shown=()=>{const q=el('search').value.trim().toLowerCase();return catalog.filter(c=>!q||c.title.toLowerCase().includes(q)||c.id.toLowerCase().includes(q))};
 function choose(c){targetId=c?c.id:'';targetTitle=c?c.title:'';el('search').value=targetTitle;el('find').classList.toggle('picked',!!c);el('clearTarget').hidden=!c;el('dropTarget').textContent=c?'→ '+c.title:'New course';closeResults();renderMine();if(el('file').files[0])checkFile()}
 function renderMine(){
@@ -974,12 +990,20 @@ async function prLoadAssets(root){const imgs=[...root.querySelectorAll('img[data
  await Promise.all([one(),one(),one(),one(),one(),one()])}
 const assetUrls=new Map();
 
-async function prRefresh(){
- let stopB=()=>{};if(!prLoaded&&!prCur)stopB=showWait(el('prHome'),'Loading the reviews',[[0,'Asking the server'],[5,'The server is waking up, this can take up to a minute']]);
- try{const [pk,mine]=await Promise.all([api('/studio/api/packages'),isMgr()?{rows:[]}:api('/studio/api/reading/mine',true).catch(()=>({rows:[]}))]);prRows=pk;prMine=mine.rows;prLoaded=true;stopB()}catch(e){stopB();el('prHome').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
+const prSig=x=>JSON.stringify(x);
+function prPaint(){
  el('prSend').hidden=isMgr();el('prPlat').hidden=isMgr();el('prBoard').classList.toggle('on',prMode==='board');el('prListBtn').classList.toggle('on',prMode==='list');el('prMe').classList.toggle('on',prMeOnly);
  if(prCur)return prDetail(false);
  prHome()
+}
+async function prRefresh(){
+ if(!prLoaded){const sp=saved('packages');if(sp){prRows=sp;const sm=saved('mine');prMine=sm?sm.rows:[];prLoaded=true;prPaint()}}
+ if(isWarm())return;
+ let stopB=()=>{};if(!prLoaded&&!prCur)stopB=showWait(el('prHome'),'Opening the reviews',[[0,'Asking the server'],[8,'The server was asleep and is starting up']]);
+ const mineP=isMgr()?Promise.resolve({rows:[]}):api('/studio/api/reading/mine',true).catch(()=>null);
+ try{const pk=await api('/studio/api/packages');const changed=prSig(pk)!==prSig(prRows)||!prLoaded;prRows=pk;save('packages',pk);prLoaded=true;stopB();if(changed)prPaint()}catch(e){stopB();if(!prLoaded)el('prHome').innerHTML='<div class="err-box">'+esc(e.message)+'</div>';return}
+ const mine=await mineP;
+ if(mine){const changed=prSig(mine.rows)!==prSig(prMine);prMine=mine.rows;save('mine',mine);if(changed)prPaint()}
 }
 function prWhoFill(){
  const sel=el('prWho');sel.hidden=!isMgr();if(!isMgr())return;
@@ -1339,7 +1363,7 @@ function acLanding(){if(AC.course)return;el('acBack').hidden=true;el('acScope').
 function acResults(){if(!AC.course)return acLanding();const q=el('acQ').value.trim().toLowerCase(),rows=(AC.list||[]).filter(c=>!q||c.title.toLowerCase().includes(q)||c.id.toLowerCase().includes(q)).slice(0,8),box=el('acRes');
  box.innerHTML=rows.length?rows.map(c=>'<button data-id="'+esc(c.id)+'"><b>'+esc(c.title)+'</b><small>'+c.chapters+' units · '+c.topics+' lessons</small></button>').join(''):'<div class="ac-empty">No course matches</div>';
  box.querySelectorAll('button').forEach(b=>b.onmousedown=()=>acOpen(b.dataset.id))}
-async function acPrefetch(){try{if(!AC.list)AC.list=(await api('/studio/api/courses?scope='+AC.scope)).items}catch(e){}}
+async function acPrefetch(){if(isWarm())return;if(!AC.list){const sc=saved('courses:'+AC.scope);if(sc)AC.list=sc.items}try{const r=await api('/studio/api/courses?scope='+AC.scope);save('courses:'+AC.scope,r);if(!AC.list||prSig(r.items)!==prSig(AC.list)){AC.list=r.items;if(!el('addc').hidden)acResults()}}catch(e){}}
 function acClose(){AC.course=null;el('acQ').value='';acLanding()}
 el('acBack').onclick=acClose;
 el('acQ').addEventListener('focus',()=>{if(AC.course){el('acRes').hidden=false;acStart()}});el('acQ').addEventListener('input',()=>{if(AC.course)el('acRes').hidden=false;acResults()});el('acQ').addEventListener('blur',()=>setTimeout(()=>{el('acRes').hidden=true},150));

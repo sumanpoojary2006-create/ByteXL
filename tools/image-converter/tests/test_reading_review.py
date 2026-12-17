@@ -191,3 +191,46 @@ def test_manager_approves_a_topic_a_chapter_or_a_unit_and_the_lead_uploads_only_
     ev = [json.loads(x) for x in c.post(f"{base}/lessons/push", json={"paths": changed}).text.splitlines()]
     assert ev[-1]["kind"] == "success" and calls == [set(changed)]
     assert c.get(base).json()["status"] == "Published"
+
+
+def test_records_from_github_are_read_together_and_in_order(monkeypatch):
+    import threading
+    import time
+    import review_store
+
+    class Slow:
+        kind = "github"
+
+        def __init__(self):
+            self.live = self.peak = 0
+            self.lock = threading.Lock()
+
+        def get(self, path):
+            with self.lock:
+                self.live += 1
+                self.peak = max(self.peak, self.live)
+            time.sleep(0.05)
+            with self.lock:
+                self.live -= 1
+            return path.encode()
+
+    slow = Slow()
+    review_store.use(slow)
+    try:
+        paths = [f"meta/{i}.json" for i in range(12)]
+        started = time.time()
+        got = review_store.read_many(paths)
+        assert got == [p.encode() for p in paths]                 # same order as asked
+        assert slow.peak > 1 and time.time() - started < 0.4      # not 12 x 50 ms one after another
+    finally:
+        review_store.use(None)
+
+
+def test_reviews_use_the_one_shared_platform_list(monkeypatch):
+    team = {"manager": {"email": "boss@x.test", "name": "Boss"}, "contentLeads": [{"email": "lead@x.test", "name": "Lead", "bytexlId": "u1"}]}
+    monkeypatch.setenv("REVIEW_TEAM_JSON", json.dumps(team))
+    c, who, fake = make()
+    fake.platform_lists = lambda: (list(fake.series.values()), set(), {"s2"})    # series, course titles, ids a course page uses
+    fake.courses_cached = lambda: (_ for _ in ()).throw(AssertionError("the course list must not be downloaded again"))
+    rows = c.get("/studio/api/reading/mine").json()["rows"]
+    assert {r["id"]: r["inCourse"] for r in rows} == {"s1": False, "s2": True}

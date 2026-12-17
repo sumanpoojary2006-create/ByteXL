@@ -3,6 +3,7 @@ import bisect
 import json
 import logging
 import os
+import re
 import threading
 import time
 from collections import Counter, defaultdict
@@ -424,6 +425,23 @@ _picker = {"at": 0.0, "data": None}
 _picker_lock = threading.Lock()
 
 
+LINK = re.compile(r"/(?:reading|content)/([A-Za-z0-9]+)/")
+
+
+def reading_ids_in(courses):
+    """The ids of every reading series some course page already links to."""
+    used = set()
+    for course in courses:
+        for module in course.get("modules") or []:
+            for topic in module.get("topics") or []:
+                for sub in topic.get("subTopics") or []:
+                    if sub.get("topicType") == "readingMaterial":
+                        hit = LINK.search(sub.get("data") or "")
+                        if hit:
+                            used.add(hit.group(1))
+    return used
+
+
 def _picker_build():
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(2) as pool:
@@ -431,10 +449,11 @@ def _picker_build():
         b = pool.submit(lambda: listing(_fetch["get"]("/api/courses")))
         series, courses = a.result(), b.result()
     titles = {" ".join(str(c.get("title") or "").split()).casefold() for c in courses}
-    _picker.update(at=time.time(), data=(series, titles))
+    used = reading_ids_in(courses)
+    _picker.update(at=time.time(), data=(series, titles, used))
     _picker_fresh["skip"] = False
     try:
-        review_store.store().put(PICKER_SNAPSHOT, json.dumps(dict(series=series, titles=sorted(titles))).encode(), "Update the course list snapshot")
+        review_store.store().put(PICKER_SNAPSHOT, json.dumps(dict(series=series, titles=sorted(titles), used=sorted(used))).encode(), "Update the course list snapshot")
     except Exception:
         pass
     return _picker["data"]
@@ -458,8 +477,8 @@ def picker_lists():
             raw = json.loads(review_store.store().get(PICKER_SNAPSHOT) or "null")
         except Exception:
             raw = None
-        if raw:
-            data = (raw["series"], set(raw["titles"]))
+        if raw and "used" in raw:
+            data = (raw["series"], set(raw["titles"]), set(raw["used"]))
             with _picker_lock:
                 if not _picker["data"]:
                     _picker.update(at=1.0, data=data)                     # a saved copy is old by definition, so it is refreshed below
@@ -495,7 +514,7 @@ def clear_picker():
 @router.get("/courses")
 def courses_for_picker(scope: str = "mine", user=Depends(who)):
     """Reading series a person can sync into. 'mine' is the ones they authored on ByteXL."""
-    series, titles = picker_lists()
+    series, titles, _ = picker_lists()
     creators = {(i.get("createdBy") or {}).get("name") for i in series}
     for item in series:
         creators.update(a.get("name") for a in item.get("authors") or [])

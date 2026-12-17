@@ -35,12 +35,18 @@ def platform():
 
 
 def series_list(m):
+    shared = getattr(m, "platform_lists", None)
+    if shared:                       # the one saved copy of the platform lists: it answers at once, even right after the host woke up
+        return shared()[0]
     import course_package
     return m.cached_list(("series",), lambda: course_package.listing(m.bytexl_get("/api/content/v2/list?pageSize=10000")), stale=True)
 
 
 def used_series(m):
     """The ids of every reading series some course page already links to."""
+    shared = getattr(m, "platform_lists", None)
+    if shared:
+        return shared()[2]
     used = set()
     for course in m.courses_cached():
         for module in course.get("modules") or []:
@@ -63,15 +69,20 @@ def published_through_review():
     return {r.get("readingId") for r in pr.records().values() if r.get("source") == "platform" and r["status"] == pr.PUBLISHED}
 
 
+_claims = {"data": None}
+
+
 def claims():
-    """Series a lead took over from someone else: {series id: {email, name}}."""
-    out = {}
-    for path in review_store.store().list("claims/"):
-        raw = review_store.store().get(path)
-        if raw:
-            c = json.loads(raw)
-            out[c["id"]] = c
-    return out
+    """Series a lead took over from someone else: {series id: {email, name}}. Kept in memory: the list is only ever changed here."""
+    if _claims["data"] is None:
+        out = {}
+        paths = review_store.store().list("claims/")
+        for raw in review_store.read_many(paths):
+            if raw:
+                c = json.loads(raw)
+                out[c["id"]] = c
+        _claims["data"] = out
+    return dict(_claims["data"])
 
 
 def bytexl_id(user):
@@ -130,6 +141,7 @@ def take_over(series_id: str, user=Depends(studio.who)):
     r = review_of(series_id)
     if r and r["ownerEmail"] != user["email"]:
         raise HTTPException(409, f"{r['ownerName']} already has this series in review.")
+    _claims["data"] = None
     review_store.store().put(f"claims/{series_id}.json", json.dumps(dict(id=series_id, email=user["email"], name=user["name"], at=pr.now())).encode(), f"{user['name']} took over {series.get('title')}")
     return series_row(series, claimed=True)
 
@@ -139,6 +151,7 @@ def release(series_id: str, user=Depends(studio.who)):
     c = claims().get(series_id)
     if not c or c["email"] != user["email"]:
         raise HTTPException(404, "You have not taken this series over.")
+    _claims["data"] = None
     review_store.store().delete(f"claims/{series_id}.json")
     return dict(ok=True)
 

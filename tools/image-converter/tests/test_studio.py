@@ -118,7 +118,7 @@ def test_a_host_that_woke_up_answers_from_the_saved_numbers_and_the_saved_list(c
         studio._picker_build()
         studio._picker.update(at=0.0, data=None)
         got = studio.picker_lists()
-        assert got[0] and isinstance(got[1], set)
+        assert got[0] and isinstance(got[1], set) and isinstance(got[2], set)
     finally:
         studio._picker.update(at=0.0, data=None)
         review_store.use(None)

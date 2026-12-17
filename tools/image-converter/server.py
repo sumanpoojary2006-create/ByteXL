@@ -55,6 +55,8 @@ studio.configure(get=lambda path: bytexl_get(path), stream=lambda path: bytexl_s
 def warm_studio_numbers():
     if os.getenv("STUDIO_WARM", "1") == "1" and not os.getenv("PYTEST_CURRENT_TEST"):
         studio.warm()
+        # the review records and claims are read from GitHub on first use: do it now, so the first person to open Reviews does not wait for it
+        threading.Thread(target=lambda: [studio._safe(f) for f in (package_review.records, reading_review.claims)], daemon=True).start()
 
 @app.middleware("http")
 async def review_cache_control(request: Request, call_next):
@@ -1049,6 +1051,11 @@ def published_questions_named(titles) -> list[dict[str, Any]]:
 
 def published_tests_cached() -> list[dict[str, Any]]:
     return cached_list(("tests",), lambda: list(bytexl_stream_items("/api/tests?builderListView=true")))
+
+
+def platform_lists():
+    """(series, course titles, ids of series a course page uses): one download shared by Reviews and Add to course, saved between wake-ups."""
+    return studio.picker_lists()
 
 
 def courses_cached() -> list[dict[str, Any]]:

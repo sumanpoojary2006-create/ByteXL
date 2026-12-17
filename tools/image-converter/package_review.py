@@ -53,8 +53,8 @@ def records():
     with _lock:
         if _records["data"] is None:
             found = {}
-            for path in review_store.store().list("meta/"):
-                raw = review_store.store().get(path)
+            paths = review_store.store().list("meta/")
+            for raw in review_store.read_many(paths):
                 if raw:
                     r = json.loads(raw)
                     found[r["id"]] = r

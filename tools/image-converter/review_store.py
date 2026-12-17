@@ -195,6 +195,17 @@ class GitHubStore:
         return sorted(e["path"] for e in response.json().get("tree", []) if e["type"] == "blob" and e["path"].startswith(prefix))
 
 
+def read_many(paths):
+    """The contents of several files, in order. On GitHub each read is a round trip, so they are done together
+    (one wait instead of one per file); a local folder is instant and is read one by one."""
+    s = store()
+    if getattr(s, "kind", "") != "github" or len(paths) < 2:
+        return [s.get(p) for p in paths]
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(min(16, len(paths))) as pool:
+        return list(pool.map(s.get, paths))
+
+
 _store = {"s": None}
 
 
