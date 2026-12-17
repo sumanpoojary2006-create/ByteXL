@@ -57,6 +57,13 @@ def warm_studio_numbers():
         studio.warm()
         # the review records and claims are read from GitHub on first use: do it now, so the first person to open Reviews does not wait for it
         threading.Thread(target=lambda: [studio._safe(f) for f in (package_review.records, reading_review.claims)], daemon=True).start()
+        # what a ZIP check reads from ByteXL (questions, tests, courses, series, who the token is): ready before anyone drops a ZIP
+        def warm_sync_lists():
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(4) as pool:
+                for f in (build_question_index, published_tests_cached, courses_cached, package_uploader):
+                    pool.submit(studio._safe, f)
+        threading.Thread(target=warm_sync_lists, daemon=True).start()
 
 @app.middleware("http")
 async def review_cache_control(request: Request, call_next):
@@ -634,11 +641,26 @@ def bytexl_post(path: str, payload: Any) -> Any:
     try:
         resp = requests.post(f"{BYTEXL_API_BASE}{path}", json=with_author(path, payload), headers=auth_headers(), timeout=90)
         resp.raise_for_status()
-        return resp.json()
+        result = resp.json()
+        if path == "/api/questions/batch":
+            remember_created_questions(payload, result)
+        return result
     except requests.RequestException as exc:
         raise HTTPException(502, f"ByteXL update failed: {exc}") from exc
     except ValueError as exc:
         raise HTTPException(502, "ByteXL returned an invalid response") from exc
+
+
+def remember_created_questions(sent, result):
+    """Questions just created are known to the saved question index at once."""
+    try:
+        by_title = {q.get("title"): q for q in sent if isinstance(q, dict)} if isinstance(sent, list) else {}
+        saved = result.get("data", result) if isinstance(result, dict) else result
+        for item in saved if isinstance(saved, list) else []:
+            if isinstance(item, dict) and item.get("_id"):
+                question_index_add({**by_title.get(item.get("title"), {}), **item})
+    except Exception:
+        pass
 
 
 def validate_questions_with_bytexl(questions: list[dict[str, Any]]) -> tuple[Any, Optional[str]]:
@@ -990,7 +1012,7 @@ def clear_list_cache():
     studio.clear_picker()
 
 
-_STALE_KEYS = {("series",)}
+_STALE_KEYS = {("series",), ("tests",), ("courses",)}
 LIST_STALE = 6 * 3600     # an expired list is still served, at once, while a new one is fetched behind it
 
 
@@ -1036,21 +1058,105 @@ def _cached_list_build(key, build):
     return value
 
 
-def published_questions_named(titles) -> list[dict[str, Any]]:
-    """Only the published questions whose title is in `titles`, kept slim. Streams the 125k list, so memory stays small."""
-    wanted = frozenset(titles)
+QUESTIONS_PATH = "/api/questions?status=published&summaryScreen=true"
+QI_FRESH = 15 * 60          # a saved question index younger than this is used as it is; older is used at once and renewed behind
+_QI = {"at": 0.0, "title": {}, "dups": set(), "id": {}, "lock": threading.Lock(), "build": threading.Lock(), "running": False, "error": ""}
 
-    def build():
-        kept = []
-        for item in bytexl_stream_items("/api/questions?status=published&summaryScreen=true"):
-            if item.get("title") in wanted:
-                kept.append({k: item.get(k) for k in ("_id", "title", "type", "tags", "status") if k in item})
-        return kept
-    return cached_list(("questions", wanted), build)
+
+def _qi_pack(item):
+    return (item.get("_id"), item.get("title"), item.get("type"), tuple(item.get("tags") or ()), item.get("status"))
+
+
+def _qi_unpack(rec):
+    return {"_id": rec[0], "title": rec[1], "type": rec[2], "tags": list(rec[3]), "status": rec[4]}
+
+
+def question_index_state():
+    return dict(at=_QI["at"], size=len(_QI["id"]), building=_QI["running"], error=_QI["error"])
+
+
+def build_question_index():
+    """One pass over ByteXL's published questions, kept as a title and id lookup. About ten seconds on a good connection, so it runs
+    behind the scenes and a check reads the saved copy instead of scanning 245 MB each time."""
+    with _QI["build"]:
+        if time.time() - _QI["at"] < 60:          # someone just finished one
+            return
+        _QI["running"], _QI["error"] = True, ""
+        try:
+            by_title, dups, by_id = {}, set(), {}
+            for item in bytexl_stream_large(QUESTIONS_PATH):
+                rec = _qi_pack(item)
+                if not rec[0] or not rec[1]:
+                    continue
+                if rec[1] in by_title:
+                    dups.add(rec[1])
+                by_title[rec[1]] = rec
+                by_id[rec[0]] = rec
+            with _QI["lock"]:
+                _QI.update(at=time.time(), title=by_title, dups=dups, id=by_id)
+        except Exception as exc:
+            _QI["error"] = str(getattr(exc, "detail", exc))
+            raise
+        finally:
+            _QI["running"] = False
+            course_package.release_memory()
+
+
+def question_index_ready(refresh=True):
+    """The index, built now if there is none yet. An older one is used at once and renewed in the background."""
+    if not _QI["id"]:
+        build_question_index()
+    elif refresh and time.time() - _QI["at"] > QI_FRESH and not _QI["running"]:
+        threading.Thread(target=_renew_question_index, daemon=True).start()
+
+
+def _renew_question_index():
+    try:
+        _QI["at"] = min(_QI["at"], time.time() - 61)      # so the "just finished" guard lets this one run
+        build_question_index()
+    except Exception:
+        pass
+
+
+def question_index_add(item):
+    """A question this server has just created is known at once, so a second check does not think it is new."""
+    rec = _qi_pack({"status": "published", **{k: v for k, v in item.items() if v is not None}})
+    if not rec[0] or not rec[1]:
+        return
+    with _QI["lock"]:
+        if rec[1] in _QI["title"] and _QI["title"][rec[1]][0] != rec[0]:
+            _QI["dups"].add(rec[1])
+        _QI["title"][rec[1]] = rec
+        _QI["id"][rec[0]] = rec
+
+
+def published_questions_named(titles) -> list[dict[str, Any]]:
+    """The published questions whose title is in `titles`, from the saved index (a title used twice comes back twice)."""
+    question_index_ready()
+    out = []
+    with _QI["lock"]:
+        for title in titles:
+            rec = _QI["title"].get(title)
+            if rec:
+                out.append(_qi_unpack(rec))
+                if title in _QI["dups"]:
+                    out.append(_qi_unpack(rec))
+    return out
+
+
+def published_questions_by_id(ids) -> list[dict[str, Any]]:
+    question_index_ready()
+    with _QI["lock"]:
+        return [_qi_unpack(_QI["id"][i]) for i in ids if i in _QI["id"]]
+
+
+def _slim(keys):
+    return lambda item: {k: item[k] for k in keys if k in item}
 
 
 def published_tests_cached() -> list[dict[str, Any]]:
-    return cached_list(("tests",), lambda: list(bytexl_stream_items("/api/tests?builderListView=true")))
+    slim = _slim(("_id", "title"))
+    return cached_list(("tests",), lambda: [slim(t) for t in bytexl_stream_large("/api/tests?builderListView=true")], stale=True)
 
 
 def platform_lists():
@@ -1059,7 +1165,8 @@ def platform_lists():
 
 
 def courses_cached() -> list[dict[str, Any]]:
-    return cached_list(("courses",), lambda: list(bytexl_stream_items("/api/courses")))
+    slim = _slim(("_id", "title", "createdBy", "authors"))
+    return cached_list(("courses",), lambda: [slim(c) for c in bytexl_stream_large("/api/courses")], stale=True)
 
 
 def published_question_items() -> list[dict[str, Any]]:
@@ -2551,6 +2658,14 @@ async def healthz():
     return {"status": "ok"}
 
 
+_UPLOADER = {}
+
+
+def series_listing():
+    """Every reading series, from the one saved copy that Reviews and Add to course share."""
+    return cached_list(("series",), lambda: course_package.listing(bytexl_get("/api/content/v2/list?pageSize=10000")), stale=True)
+
+
 def package_uploader():
     # Identity is derived from the configured credential, never from a client-supplied name.
     import base64
@@ -2560,11 +2675,13 @@ def package_uploader():
         user_id = identity["_id"]
     except Exception as exc:
         raise HTTPException(400, "Connect a valid ByteXL upload token first.") from exc
-    listing = bytexl_get("/api/content/v2/list?pageSize=10000")
-    for item in listing.get("items") or listing.get("data") or []:
+    if user_id in _UPLOADER:               # who a token belongs to does not change
+        return dict(_UPLOADER[user_id])
+    for item in series_listing():
         for author in [item.get("createdBy") or {}, *(item.get("authors") or [])]:
             if author.get("_id") == user_id and author.get("name"):
-                return {"_id": user_id, "name": author["name"]}
+                _UPLOADER[user_id] = {"_id": user_id, "name": author["name"]}
+                return dict(_UPLOADER[user_id])
     raise HTTPException(400, "Could not confirm the uploader name for this token.")
 
 

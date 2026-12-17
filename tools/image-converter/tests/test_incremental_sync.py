@@ -52,6 +52,7 @@ class Platform:
             published_question_items=lambda: list(self.questions.values()),
             published_tests_cached=lambda: list(self.tests.values()), courses_cached=lambda: list(self.courses.values()), clear_list_cache=lambda: None,
             published_questions_named=lambda titles: [q for q in self.questions.values() if q.get('title') in titles],
+            published_questions_by_id=lambda ids: [q for q in self.questions.values() if q.get('_id') in ids],
             fetch_test_question_ids=lambda key: set(self.tests[key]["questions"]),
             bytexl_get=lambda path: list(self.courses.values()),
             bytexl_courses_save=lambda obj: self.store(self.courses, obj, "course"),

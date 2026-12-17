@@ -37,7 +37,7 @@ def test_full_and_independent_packages():
         replacements=dict(get_upload_token=lambda:"fixture", get_bytexl_id=lambda:str(next(ids)),
             upload_to_s3=lambda name,*args:"https://media.example/"+name,create_onecompiler_workspace=editor,
             fetch_content=lambda _:product,save_content=lambda obj:obj,save_content_page=lambda obj:store(pages,obj),
-            bytexl_post=post,published_test_items=lambda:list(tests.values()),published_question_items=lambda:list(questions.values()),published_tests_cached=lambda:list(tests.values()),published_questions_named=lambda titles:[q for q in questions.values() if q.get('title') in titles],courses_cached=lambda:list(courses.values()),clear_list_cache=lambda:None,
+            bytexl_post=post,published_test_items=lambda:list(tests.values()),published_question_items=lambda:list(questions.values()),published_questions_by_id=lambda ids:[questions[i] for i in ids if i in questions],published_tests_cached=lambda:list(tests.values()),published_questions_named=lambda titles:[q for q in questions.values() if q.get('title') in titles],courses_cached=lambda:list(courses.values()),clear_list_cache=lambda:None,
             fetch_test_question_ids=lambda key:set(tests[key]["questions"]),bytexl_get=lambda path:list(courses.values()),
             bytexl_courses_save=lambda obj:store(courses,obj),bytexl_courses_get=lambda key:courses[key])
         for key,value in replacements.items():
@@ -81,7 +81,7 @@ def test_only_the_ticked_parts_are_sent():
         replacements=dict(get_upload_token=lambda:"fixture", get_bytexl_id=lambda:str(next(ids)),
             upload_to_s3=lambda name,*args:"https://media.example/"+name,create_onecompiler_workspace=editor,
             fetch_content=lambda _:product,save_content=lambda obj:obj,save_content_page=lambda obj:store(pages,obj),
-            bytexl_post=post,published_test_items=lambda:list(tests.values()),published_question_items=lambda:list(questions.values()),published_tests_cached=lambda:list(tests.values()),published_questions_named=lambda titles:[q for q in questions.values() if q.get('title') in titles],courses_cached=lambda:list(courses.values()),clear_list_cache=lambda:None,
+            bytexl_post=post,published_test_items=lambda:list(tests.values()),published_question_items=lambda:list(questions.values()),published_questions_by_id=lambda ids:[questions[i] for i in ids if i in questions],published_tests_cached=lambda:list(tests.values()),published_questions_named=lambda titles:[q for q in questions.values() if q.get('title') in titles],courses_cached=lambda:list(courses.values()),clear_list_cache=lambda:None,
             fetch_test_question_ids=lambda key:set(tests[key]["questions"]),bytexl_get=lambda path:list(courses.values()),
             bytexl_courses_save=lambda obj:store(courses,obj),bytexl_courses_get=lambda key:courses[key])
         for key,value in replacements.items():

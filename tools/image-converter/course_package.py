@@ -29,7 +29,7 @@ item_reporter = ContextVar("package_item_reporter", default=None)
 tick_reporter = ContextVar("package_tick_reporter", default=None)
 # Bump when the published form of a lesson changes (for example the code editor embed), so existing lessons are refreshed once.
 EDITOR_FORMAT = 3
-WORKERS = max(1, int(os.environ.get("SYNC_WORKERS", "4")))   # each worker may hold a picture in memory; the small host has little to spare
+WORKERS = max(1, int(os.environ.get("SYNC_WORKERS", "6")))   # each worker may hold a picture in memory; the small host has little to spare
 
 IMAGE_REF = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)|<img[^>]+src=[\"']([^\"']+)", re.I)
 
@@ -159,6 +159,40 @@ def parse(raw, selected=None):
     return load(raw, selected)[:5]
 
 
+MD_IMAGE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)")
+IMAGE_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")
+
+
+def lesson_image_refs(markdown):
+    """Every local picture a lesson shows, as written. A name with a space in it (images/a b.png) counts, as does one with a title after it."""
+    refs = []
+    for match in MD_IMAGE.finditer(markdown):
+        target = match.group(1).strip()
+        if target.startswith("<") and ">" in target:
+            target = target[1:target.index(">")]
+        else:
+            target = re.sub(r"""\s+(?:"[^"]*"|'[^']*')\s*$""", "", target)
+        refs.append(target)
+    for match in IMAGE_REF.finditer(markdown):
+        if match.group(2):                      # <img src="..."> (the ![](...) form is read above, which allows spaces)
+            refs.append(match.group(2))
+    return [r.split("#")[0].split("?")[0] for r in refs if r and not re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:|//", r)]
+
+
+def image_path_for(names, lesson, ref):
+    """The file in the ZIP that a lesson's picture points to: the path next to the lesson, else the one file with that name."""
+    name = posixpath.normpath(str(PurePosixPath(lesson).parent / urllib.parse.unquote(ref)))
+    if name in names:
+        return name
+    base = PurePosixPath(urllib.parse.unquote(ref)).name
+    same = [n for n in names if PurePosixPath(n).name == base and n.lower().endswith(IMAGE_EXT)]
+    return same[0] if len(same) == 1 else None
+
+
+def missing_images(names, lesson, markdown):
+    return sorted({r for r in lesson_image_refs(markdown) if not image_path_for(names, lesson, r)})
+
+
 def reduced_zip(unpacked, keep):
     """The ZIP without markdown that does not need publishing, so unchanged lessons are not converted again."""
     out = io.BytesIO()
@@ -167,11 +201,10 @@ def reduced_zip(unpacked, keep):
         used = set()
         for path in keep:
             markdown = source.read(path).decode()
-            base = PurePosixPath(path).parent
-            for match in IMAGE_REF.finditer(markdown):
-                ref = (match.group(1) or match.group(2) or "").split("#")[0].split("?")[0]
-                if ref and not re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:|//", ref):
-                    used.add(posixpath.normpath(str(base / urllib.parse.unquote(ref))))
+            for ref in lesson_image_refs(markdown):
+                found = image_path_for(names, path, ref)
+                if found:
+                    used.add(found)
         for info in source.infolist():
             name = info.filename
             if name in ("course.json", "taxonomy.json", "questions.json", "tests.json") or name.endswith("/"):
@@ -328,6 +361,8 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
             callback(item)
         activity(f"{stage.capitalize()} · {name} · {verb.get(action, action)}", advance=advance)
 
+    if not dry and hasattr(api, "clear_list_cache"):
+        api.clear_list_cache()               # a real sync starts from what ByteXL holds now, not from a saved copy
     total = len(files) + len(questions) + len(tests) + int("questions" in stages)
     if "course" in stages:
         total += len(sections) + 1
@@ -377,7 +412,7 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                     reading_id = ""
             if not reading_id:
                 activity("Looking for this course's reading series on ByteXL")
-                found = [x for x in listing(api.bytexl_get("/api/content/v2/list?pageSize=10000")) if same_title(x.get("title"), title)]
+                found = [x for x in (api.series_listing() if hasattr(api, "series_listing") else listing(api.bytexl_get("/api/content/v2/list?pageSize=10000"))) if same_title(x.get("title"), title)]
                 if found and owner and creator_of(found[0]) not in mine:
                     raise ValueError(f"A reading series called {title!r} already exists and belongs to someone else. Change courseTitle in the Setup sheet.")
                 if found:
@@ -422,6 +457,18 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                     decisions[f["path"]] = ("skipped", "No changes since the last upload")
                 if decisions[f["path"]][0] != "skipped":
                     todo.append(f)
+            absent_paths = set()
+            if todo:
+                zip_names = set(zipfile.ZipFile(io.BytesIO(unpacked)).namelist())
+                absent = []
+                for f in todo:
+                    lost = missing_images(zip_names, f["path"], f["markdown"])
+                    if lost:
+                        absent.append((f, lost))
+                        absent_paths.add(f["path"])
+                        note("reading", PurePosixPath(f["path"]).stem, "failed", "Picture not found in the ZIP: " + ", ".join(lost[:3]) + (" and more" if len(lost) > 3 else "") + ". Add the file or fix the name.", advance=0)
+                if absent and not dry:
+                    raise ValueError(f"{len(absent)} lesson(s) show a picture that is not in the ZIP, for example {PurePosixPath(absent[0][0]['path']).stem}: {absent[0][1][0]}")
             if todo and not dry:
                 from starlette.datastructures import UploadFile
                 activity("Preparing lesson images")
@@ -441,6 +488,8 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                 await api.upload_to_product({"confirm": True, "readingId": reading_id, "files": payload})
                 progress.append("Reading material uploaded")
             for f in files:
+                if f["path"] in absent_paths:
+                    continue                      # already listed above as failed, with the missing picture named
                 action, reason = decisions[f["path"]]
                 note("reading", PurePosixPath(f["path"]).stem, action, reason)
                 if not dry:
@@ -453,7 +502,7 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
         known = {}
         wanted_titles = {q["title"] for q in questions} | {n for t in tests for n in t["questions"]}
         if "questions" in stages:
-            activity("Looking up your questions on ByteXL (the biggest step, up to a minute the first time)")
+            activity("Looking up your questions on ByteXL")
             for q in api.published_questions_named(wanted_titles):
                 name = q.get("title")
                 known[name] = None if name in known else q
@@ -528,7 +577,7 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
         qtype = {**{k: v.get("type") for k, v in known.items() if v}, **{q["title"]: q["type"] for q in questions}}
         if tests and not dry:
             tally("tests", len(tests))
-        for t in tests:
+        def build_test(t):          # each test is independent, so they are built several at a time
             pool = [known.get(name) for name in t["questions"]]
             if t["set"] == 1:
                 types = {qtype.get(name) for name in t["questions"]}
@@ -573,13 +622,21 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                     links[t["title"]] = test_id
                 progress.append("Test ready: " + t["title"])
             note("tests", t["title"], action, reason)
+        pmap(build_test, tests, max(WORKERS, 6))
         if tests and not dry:
             sync_ledger.save(title, ledger)
 
         # ------------------------------------------------------------ course page
         if "course" in stages:
+            spare_ids = []
+
+            def next_id():
+                if not spare_ids:          # new ids are asked for in groups, side by side, instead of one request per lesson
+                    spare_ids.extend(pmap(lambda _: api.get_bytexl_id(), range(24), 8))
+                return spare_ids.pop(0)
+
             def node(name, **fields):
-                return {"_id": api.get_bytexl_id(), "title": name, **fields}
+                return {"_id": next_id(), "title": name, **fields}
             course_hash = digest([title, sections])
             activity("Looking up your course on ByteXL")
             courses = api.courses_cached()
@@ -635,10 +692,9 @@ async def run(api, raw, reading_id, progress, selected=None, owner=None, *, dry=
                             matches = [x for x in existing if x.get("title")==name]
                             require(len(matches)==1,"Cannot resolve existing test: "+name)
                             ids = api.fetch_test_question_ids(matches[0]["_id"])
-                            if published_questions is None:
-                                published_questions = api.published_question_items()
                             question_type = "coding" if label[1] == "Lab" else "multipleChoice"
-                            available = {q["_id"] for q in published_questions if api.is_set_question(q,1) and q.get("type") == question_type}
+                            found_q = api.published_questions_by_id(ids) if hasattr(api, "published_questions_by_id") else [q for q in api.published_question_items() if q.get("_id") in ids]
+                            available = {q["_id"] for q in found_q if api.is_set_question(q,1) and q.get("type") == question_type}
                             require(ids and ids <= available,"Course tests require Set 1 questions")
                             links[name] = matches[0]["_id"]
                         items.append(keep(section["unit"], section["chapter"], f"{label[1]} - {label[2]}", topicType="challenge", data=links[name], time=0))
