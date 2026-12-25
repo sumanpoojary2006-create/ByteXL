@@ -1,0 +1,199 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How it works · Content Studio</title><style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f6;color:#233341;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 48px}header b{color:#169bd6;font-size:28px;letter-spacing:-1.2px}header b span{color:#ed803c;font-size:19px}header a{color:#176fae;text-decoration:none;font-weight:600}
+main{max-width:880px;margin:0 auto;padding:0 24px 56px}h1{font-size:32px;letter-spacing:-1px;margin:8px 0 4px}h2{font-size:19px;margin:34px 0 10px}p{color:#5f7482}
+.card{background:#fff;border-radius:18px;padding:20px 24px;box-shadow:0 10px 40px #45627b10;margin-top:12px}.step{display:flex;gap:14px;padding:10px 0;border-top:1px solid #edf2f6}.step:first-child{border:0}
+.n{flex:0 0 30px;height:30px;border-radius:50%;background:#176faf;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}.step b{display:block}
+.chip{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:600;margin-right:6px}.a{background:#dff3ea;color:#21735a}.u{background:#dfeefb;color:#1f69a3}.s{background:#eceff2;color:#697b88}.w{background:#fff0d9;color:#97601f}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:9px 8px;border-top:1px solid #edf2f6;vertical-align:top}th{border:0;color:#7a8d99;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.dl{display:inline-block;background:#176fae;color:#fff;border:0;border-radius:10px;padding:8px 16px;font:600 14px -apple-system,sans-serif;text-decoration:none;cursor:pointer;margin-right:8px}.dl:hover{background:#135f96}
+pre{white-space:pre-wrap;background:#f4f8fb;border-radius:12px;padding:16px;font:12.5px/1.55 ui-monospace,Menlo,monospace;max-height:420px;overflow:auto;margin:0}
+code{background:#eef3f7;border-radius:6px;padding:1px 6px;font-size:13px}
+</style><header><b>byte<span>XL</span></b><a href="/workflow">← Back to Content Studio</a></header><main>
+<h1>How Content Studio works</h1><p>Three steps, in this order: <b>Reviews</b> (the manager approves your course), <b>Course sync</b> (publish what was approved) and <b>Question bank</b> (questions that are not part of a course). One Template ZIP is used throughout.</p>
+<h2>1 · Reviews: start here</h2><div class="card"><table>
+<tr><th>Step</th><th>What happens</th></tr>
+<tr><td><b>Board</b></td><td>Reviews shows a board like ClickUp, with a List view and a Waiting on me filter. Columns: <b>Open</b> (the lead has created it, only the lead sees it), <b>Under Review</b> (with the manager), <b>Changes Requested</b> (back with the lead), <b>Approved</b>, <b>Published</b>.</td></tr>
+<tr><td><b>1. Create</b></td><td>A content lead presses New package and chooses the course ZIP. There is only one ZIP format, the <b>Template ZIP</b> (download it from Course sync or from Reviews): <code>course.xlsx</code> at the top with the Setup, Taxonomy, MCQs, Coding, Tests and Course outline sheets, and the reading <code>.md</code> files and images in folders beside it, at the paths the Course outline sheet lists. The same ZIP is reviewed here and later published through Course sync. It is stored privately as Open. Nothing goes to ByteXL.</td></tr>
+<tr><td><b>2. Send for review</b></td><td>When ready, the lead presses Send for review and can set a due date. It moves to Under Review and shows Waiting on manager.</td></tr>
+<tr><td><b>3. Review</b></td><td>The manager reads each lesson, question or test as it will look and comments on one item or the whole package.</td></tr>
+<tr><td><b>4. Request changes</b></td><td>The package moves to Changes Requested and shows Waiting on lead. The lead replies, marks each comment done, and sends a new version or sends it back.</td></tr>
+<tr><td><b>5. Approve</b></td><td>The manager approves a specific version once every comment is resolved. A newer version needs a new approval. The manager only reviews and approves; the manager cannot push anything to the platform.</td></tr>
+<tr><td><b>5b. Manager powers</b></td><td>The manager can request changes, approve, change a lesson (Edit this lesson on any reading) or upload a whole new version of the course. Either change is saved as the next version and goes back under review, and the lead is told. The manager never pushes to ByteXL; that is the content lead's job (see 6).</td></tr>
+<tr><td><b>6. Push to the platform</b></td><td>Once a version is approved, the content lead who owns it presses <b>Push to the platform</b> and ticks what to send: the reading material, MCQs, coding questions, tests and the course builder page. Only the parts the ZIP actually contains are listed, and a part already pushed at this version is marked. Each part is compared with what is on ByteXL: anything unchanged is left alone, new things are created and changed things are updated. A part can be pushed on its own and the rest later; the package becomes Published once every part is on the platform. Everything is created on ByteXL under the lead's own name, using the ByteXL id in the team list. The result window lists what was created, updated or skipped and why. <b>Where it goes:</b> both the part list and the single-lesson push show the ByteXL reading series the push will use. If a series with the same name already exists it is used. If not, the dialog says a new series will be created; press <b>Use an existing series</b>, search your own series by name and pick it, and every later push goes into that one. Only series created under the lead\'s name can be chosen.</td></tr>
+<tr><td><b>5c. Part of a course</b></td><td>A course does not have to go live all at once. On any reading the manager can press <b>Approve this lesson</b>, or <b>Approve this chapter</b> for every lesson in that chapter. Approved lessons show a green tick in the list. The content lead then pushes them with <b>Push this lesson</b> or <b>Push approved lessons in this chapter</b>, and pushed lessons show an arrow. The rest of the course on ByteXL is left as it is, and the package stays under review until the whole course is accepted. Editing a lesson cancels its approval. Questions and tests go with the whole-course push.</td></tr>
+<tr><td><b>5d. Editing a lesson</b></td><td>Both the content lead and the manager can open any reading and press <b>Edit this lesson</b>. The Markdown is on the left and the preview on the right, and they scroll together. Saving stores the change as a new version of the package. If the package was only a draft it stays a draft. If it was already sent, or approved, it goes back under review and the earlier approval is withdrawn. Tables written with pipes (<code>| a | b |</code>) appear as real tables in the preview and in the review.</td></tr>
+<tr><td><b>5e. Staying up to date</b></td><td>The page checks for changes every few seconds, so a decision, comment or new version appears without a refresh. The bell at the top shows how many new things the other person has done since you last looked. Open it to see them and click one to go straight to that package.</td></tr>
+<tr><td><b>6. Publish</b></td><td>The lead presses Publish on the approved package. It loads into Course sync exactly as approved, and the lead publishes it from there as usual. The card then moves to Published.</td></tr>
+<tr><td><b>Every card shows</b></td><td>Who it is waiting on and for how many days, the due date (red when overdue), the number of open comments and the owner. The Overview tab of each package has one activity timeline with status changes, comments and new versions.</td></tr>
+<tr><td><b>Storage</b></td><td>Packages and comments are kept in a private GitHub repository, so they survive restarts and keep a history.</td></tr></table></div>
+<h2>2 · Course sync: publish the approved course</h2><div class="card">
+<div class="step"><span class="n">1</span><div><b>Sign in with your work email</b>You get a sign-in link by email. Your own numbers are the first thing you see.</div></div>
+<div class="step"><span class="n">2</span><div><b>Download the template once</b>The template ZIP has <code>course.xlsx</code> plus a reading folder. Keep updating this same ZIP.</div></div>
+<div class="step"><span class="n">3</span><div><b>Fill in what you have</b>Readings, taxonomy, MCQs, coding labs, tests and the course outline. Leave unfinished sheets empty.</div></div>
+<div class="step"><span class="n">4</span><div><b>Drop the ZIP</b>The plan appears before anything is published. Nothing changes until you press Sync.</div></div>
+<div class="step"><span class="n">5</span><div><b>Choose what to send</b>Each card (Readings, Questions, Tests, Course) has a switch. Switch off the parts you do not want touched and only the rest is sent, for example readings alone. A card also says whether that part is already on ByteXL, not there yet, or out of date. Taxonomy always goes with Questions.</div></div>
+<div class="step"><span class="n">6</span><div><b>Sync and read the report</b>Open Details for every item and the reason it was added, updated or skipped.</div></div></div>
+<h2>What the labels mean</h2><div class="card"><table>
+<tr><th>Label</th><th>Meaning</th></tr>
+<tr><td><span class="chip a">Add</span></td><td>New. It is not on ByteXL yet, or it was deleted there.</td></tr>
+<tr><td><span class="chip u">Update</span></td><td>Changed since your last upload: lesson text, an image, file name or order, a question's text, options or answer, a test's question list, or the course outline.</td></tr>
+<tr><td><span class="chip s">Unchanged</span></td><td>Same as last time, so it is skipped. Items already on ByteXL before your first upload are also skipped, and edits are tracked from then on.</td></tr>
+<tr><td><span class="chip w">Waiting</span></td><td>A lesson is listed in the outline but its Markdown file is not in the ZIP yet. Check the path for typos.</td></tr></table></div>
+<h2>The Setup sheet</h2><div class="card"><table>
+<tr><th>Setting</th><th>Use</th></tr>
+<tr><td><code>courseTitle</code></td><td>Identifies the course and its reading series. Keep it the same on every upload.</td></tr>
+<tr><td><code>testPrefix</code></td><td>Starts the names of Set 1 tests: <code>Prefix - Quiz - Topic</code> or <code>Prefix - Lab - Topic</code>.</td></tr>
+<tr><td><code>buildCourse</code></td><td>TRUE builds or updates the course page. Leave FALSE while readings or tests are unfinished.</td></tr></table></div>
+<h2>3 · Question bank: upload questions on their own</h2><div class="card"><table>
+<tr><th>Topic</th><th>How it works</th></tr>
+<tr><td><b>What it is</b></td><td>Switch to Question bank at the top. It uploads MCQs and coding questions on their own, not linked to any course. Add them to tests or courses later.</td></tr>
+<tr><td><b>Templates</b></td><td>Download the MCQ template or the Coding template. Each is the same sheet the course workbook uses, so the columns are identical.</td></tr>
+<tr><td><b>One workbook</b></td><td>Upload one .xlsx, or a ZIP holding one .xlsx and an <code>images</code> folder. A sheet named <code>MCQs</code>, a sheet named <code>Coding</code>, or both can be in it.</td></tr>
+<tr><td><b>Taxonomy</b></td><td>Fill <code>subjects</code>, <code>topics</code> and <code>subTopics</code> by picking from the drop-downs, which come from the ByteXL taxonomy (the Platform taxonomy sheet lists every valid combination). Anything not on ByteXL is flagged and nothing uploads until it is fixed.</td></tr>
+<tr><td><b>MCQ columns</b></td><td><code>answer</code> is 1, 2, 3, 4 or the exact option text. Write images as <code>![alt](images/name.png)</code> and put the file in the ZIP's images folder. SVG is converted to PNG.</td></tr>
+<tr><td><b>Coding columns</b></td><td>Test cases are <code>testcase1_input</code>, <code>testcase1_output</code> and so on. The first two cases are public, the rest are private. Add <code>solution_</code> and <code>preloadCode_</code> columns per language.</td></tr>
+<tr><td><b>Check first</b></td><td>As soon as the file is chosen, every row is checked and marked New, On ByteXL or Problem, with the row number and the reason.</td></tr>
+<tr><td><b>Existing questions</b></td><td>A title already on ByteXL is skipped. Tick Update existing to overwrite it.</td></tr>
+<tr><td><b>Progress</b></td><td>Four steps run in order: Read, Taxonomy, Compare, Upload. The question meter shows how many are done.</td></tr>
+<tr><td><b>Analytics</b></td><td>The top of the page counts the whole question bank: total, MCQs, coding, descriptive, archived, difficulty, top subjects and questions added per month. The first load can take about a minute; Refresh reloads it.</td></tr></table></div>
+<h2>4 · Add to course: put new readings into a course already on ByteXL</h2><div class="card"><table>
+<tr><th>Topic</th><th>How it works</th></tr>
+<tr><td><b>What it is</b></td><td>Switch to Add to course at the top. Search a course of yours; it opens as units with their lessons, like on the platform. Use it when the course exists and you only want to add more reading material, for example a sixth unit.</td></tr>
+<tr><td><b>New unit</b></td><td>Type the unit's name in the New unit box at the end of the list. Choose to place it at the end or after a unit. To add lessons to a unit that already exists, click that unit instead.</td></tr>
+<tr><td><b>Drop the lessons</b></td><td>Drag markdown files, a whole folder (with its pictures) or a ZIP into the box. Each file is a lesson. The title is the first heading of the file; change it in the list. Use the arrows to reorder and the cross to remove a lesson.</td></tr>
+<tr><td><b>Pictures</b></td><td>Switch on Pictures go to ByteXL storage and every local picture is uploaded to S3 and the lesson links to it. Switch it off to keep the picture paths as written. A picture the files point to but that was not dropped stops the upload and is named.</td></tr>
+<tr><td><b>Code</b></td><td>Switch on Code becomes OneCompiler editors and each runnable code block becomes an editor students can run. A block the OneCompiler sandbox cannot run stays plain code, and the list says how many.</td></tr>
+<tr><td><b>Upload</b></td><td>The lessons are saved, then the unit is placed in the course. A lesson with the same title in the chosen unit is replaced. Any content lead can add to a course on the platform, including one someone else made (the page says who made it). A manager cannot.</td></tr></table></div>
+<h2>Plan the tests and the course page</h2><div class="card"><table>
+<tr><th>Topic</th><th>How it works</th></tr>
+<tr><td><b>What it is</b></td><td>In Add to course, open a course and switch to Plan tests and course page. It matches the questions already on ByteXL to each lesson and unit by taxonomy, shows the tests it would make, and builds them and the course builder page when you click Build.</td></tr>
+<tr><td><b>How questions are matched</b></td><td>A question's taxonomy topic is the course and its sub-topic is a lesson or a unit. The topic is chosen by matching the course title; a lesson's sub-topic must match the lesson title. Set 1 questions feed quizzes (MCQs) and labs (coding); Set 2 questions feed the unit assessment.</td></tr>
+<tr><td><b>What is planned</b></td><td>One quiz and one lab per lesson, one Set 2 assessment per unit. Change how many questions each gets, or the name the tests start with, then Re-plan. Untick any test to leave it out.</td></tr>
+<tr><td><b>Gaps</b></td><td>A lesson or unit with no matching questions is listed as a gap and gets no test. Question titles used more than once on ByteXL are left out, because ByteXL looks questions up by title.</td></tr>
+<tr><td><b>Build</b></td><td>Tests that already exist are not made again. The course page links every reading with its quiz and lab, and an existing course of the same name is updated. Any content lead can build; a manager cannot.</td></tr></table></div>
+<h2>Review reading material straight from the platform</h2><div class="card"><table>
+<tr><th>Topic</th><th>How it works</th></tr>
+<tr><td><b>Open</b></td><td>Every reading series under your name appears in the Open column of Reviews on its own. The search box at the top of the column filters them by name. A series a course page already uses carries an In a course page tag, and one whose review was uploaded before carries Reviewed before. A series with a review running moves to the review columns.</td></tr>
+
+<tr><td><b>Take over a course</b></td><td>For a series someone else made, click Take over a course, search it and click Add to my Open. It joins your Open column. Release removes it again. A series someone else already has in review cannot be taken over.</td></tr>
+
+<tr><td><b>Send for review</b></td><td>A content lead clicks Send for review on a card in the Open column. The lessons are copied as they are on the platform now, and the series moves to Under Review for the manager. This covers reading material only; questions, tests and the course page are not part of it.</td></tr>
+<tr><td><b>Feedback loop</b></td><td>The manager comments, edits or requests changes, and the lead sees it in the same review. The lead can fix the lessons on the platform and click Copy the platform again, which sends a new version. If lessons were edited inside the review, they would be overwritten, so Content Studio refuses and asks for Send back for review instead.</td></tr>
+<tr><td><b>Approve in small pieces</b></td><td>Open any topic and the manager can approve just that topic, its whole chapter, or its whole unit. The unit is the first number of the platform's section titles, so 1.1 and 1.2 are both Unit 1. A topic with an open comment cannot be approved until the comment is resolved. The manager can also accept the whole review at once.</td></tr>
+<tr><td><b>Upload the updated version</b></td><td>The lead uploads what is approved: the topic, the chapter, the unit, or everything after the whole review is accepted. Only lessons that differ from the platform copy are written back into the same series. Once every changed lesson is on the platform, the review is Published.</td></tr>
+</table></div>
+<h2>Prompt for your own LLM: course folder to Template ZIP</h2><div class="card"><p style="margin-top:0">This is for a whole course: readings, questions, tests and the outline. The ZIP it produces is the Template ZIP, so the same file works in <b>Course sync</b> and in <b>Reviews</b>. Copy the prompt into your LLM or agent, attach your folder and the sample course ZIP, and upload what it returns.</p>
+<p><a class="dl" href="/sample-course.zip" download>↓ Sample course ZIP</a> <button class="dl" id="copyCoursePrompt" type="button">Copy prompt</button></p>
+<pre id="coursePromptText">You are converting a course folder into the ByteXL Content Studio Template ZIP. The same ZIP is used for Course sync (publishing) and for Reviews (the manager's approval), so build it once and do not make a second version.
+
+OUTPUT
+course.zip
+  course.xlsx                       (at the ZIP root, exactly one workbook)
+  reading/<Course name>/<NN - Chapter name>/<NN - Lesson name>.md
+  reading/<Course name>/<NN - Chapter name>/images/<file>      (pictures used by that chapter's lessons)
+  questions/assets/<file>           (only if an MCQ or coding question uses a picture)
+
+A sample ZIP with this exact layout is attached. Copy its sheet names, column names and column order. Never rename or reorder columns. Leave a sheet empty (headers only) when I gave you nothing for it.
+
+READINGS
+- One Markdown file per lesson. The first line is "# Lesson title". Keep my text as it is; fix only broken Markdown.
+- Delete every image-prompt comment, that is any <!-- Image prompt: ... --> block. Keep real pictures as ![short description](images/file-name.png), pointing at a file that exists in that chapter's images folder. Use PNG, JPG, GIF, WEBP or SVG. Keep every picture under 2 MB; shrink larger ones.
+- Do not put code, links to other lessons, "Summary" sections or reference lists in unless they are already in my lesson.
+- Number chapters and lessons 01, 02, 03 in teaching order so they sort correctly.
+
+SHEET "Setup" (setting, value)
+courseTitle: the course name. testPrefix: normally the same as courseTitle. buildCourse: FALSE while anything is unfinished, TRUE only when readings, tests and the outline are all ready.
+
+SHEET "Taxonomy" (subject, topic, subtopic)
+One row per subject / topic / subtopic path used by your questions. Use lowercase slugs with hyphens. If I paste the ByteXL taxonomy below, use only values from it and never invent one. Otherwise propose clean slugs and list them for me to approve.
+
+SHEET "MCQs" (title, description, explanation, score, status, difficulty, bloomTaxonomy, tags, subjects, topics, subTopics, companies, option1, option2, option3, option4, answer)
+- title: unique, "<Course title> - MCQ <unit>.<chapter>.<number>". description: Markdown. explanation: one or two sentences on why the answer is right. score: 5. status: published.
+- difficulty: easy, medium or hard. bloomTaxonomy: remember, understand, apply, analyze, evaluate or create (lowercase).
+- tags: "set 1" for course quiz questions or "set 2" for assessment questions (comma separated if you add more). subjects, topics, subTopics: slugs that exist in the Taxonomy sheet.
+- Exactly four options. answer is 1, 2, 3 or 4. Spread the correct answer across all four positions and do not make the correct option always the longest or shortest.
+
+SHEET "Coding" (title, description, explanation, score, status, difficulty, bloomTaxonomy, tags, subjects, topics, subTopics, companies, codingType, language, supportAllLanguages, enablePartialScore, ignoreCase, testcase1_input, testcase1_output, ... testcase7_input, testcase7_output, preloadCode_python, setupFile1_filename, setupFile1_content, solution_python, hints)
+- title: unique, "<Course title> - Coding Question <unit>.<chapter>.<number>". codingType: Programming. language: python (or the language I name). supportAllLanguages: FALSE. enablePartialScore: TRUE. ignoreCase: TRUE.
+- description ends with "**Input Format:**" and "**Output Format:**" paragraphs. Give at least five test cases; the first two are visible to students and the rest are hidden edge cases. Each input is exactly what the program reads, each output exactly what it prints.
+- solution_python must be complete and pass every test case. Run it before you hand the ZIP over.
+
+SHEET "Tests" (testTitle, topic, destination, minutes, questionTitle)
+One row per question. Repeat testTitle to group questions into one test.
+- destination "Course" is Set 1 (shown inside the course). Course tests must be named "<testPrefix> - Quiz - <Lesson topic>" for MCQs or "<testPrefix> - Lab - <Lesson topic>" for coding, with that lesson topic in the topic column. Quiz and Lab are always separate tests.
+- destination "Assessment" is Set 2 (the course assessment). Name it "<testPrefix> - <Unit name> - Set 2". Use the same title for all its rows. Set 1 questions go only in Course tests and Set 2 questions only in Assessment tests.
+- minutes: 10 for a quiz or lab, 30 or more for an assessment unless I say otherwise.
+
+SHEET "Course outline" (unit, chapter, readingSection, lessonTitle, markdownPath, courseTest)
+Rows are used in order. One row per lesson with unit, chapter, readingSection (the unit name), lessonTitle and markdownPath (relative to the ZIP root, for example reading/My Course/01 - Basics/01 - Intro.md). After the lesson row, add one row per course test of that lesson, repeating unit, chapter and readingSection, leaving lessonTitle and markdownPath empty and putting the full test title in the courseTest column.
+
+BEFORE YOU REPLY
+1. Every markdownPath points at a file in the ZIP, and every image reference points at a file in an images folder.
+2. Every MCQ title and coding title is unique, and every question used in Tests exists in MCQs or Coding with exactly the same title.
+3. Every subject, topic and subtopic in the question sheets exists in the Taxonomy sheet.
+4. No image-prompt comments remain in any lesson.
+5. Deliver course.zip. Then give me a short list: lessons, images, MCQs, coding questions, tests, and anything you could not place, shortened or had to change.
+
+MY COURSE FOLDER FOLLOWS BELOW
+[Attach or paste the folder: lessons, images, questions and any taxonomy you want used.]</pre></div>
+<h2>Prompt for your own LLM: question bank only</h2><div class="card"><p style="margin-top:0">Your questions may be in Word, PDF, plain text or another spreadsheet. Copy this prompt into your LLM or agent, attach your questions and the sample ZIP, and it returns a ZIP that Content Studio accepts as it is. Put the ZIP (or just <code>questions.xlsx</code> when there are no images) into Question bank.</p>
+<p><a class="dl" href="/sample-question-bank.zip" download>↓ Sample ZIP</a> <button class="dl" id="copyPrompt" type="button">Copy prompt</button></p>
+<pre id="promptText">You are preparing a question bank for upload to ByteXL Content Studio. Convert the questions I give you into ONE ZIP file with exactly this layout, then check it against the rules below.
+
+OUTPUT
+question-bank.zip
+  questions.xlsx        (exactly one workbook)
+  images/               (only if any question uses a picture; PNG, JPG, GIF, WEBP or SVG)
+
+A sample ZIP with this exact layout is attached. Copy its sheet names, column names and column order. Do not rename or reorder columns.
+
+THE WORKBOOK
+Sheet "MCQs" (omit the sheet if I gave no MCQs). One row per question. Columns, in this order:
+title, description, explanation, score, status, difficulty, bloomTaxonomy, tags, subjects, topics, subTopics, companies, option1, option2, option3, option4, answer
+
+Sheet "Coding" (omit the sheet if I gave no coding questions). One row per question. Columns, in this order:
+title, description, explanation, score, status, difficulty, bloomTaxonomy, tags, subjects, topics, subTopics, companies, codingType, language, supportAllLanguages, enablePartialScore, ignoreCase, testcase1_input, testcase1_output, ... up to testcase7_input, testcase7_output, preloadCode_python, solution_python, hints
+
+RULES FOR EVERY QUESTION
+- title: unique across the whole workbook, plain text, no line breaks.
+- description: Markdown. Put the problem statement first. For coding, add "**Input Format:**" and "**Output Format:**" paragraphs.
+- explanation: one or two sentences on why the answer is right (for coding, the idea of the solution).
+- score: a number (1 for MCQ, 5 for coding unless I say otherwise). status: published.
+- difficulty: easy, medium or hard (lowercase). bloomTaxonomy: remember, understand, apply, analyze, evaluate or create (lowercase).
+- tags and companies: comma separated, may be empty.
+- subjects, topics, subTopics: use ONLY values from the ByteXL taxonomy that I paste below (or from the "Platform taxonomy" sheet of the template I attach). Each cell holds a slug exactly as written there. Never invent one. If a question does not fit any value, leave the cell empty and list that question in your final message.
+- Enter values only, never Excel formulas.
+
+MCQ RULES
+- Exactly four options in option1 to option4, plain text or Markdown.
+- answer: 1, 2, 3 or 4 (the position of the correct option). Spread correct answers across all four positions, and do not make the correct option always the longest or the shortest.
+
+CODING RULES
+- codingType: programming. language: python (or c, cpp, java, javascript). supportAllLanguages: FALSE. enablePartialScore: TRUE. ignoreCase: TRUE.
+- testcase1 and testcase2 are shown to students. Add at least three more hidden cases, including edge cases. Each input is exactly what the program reads from standard input, one value per line or as the problem states. Each output is exactly what it must print.
+- solution_python: a complete working solution. Run it mentally or with a tool against every test case before finalising, and fix any case that does not match.
+- preloadCode_python: starter code shown to the student, may be empty. hints: optional, comma separated.
+
+IMAGES
+- If a question needs a picture, save it inside the images folder and refer to it in description, explanation or an option as ![short description](images/file-name.png). Use short lowercase file names without spaces. Every referenced file must exist in the folder, and every file in the folder should be used.
+- Never use a link to a picture hosted elsewhere unless I gave you that link.
+
+BEFORE YOU REPLY
+1. Confirm every title is unique and every taxonomy value comes from the list.
+2. Confirm every MCQ has four options and a valid answer, and every coding question has at least five test cases that its solution passes.
+3. Confirm every image reference points at a file in images/.
+4. Deliver question-bank.zip. Then give me a short list: how many MCQs, how many coding questions, how many images, and any question you could not place or had to change.
+
+THE QUESTIONS (and taxonomy) FOLLOW BELOW
+[Paste or attach your questions here, in whatever format you have them. Then paste the ByteXL taxonomy: the subject, topic and sub-topic slugs you want to use.]</pre></div>
+<script>document.getElementById('copyPrompt').onclick=async e=>{await navigator.clipboard.writeText(document.getElementById('promptText').textContent);e.target.textContent='Copied';setTimeout(()=>e.target.textContent='Copy prompt',1800)}</script>
+<script>document.getElementById('copyCoursePrompt').onclick=async e=>{await navigator.clipboard.writeText(document.getElementById('coursePromptText').textContent);e.target.textContent='Copied';setTimeout(()=>e.target.textContent='Copy prompt',1800)}</script>
+<h2>Good to know</h2><div class="card"><table>
+<tr><td><b>Change a reading later</b></td><td>Edit the file and upload the ZIP again. Only that reading is updated and lesson order is kept.</td></tr>
+<tr><td><b>Force everything</b></td><td>The gear on the sync card has Re-upload everything, which ignores the unchanged check.</td></tr>
+<tr><td><b>Edited on ByteXL</b></td><td>A test someone changed on ByteXL after your last upload is left alone, and the report says so.</td></tr>
+<tr><td><b>Name clash</b></td><td>If a course or reading series with your title belongs to someone else, the upload stops. Change <code>courseTitle</code>.</td></tr>
+<tr><td><b>Only one part</b></td><td>Leave the sheets you are not ready for empty. Anything left empty is skipped, and unfinished lessons are reported as pending.</td></tr>
+<tr><td><b>My numbers</b></td><td>Counted by the author name ByteXL shows for you, plus the syncs you ran here.</td></tr></table></div>
+</main></html>

@@ -6,8 +6,6 @@ Goal of this unit: Write expressive SQL `queries` that transform, aggregate, and
 
 ![GROUP BY organizes rows into category buckets for aggregation](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/01_group_by_aggregation_overview.png)
 
-![JOIN connects IDs to related names across tables](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_join_lookup_overview.png)
-
 ## Chapters and Topics (teach in order)
 
 ### Transforming Data
@@ -131,6 +129,8 @@ Goal of this unit: Write expressive SQL `queries` that transform, aggregate, and
     </tr>
   </tbody>
 </table>
+
+![JOIN connects IDs to related names across tables](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_join_lookup_overview.png)
 
 ### Set Operations and Combining Queries
 

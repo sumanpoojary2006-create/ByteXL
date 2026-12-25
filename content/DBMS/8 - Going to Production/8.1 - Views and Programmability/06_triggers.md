@@ -264,8 +264,6 @@ The `UPDATE` against `shipment_status_view` never touches the `view` directly; `
 
 ![Trigger timing options: BEFORE validates, AFTER audits, and INSTEAD OF redirects view writes](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/12_trigger_timing_before_after_instead_of.png)
 
-![A visible trigger side effect turns one UPDATE into an automatic second write to an audit log](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/12b_trigger_side_effect_visible.png)
-
 ## Triggers at a Glance
 
 <table style="border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.95rem;">
@@ -294,6 +292,8 @@ The `UPDATE` against `shipment_status_view` never touches the `view` directly; `
     </tr>
   </tbody>
 </table>
+
+![A visible trigger side effect turns one UPDATE into an automatic second write to an audit log](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/12b_trigger_side_effect_visible.png)
 
 ## Your Turn
 

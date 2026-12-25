@@ -6,8 +6,6 @@ Goal of this unit: Create `databases` and confidently retrieve, filter, sort, an
 
 ![Create, insert, and select workflow for first SQL tables](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/01_create_insert_select_workflow_overview.png)
 
-![WHERE filtering keeps only rows that match the condition](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_where_filtering_overview.png)
-
 ## Chapters and Topics (teach in order)
 
 ### Setting Up Your Environment
@@ -126,6 +124,8 @@ Goal of this unit: Create `databases` and confidently retrieve, filter, sort, an
     </tr>
   </tbody>
 </table>
+
+![WHERE filtering keeps only rows that match the condition](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_where_filtering_overview.png)
 
 ### Modifying Data
 

@@ -10,8 +10,6 @@ The unit builds in two movements. The first six topics establish what an agent i
 
 ![Unit overview of intelligent agents, architectures, and PEAS](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/00_agents_architectures_peas.png)
 
-![Unit overview of problem formulation and search strategies](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/00_problem_solving_search_master_map.png)
-
 ## Topics (teach in order)
 
 <table style="border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.95rem;">
@@ -80,5 +78,7 @@ The unit builds in two movements. The first six topics establish what an agent i
     </tr>
   </tbody>
 </table>
+
+![Unit overview of problem formulation and search strategies](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/00_problem_solving_search_master_map.png)
 
 **Style:** professional, beginner-friendly, no emojis, no em dashes; standardized "Introduction" heading, narrative flow. Topics 1 to 6 are conceptual and carry no code. Topics 7 to 11 introduce runnable Python, where every block is self-contained and prints its own output.

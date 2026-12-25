@@ -6,8 +6,6 @@ Goal of this unit: Improve `database` performance through indexing and `query` o
 
 ![An index gives the database a shortcut instead of scanning every row](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/01_index_shortcut_overview.png)
 
-![The optimizer compares candidate plans before choosing one](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_optimizer_plans_overview.png)
-
 ## Chapters and Topics (teach in order)
 
 ### Storage and File Organization
@@ -121,6 +119,8 @@ Goal of this unit: Improve `database` performance through indexing and `query` o
     </tr>
   </tbody>
 </table>
+
+![The optimizer compares candidate plans before choosing one](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_optimizer_plans_overview.png)
 
 Each lesson follows the house style: a standardized **Introduction** heading (no page-title H1), a story-led flow with real-world examples under natural headings, runnable SQL examples embedded via OneCompiler, and a closing **Conclusion**. No emojis, no em dashes, no forward or backward references to other units or chapters.
 

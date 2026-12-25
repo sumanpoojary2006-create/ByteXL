@@ -3,6 +3,22 @@
   "trailingSlash": false,
   "rewrites": [
     {
+      "source": "/",
+      "destination": "/workflow.html"
+    },
+    {
+      "source": "/workflow",
+      "destination": "/workflow.html"
+    },
+    {
+      "source": "/workflow/guide",
+      "destination": "/workflow-guide.html"
+    },
+    {
+      "source": "/content-upload",
+      "destination": "/index.html"
+    },
+    {
       "source": "/api/bytexl/:path*",
       "destination": "/api/bytexl-proxy?path=:path*"
     },
@@ -25,14 +41,40 @@
     {
       "source": "/course-builder",
       "destination": "/course-builder.html"
+    },
+    {
+      "source": "/reviews",
+      "destination": "/reviews.html"
+    },
+    {
+      "source": "/reviews/manager",
+      "destination": "/reviews.html"
+    },
+    {
+      "source": "/reviews/content-lead",
+      "destination": "/reviews.html"
     }
   ],
   "headers": [
     {
       "source": "/config.js",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/bytexl-proxy.js": {
+      "maxDuration": 60
+    },
+    "api/course-upload.js": {
+      "maxDuration": 300
+    },
+    "api/image-upload.js": {
+      "maxDuration": 90
+    }
+  }
 }

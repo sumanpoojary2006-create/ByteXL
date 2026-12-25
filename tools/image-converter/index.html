@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="/config.js"></script>
+  <script src="/large-zip.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -581,6 +582,7 @@
       <span class="nav-title">byte<span>XL</span> Uploader</span>
     </a>
     <div class="nav-actions">
+      <a class="nav-badge" href="/reviews">Content Review</a>
       <a class="nav-badge" href="/assessment">Question Upload</a>
       <a class="nav-badge" href="/assessment-builder">Assessment Builder</a>
       <a class="nav-badge" href="/course-builder">Course Builder</a>
@@ -608,7 +610,7 @@
         <div class="steps">
           <div class="step active" id="step1"><div class="step-num">1</div> Configure</div>
           <div class="step" id="step2"><div class="step-num">2</div> Drop ZIP</div>
-          <div class="step" id="step3"><div class="step-num">3</div> Preview</div>
+          <div class="step" id="step3"><div class="step-num">3</div> Process</div>
           <div class="step" id="step4"><div class="step-num">4</div> Upload</div>
         </div>
 
@@ -627,9 +629,9 @@
               <div class="option-desc">Convert code blocks to interactive OneCompiler editors.</div>
             </label>
             <label class="option-tile">
-              <input id="uploadChoice" type="checkbox">
+              <input id="uploadChoice" type="checkbox" checked>
               <div class="option-name">Push to ByteXL</div>
-              <div class="option-desc">Send updated markdown directly into your product topics.</div>
+              <div class="option-desc">Automatically upload to the selected product when you drop a ZIP.</div>
             </label>
           </div>
 
@@ -728,6 +730,7 @@
                 <span>Content preview</span>
                 <div class="cp-controls">
                   <select id="cpFileSelect" class="cp-select" aria-label="File to preview"></select>
+                  <button type="button" class="cp-tab" id="cpSendReview">Send to review →</button>
                   <div class="cp-tabs" role="tablist">
                     <button type="button" class="cp-tab active" id="cpTabRendered" role="tab" aria-selected="true">Rendered</button>
                     <button type="button" class="cp-tab" id="cpTabRaw" role="tab" aria-selected="false">Raw</button>
@@ -740,10 +743,6 @@
               <div id="cpDiff" class="cp-diff" style="display:none"></div>
             </div>
             <div class="result-actions" id="resultActions">
-              <button class="btn btn-success" id="commitUploadBtn" type="button">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-                Upload to ByteXL now
-              </button>
               <button class="btn btn-ghost" id="downloadPreparedBtn" type="button">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 Download ZIP
@@ -999,10 +998,12 @@
   }
 
   const apiBase = externalApiBase();
-  const uploadImageUrl = apiBase + "/upload-image";
+  const uploadImageUrl = (location.protocol === "file:" || isLocalDev)
+    ? apiBase + "/upload-image"
+    : "/api/image-upload";
   const oneCompilerWorkspaceUrl = apiBase + "/onecompiler/workspace";
   // Fetch the product list from the same Vercel region as the UI. The Render
-  // API remains responsible for uploads, but its route to this large ByteXL
+  // API remains responsible for other conversion work, but its route to this large ByteXL
   // response can time out even while other operations are healthy.
   const readingMaterialsUrl = (location.protocol === "file:" || isLocalDev)
     ? apiBase + "/reading-materials"
@@ -1010,7 +1011,11 @@
   const previewProductUploadUrl = apiBase + "/preview-product-upload";
   const uploadToProductUrl = apiBase + "/upload-to-product";
   const JSON_GZIP_THRESHOLD = 256 * 1024;
+  const JSON_GZIP_MAX_BYTES = 25 * 1024 * 1024;
 
+  let processing = false;
+  let retryConversion = null, retryConversionKey = "";
+  let courseUploadState = null;
   let zipBlob = null, sourceName = "", preparedZipBlob = null, preparedZipName = "";
   let preparedUploadPayload = null, lastPreviewPlan = null, readingsLoaded = false;
   let readingMaterials = [], activeReadingIndex = -1;
@@ -1066,9 +1071,16 @@
     $("replaceAllChoice").addEventListener("change", saveConfig);
     $("uploadChoice").addEventListener("change", () => { updateControls(); saveConfig(); if ($("uploadChoice").checked) loadReadingMaterials(); });
     $("refreshReadingsBtn").addEventListener("click", () => loadReadingMaterials());
-    $("commitUploadBtn").addEventListener("click", commitProductUpload);
     $("downloadPreparedBtn").addEventListener("click", () => { if (preparedZipBlob && preparedZipName) downloadBlob(preparedZipBlob, preparedZipName); });
     $("cpFileSelect").addEventListener("change", e => showContentPreviewFor(e.target.value));
+    $("cpSendReview").addEventListener("click", () => {
+      const item = previewFiles.find(f => f.path === currentContentPreviewPath);
+      if (!item) return;
+      try {
+        sessionStorage.setItem("bytexl-review-import", JSON.stringify({title: item.path, content: item.markdown}));
+        window.location.assign("/reviews");
+      } catch (_) { alert("This reading is too large to transfer. Download it and upload the Markdown in Content Review."); }
+    });
     $("cpTabRendered").addEventListener("click", () => setContentPreviewMode("rendered"));
     $("cpTabRaw").addEventListener("click", () => setContentPreviewMode("raw"));
     $("cpTabDiff").addEventListener("click", () => setContentPreviewMode("diff"));
@@ -1091,8 +1103,8 @@
   function updateControls() {
     const up = $("uploadChoice").checked;
     $("destinationPanel").classList.toggle("show", up);
-    $("convertBtnText").textContent = up ? "Prepare & Preview Upload" : "Update ZIP & Download";
-    $("convertBtn").disabled = !zipBlob || !hasConversion() || (up && !$("readingSelect").value);
+    $("convertBtnText").textContent = up ? (retryConversion ? "Retry course upload" : "Process & Upload to ByteXL") : "Update ZIP & Download";
+    $("convertBtn").disabled = processing || !zipBlob || !hasConversion() || (up && !$("readingSelect").value);
     setStep(zipBlob ? 2 : 1);
   }
 
@@ -1100,28 +1112,88 @@
     return $("imageChoice").checked || $("codeChoice").checked || $("uploadChoice").checked;
   }
 
-  function handleZipFile(file) {
-    if (!file || !looksLikeZip(file)) { showError("Please choose a .zip file."); return; }
-    zipBlob = file;
-    sourceName = stripExtension(file.name);
-    $("dropLabel").textContent = "File ready";
-    $("dropSub").style.display = "none";
-    $("fileChip").style.display = "inline-flex";
-    $("fileName").textContent = file.name;
-    $("dropZone").classList.add("has-file");
+  async function handleZipFile(file) {
+    if (processing || !file) return;
+    if (!looksLikeZip(file)) { showError("Please choose a .zip file."); return; }
+    // Small files are captured immediately. Large archives stay disk-backed
+    // and are read entry by entry so they never need a multi-gigabyte buffer.
+    processing = true;
+    zipBlob = null;
+    sourceName = "";
+    resetPreparedUpload();
     $("result").style.display = "none";
+    $("fileChip").style.display = "none";
+    $("dropZone").classList.remove("has-file");
+    $("dropLabel").textContent = "Reading ZIP…";
+    $("dropSub").textContent = "Keep the file in place until reading finishes.";
+    $("dropSub").style.display = "";
+    $("progress").style.display = "block";
+    setProgress("Reading ZIP from your device…");
     updateControls();
+    try {
+      if (file.size > 128 * 1024 * 1024) {
+        if (typeof openLargeZip !== "function") throw new Error("Large ZIP reader did not load. Refresh and try again.");
+        setProgress("Opening large ZIP without loading the whole file into memory…");
+        zipBlob = await openLargeZip(file);
+      } else {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (!bytes.byteLength) throw new Error("Empty ZIP");
+        zipBlob = bytes;
+      }
+      sourceName = stripExtension(file.name);
+      $("dropLabel").textContent = "File ready";
+      $("dropSub").style.display = "none";
+      $("fileChip").style.display = "inline-flex";
+      $("fileName").textContent = file.name;
+      $("dropZone").classList.add("has-file");
+    } catch (error) {
+      zipBlob = null;
+      $("dropLabel").textContent = "Choose the ZIP again";
+      $("dropSub").textContent = "Click here to select a fresh copy.";
+      $("dropSub").style.display = "";
+      $("fileName").textContent = "";
+      showError((error?.message && error.name !== "NotReadableError" ? error.message + " " : "") + "The ZIP could not be read from your device. Select it again. If it is in cloud storage, download it fully to this Mac first. Keep it in place and avoid replacing it while it is being read.");
+    } finally {
+      // Clearing the input allows reselecting the same name after a read error.
+      $("fileInput").value = "";
+      $("progress").style.display = "none";
+      processing = false;
+      updateControls();
+    }
+    if (zipBlob && $("uploadChoice").checked && $("readingSelect").value) return convertSelectedZip();
   }
 
   async function convertSelectedZip() {
-    if (!zipBlob) return;
+    if (!zipBlob || processing) return;
+    if ($("uploadChoice").checked && !$("readingSelect").value) {
+      showError("Choose a ByteXL product first.");
+      return;
+    }
+    processing = true;
+    const lockedControls = [...document.querySelectorAll("input, select, button")]
+      .filter(el => !el.disabled);
+    lockedControls.forEach(el => { el.disabled = true; });
     $("convertBtn").disabled = true;
     $("progress").style.display = "block";
     $("result").style.display = "none";
-    resetPreparedUpload();
     setStep(3);
     try {
-      const result = await convertInBrowser();
+      const key = JSON.stringify({
+        reading: $("readingSelect").value, createMissing: $("createMissingChoice").checked,
+        replaceAll: $("replaceAllChoice").checked, images: $("imageChoice").checked,
+        code: $("codeChoice").checked, upload: $("uploadChoice").checked,
+        compiler: $("codeChoice").checked ? readCompilerSettings() : null
+      });
+      let result;
+      if (retryConversion && retryConversionKey === key) {
+        result = retryConversion;
+        setProgress("Retrying with the already converted content…");
+      } else {
+        resetPreparedUpload();
+        result = await convertInBrowser();
+        retryConversion = result;
+        retryConversionKey = key;
+      }
       preparedZipBlob = result.zipBlob;
       preparedZipName = result.outputName;
       setupContentPreview(result.uploadFiles);
@@ -1135,7 +1207,12 @@
     } catch (err) {
       $("progress").style.display = "none";
       showError(err.message || "Conversion failed.");
+    } finally {
+      processing = false;
+      lockedControls.forEach(el => { el.disabled = false; });
+      const completedStep = $("step4").classList.contains("active") ? 4 : 3;
       updateControls();
+      setStep(completedStep);
     }
   }
 
@@ -1148,7 +1225,7 @@
 
     const compilerSettings = shouldConvertCode ? readCompilerSettings() : null;
     setProgress("Reading ZIP…");
-    const zip = await JSZip.loadAsync(zipBlob);
+    const zip = zipBlob.files ? zipBlob : await JSZip.loadAsync(zipBlob);
     const names = Object.keys(zip.files).filter(n => !zip.files[n].dir && !shouldIgnorePath(n));
     const mdFiles = names.filter(isMarkdownPath);
     const imgFiles = names.filter(n => supportedExts.has(extName(n)));
@@ -1233,6 +1310,33 @@
   async function optimizeImageForUpload(imgPath, bytes) {
     const ext = extName(imgPath);
     const original = new Blob([bytes], {type:mimeTypes[ext]||"application/octet-stream"});
+    // ByteXL's static host does not reliably serve SVGs as browser images.
+    // Rasterize them at 2x on a transparent canvas before publishing links.
+    if (ext === ".svg") {
+      const objectUrl = URL.createObjectURL(original);
+      try {
+        // createImageBitmap rejects SVG blobs in some Chromium builds even
+        // when the same SVG loads normally in an <img> element.
+        const svgImage = await new Promise((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve(image);
+          image.onerror = () => reject(new Error("The source image could not be decoded"));
+          image.src = objectUrl;
+        });
+        const scale = Math.min(2, IMAGE_OPTIMIZE_MAX_DIMENSION / Math.max(svgImage.naturalWidth, svgImage.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(svgImage.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(svgImage.naturalHeight * scale));
+        canvas.getContext("2d").drawImage(svgImage, 0, 0, canvas.width, canvas.height);
+        const png = await canvasToBlob(canvas, "image/png");
+        if (!png || !png.size) throw new Error("PNG rendering returned no image");
+        return {blob:png, filename:baseName(imgPath).replace(/\.svg$/i, ".png")};
+      } catch (error) {
+        throw new Error(`Could not render ${baseName(imgPath)} as PNG: ${error.message}`);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
     if (!new Set([".png",".jpg",".jpeg"]).has(ext) || original.size < IMAGE_OPTIMIZE_MIN_BYTES) {
       return {blob:original, filename:baseName(imgPath)};
     }
@@ -1258,7 +1362,9 @@
 
   async function uploadImage(imgPath, bytes) {
     const digest = await imageDigest(bytes);
-    const cachedUrl = digest ? readImageUploadCache()[digest] : null;
+    // Old SVG cache entries point to broken .svg URLs; never reuse them.
+    const cacheKey = digest && extName(imgPath) === ".svg" ? `svg-png-v1:${digest}` : digest;
+    const cachedUrl = cacheKey ? readImageUploadCache()[cacheKey] : null;
     if (cachedUrl) {
       setProgress(`Reusing previously uploaded ${baseName(imgPath)}…`);
       return cachedUrl;
@@ -1277,11 +1383,18 @@
       fd.append("subtype", "images");
       fd.append("file", payload.blob, uploadFilename);
       try {
-        const r = await fetchOrExplain(uploadImageUrl,{method:"POST",body:fd}, `${baseName(imgPath)}`);
+        const useExternalApi = payload.blob.size > 4 * 1024 * 1024;
+        const target = useExternalApi ? apiBase + "/upload-image" : uploadImageUrl;
+        const options = useExternalApi ? {method:"POST",body:fd} : {
+          method:"POST", body:payload.blob,
+          headers:{"Content-Type":payload.blob.type || "application/octet-stream",
+            "X-Upload-Filename":uploadFilename,"X-Upload-Subtype":"images"}
+        };
+        const r = await fetchOrExplain(target, options, `${baseName(imgPath)}`);
         if (r.status===413) throw new Error(`${baseName(imgPath)} is too large.`);
         if (r.ok) {
           const url = (await r.json()).url||null;
-          if (url && digest) cacheUploadedImage(digest, url);
+          if (url && cacheKey) cacheUploadedImage(cacheKey, url);
           return url;
         }
 
@@ -1482,6 +1595,8 @@
   }
 
   function resetPreparedUpload() {
+    courseUploadState = null;
+    retryConversion = null; retryConversionKey = "";
     preparedZipBlob = preparedZipName = preparedUploadPayload = lastPreviewPlan = null;
     previewFiles = []; currentContentPreviewPath = ""; contentPreviewMode = "rendered";
     $("previewWrap").style.display = "none";
@@ -1490,9 +1605,7 @@
     $("missingImagesList").innerHTML = "";
     $("contentPreviewWrap").style.display = "none";
     $("cpFileSelect").innerHTML = "";
-    $("commitUploadBtn").style.display = "";
     $("resultActions").classList.remove("show");
-    $("commitUploadBtn").disabled = false;
   }
 
   function renderMissingImages(stats) {
@@ -1715,30 +1828,46 @@
 
   async function postJson(url, payload) {
     const json = JSON.stringify(payload);
+    const size = new Blob([json]).size;
     const plain = () => fetchOrExplain(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:json}, "This step");
-    if (new Blob([json]).size < JSON_GZIP_THRESHOLD || typeof CompressionStream === "undefined") return plain();
-
+    // The API gzip decoder has a 25 MiB expanded-body limit. Its regular JSON
+    // endpoint handles larger courses without passing through that decoder.
+    if (size < JSON_GZIP_THRESHOLD || size > JSON_GZIP_MAX_BYTES || typeof CompressionStream === "undefined") return plain();
     const compressed = new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"));
     const body = await new Response(compressed).arrayBuffer();
-    let r;
-    try {
-      r = await fetch(url, {
-        method:"POST",
-        headers:{"Content-Type":"application/json","Content-Encoding":"gzip"},
-        body
-      });
-    } catch (err) {
-      // An API build that predates gzip request support reads the compressed
-      // bytes as JSON and can close the connection while the body is still
-      // uploading, which surfaces here as a bare "Failed to fetch". Send it
-      // again uncompressed rather than blaming the user's file.
-      return plain();
-    }
+    const r = await fetchOrExplain(url, {
+      method:"POST", headers:{"Content-Type":"application/json","Content-Encoding":"gzip"}, body
+    }, "This step");
+    // Only retry uncompressed when the API explicitly rejected parsing before
+    // executing the operation. A dropped connection can hide a successful write.
     if (r.status === 400) {
       const detail = await r.clone().json().then(p => p.detail || "").catch(() => "");
-      if (/parsing the body|compressed request body/i.test(detail)) return plain();
+      if (/parsing the body/i.test(detail)) return plain();
     }
     return r;
+  }
+
+  async function requestUploadPlan(payload) {
+    // Matching needs names and README title mappings, not lesson bodies or
+    // embedded widgets. Keep the full converted bodies only for publishing.
+    const metadata = {...payload, files: payload.files.map(({path, markdown}) => ({
+      path, markdown: /(^|\/)readme\.md$/i.test(path) ? markdown : ""
+    }))};
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const response = await postJson(previewProductUploadUrl, metadata);
+        const result = await response.json().catch(() => ({}));
+        if (response.ok) return result;
+        const error = new Error(result.detail || `Topic matching failed (HTTP ${response.status}).`);
+        error.retryable = [502, 503, 504].includes(response.status);
+        throw error;
+      } catch (error) {
+        const networkFailure = /could not reach the API|Failed to fetch|NetworkError|Load failed/i.test(error.message || "");
+        if (attempt === 2 || (!error.retryable && !networkFailure)) throw error;
+        setProgress(`Reconnecting to the course API (${attempt + 1}/2). Converted content is kept…`);
+        await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
+      }
+    }
   }
 
   async function previewProductUpload(result) {
@@ -1751,35 +1880,110 @@
       replaceAll: $("replaceAllChoice").checked,
       files: result.uploadFiles.map(({path, markdown}) => ({path, markdown}))
     };
+    if (courseUploadState && lastPreviewPlan?.canUpload) {
+      await commitProductUpload();
+      return;
+    }
     setProgress("Matching topics in ByteXL…");
-    const r = await postJson(previewProductUploadUrl, preparedUploadPayload);
-    const payload = await r.json().catch(()=>({}));
-    if (!r.ok) throw new Error(payload.detail||"Could not preview the upload.");
+    const payload = await requestUploadPlan(preparedUploadPayload);
     lastPreviewPlan = payload.plan;
-    showUploadPreview(result.stats, payload.plan, result.shouldConvertImages, result.shouldConvertCode);
-    updateControls();
+    if (!payload.plan.canUpload) {
+      showUploadPreview(result.stats, payload.plan, result.shouldConvertImages, result.shouldConvertCode);
+      return;
+    }
+    await commitProductUpload();
+  }
+
+  async function courseUploadRequest(body) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const response = await fetchOrExplain("/api/course-upload", {
+          method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body),
+          signal: AbortSignal.timeout(body.operation === "begin" ? 240000 : 180000)
+        }, "Course publishing");
+        const payload = await response.json().catch(() => ({}));
+        if (response.ok) return payload;
+        const error = new Error(payload.detail || `Course publishing failed (HTTP ${response.status}).`);
+        error.status = response.status;
+        throw error;
+      } catch (error) {
+        // Each topic has a fixed server-issued ID. Replaying the same topic or
+        // finalization after a lost response cannot create duplicate pages.
+        const transient = error.status ? [502,503,504].includes(error.status) :
+          /could not reach the API|Failed to fetch|NetworkError|Load failed|abort|timeout/i.test(error.message || "");
+        if (!transient || attempt === 2) throw error;
+        setProgress(`Connection interrupted. Retrying this upload step (${attempt + 1}/2)…`);
+        await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
+      }
+    }
+  }
+
+  async function publishCourseInChunks() {
+    const files = new Map(preparedUploadPayload.files.map(file => [file.path,file.markdown]));
+    if (!courseUploadState) {
+      const items = [];
+      for (const item of lastPreviewPlan.items) {
+        const markdown = files.get(item.path);
+        if (typeof markdown !== "string") throw new Error(`Converted topic is missing: ${item.path}`);
+        const bytes = new TextEncoder().encode(markdown);
+        if (bytes.byteLength > 3 * 1024 * 1024) throw new Error(`Topic exceeds the 3 MB publishing limit: ${item.topicTitle}`);
+        const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+        items.push({...item,digest});
+      }
+      setProgress(`Preparing ${items.length} topic uploads…`);
+      const session = await courseUploadRequest({operation:"begin",readingId:preparedUploadPayload.readingId,
+        createMissing:preparedUploadPayload.createMissing,replaceAll:preparedUploadPayload.replaceAll,items});
+      courseUploadState = {ticket:session.ticket,receipts:[],total:items.length};
+    }
+    for (let index = 0; index < lastPreviewPlan.items.length; index++) {
+      if (courseUploadState.receipts[index]) continue;
+      const item = lastPreviewPlan.items[index];
+      setProgress(`Uploading and verifying topic ${index + 1} of ${courseUploadState.total}: ${item.topicTitle}`);
+      const saved = await courseUploadRequest({operation:"topic",ticket:courseUploadState.ticket,index,markdown:files.get(item.path)});
+      courseUploadState.receipts[index] = saved.receipt;
+    }
+    setProgress(`All ${courseUploadState.total} topics verified. Updating course structure…`);
+    const result = await courseUploadRequest({operation:"finish",ticket:courseUploadState.ticket,receipts:courseUploadState.receipts});
+    courseUploadState = null;
+    return result;
   }
 
   async function commitProductUpload() {
     if (!preparedUploadPayload||!lastPreviewPlan) return;
     if (!lastPreviewPlan.canUpload) { showError("Upload blocked — some files are unmatched."); return; }
-    if ($("replaceAllChoice").checked && preparedZipBlob && preparedZipName) {
-      downloadBlob(preparedZipBlob, backupZipName(preparedZipName));
-    }
-    $("commitUploadBtn").disabled = true;
     $("progress").style.display = "block";
     setProgress("Uploading topics to ByteXL…");
     setStep(4);
     try {
-      const r = await postJson(uploadToProductUrl, {...preparedUploadPayload,confirm:true});
-      const payload = await r.json().catch(()=>({}));
-      if (!r.ok) throw new Error(payload.detail||"Upload failed.");
-      $("progress").style.display = "none";
-      showProductUploadSuccess(payload);
+      if (!isLocalDev && location.protocol !== "file:") {
+        const payload = await publishCourseInChunks();
+        $("progress").style.display = "none";
+        showProductUploadSuccess(payload);
+        return;
+      }
+      // Repeating updates to the same existing page IDs is safe after a read
+      // failure. Never replay creates or an ambiguous write/network failure.
+      const updatesOnly = lastPreviewPlan.creates === 0 &&
+        lastPreviewPlan.items?.length > 0 &&
+        lastPreviewPlan.items.every(item => item.pageAction === "update" && item.pageId);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const r = await postJson(uploadToProductUrl, {...preparedUploadPayload,confirm:true});
+        const payload = await r.json().catch(()=>({}));
+        const readFailed = r.status === 502 && typeof payload.detail === "string" &&
+          payload.detail.startsWith("ByteXL read failed:");
+        if (!r.ok && updatesOnly && readFailed && attempt < 2) {
+          setProgress(`ByteXL read interrupted. Retrying upload (${attempt + 1}/2) with the converted files…`);
+          await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
+          continue;
+        }
+        if (!r.ok) throw new Error(payload.detail||"Upload failed.");
+        $("progress").style.display = "none";
+        showProductUploadSuccess(payload);
+        break;
+      }
     } catch (err) {
       $("progress").style.display = "none";
       showError(err.message||"Upload failed.");
-      $("commitUploadBtn").disabled = false;
     }
   }
 
@@ -1945,6 +2149,18 @@
     return blocks;
   }
 
+  // OneCompiler refuses to keep an anonymous snippet that contains a dotted IPv4 address or an
+  // http(s) URL with a dotted host. The save call still answers 200 with a fresh id and puts
+  // "URLs found in the code! You must login to run this program." in `stderr`, but nothing is
+  // stored, so the embed later shows "Not Found". Such a snippet can never run for a learner,
+  // so it must stay a static code block.
+  function oneCompilerRejectedLiterals(code) {
+    const found = [];
+    if (/\b\d{1,3}(?:\.\d{1,3}){3}\b/.test(code)) found.push("ip-address");
+    if (/https?:\/\/[^\s"'`)]*\.[^\s"'`)]*/i.test(code)) found.push("url");
+    return found;
+  }
+
   function shouldConvert(language,code,settings,attrs,localModules) {
     const blockAttrs = attrs || {};
     if (!code.trim()) return {convert:false,language,reason:"empty"};
@@ -1957,6 +2173,8 @@
     // the lesson deliberately presents as broken. `run` overrides the sandbox
     // check for an author who knows better than the package list.
     if ("norun" in blockAttrs) return {convert:false,language:lang,reason:"author-marked-norun"};
+    const rejected = oneCompilerRejectedLiterals(code);
+    if (rejected.length) return {convert:false,language:lang,reason:`unrunnable-literal:${rejected.join(",")}`};
     if (!("run" in blockAttrs)) {
       const missing = missingSandboxPackages(lang,code,localModules);
       if (missing.length) return {convert:false,language:lang,reason:`missing-package:${missing.join(",")}`};
@@ -2051,12 +2269,12 @@
         "| File | Lines | Undefined |","|----|---:|---|");
       for(const it of incomplete.slice(0,500))lines.push(`| \`${it.file}\` | ${it.lines} | \`${it.reason.slice("incomplete-snippet:".length)}\` |`);
     }
-    const unrunnable=skippedBlocks.filter(it=>/^missing-(package|command):/.test(String(it.reason||"")));
+    const unrunnable=skippedBlocks.filter(it=>/^(missing-(package|command)|unrunnable-literal):/.test(String(it.reason||"")));
     if(unrunnable.length){
       lines.push("","## Left Static: Not Available In The Sandbox","",
         "These blocks stayed plain code because the OneCompiler sandbox cannot run them. It has no network access, pip is blocked by PEP 668, and tools such as uv, git and docker are not installed, so an editor here would fail on the first line. FastAPI and Pydantic are the exception: a stand-in is shipped with the snippet, so those blocks do become editors. Rewrite the snippet against what the sandbox has, or leave it static and keep the expected output in the lesson.","",
         "| File | Lines | Language | Not available |","|----|---:|---|---|");
-      for(const it of unrunnable.slice(0,500))lines.push(`| \`${it.file}\` | ${it.lines} | \`${it.language}\` | \`${it.reason.replace(/^missing-(package|command):/,"")}\` |`);
+      for(const it of unrunnable.slice(0,500))lines.push(`| \`${it.file}\` | ${it.lines} | \`${it.language}\` | \`${it.reason.replace(/^(missing-(package|command)|unrunnable-literal):/,"")}\` |`);
       if(unrunnable.length>500)lines.push(`| ... | ... | ... | ${unrunnable.length-500} more |`);
     }
     lines.push("","## Skipped Blocks","");
@@ -2070,7 +2288,7 @@
     $("resultIcon").innerHTML = ok
       ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`
       : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
-    $("resultTitle").textContent = ok ? "Preview ready — review before uploading." : "Some files couldn't be matched.";
+    $("resultTitle").textContent = ok ? "Ready to upload." : "Some files couldn't be matched.";
     $("resultMsg").textContent = `${plan.readingTitle||"Selected product"}: ${plan.matched} mapped, ${plan.unmatched.length} unmatched.`;
 
     const metrics = [["Mapped",plan.matched||0],["Updates",plan.updates||0],["Creates",plan.creates||0],["Unmatched",plan.unmatched.length||0]];
@@ -2096,12 +2314,12 @@
     $("previewWrap").style.display = "block";
     renderMissingImages(stats);
     $("resultActions").classList.add("show");
-    $("commitUploadBtn").disabled = !ok;
     $("result").style.display = "block";
     setStep(3);
   }
 
   function showProductUploadSuccess(payload) {
+    retryConversion = null; retryConversionKey = "";
     $("result").className = "result-panel success";
     $("resultIcon").innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
     $("resultTitle").textContent = "Uploaded successfully to ByteXL.";
@@ -2110,7 +2328,6 @@
     $("previewWrap").style.display = "none";
     $("missingImagesWrap").style.display = "none";
     $("resultActions").classList.add("show");
-    $("commitUploadBtn").disabled = true;
     $("result").style.display = "block";
     setStep(4);
   }
@@ -2126,7 +2343,6 @@
     $("statsRow").innerHTML = m.map(([k,v])=>`<div class="stat-cell"><div class="stat-val">${v}</div><div class="stat-key">${k}</div></div>`).join("");
     $("previewWrap").style.display = "none";
     renderMissingImages(stats);
-    $("commitUploadBtn").style.display = "none";
     $("resultActions").classList.add("show");
     $("result").style.display = "block";
     setStep(3);
@@ -2144,10 +2360,12 @@
   }
 
   function resetForm() {
+    if (processing) return;
     zipBlob = null; sourceName = "";
     resetPreparedUpload();
     $("fileInput").value = "";
     $("dropLabel").textContent = "Drop your ZIP here";
+    $("dropSub").textContent = "or click to browse";
     $("dropSub").style.display = "";
     $("fileChip").style.display = "none";
     $("fileName").textContent = "";

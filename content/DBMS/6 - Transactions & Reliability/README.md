@@ -6,8 +6,6 @@ Goal of this unit: Build reliable `database` applications that preserve consiste
 
 ![ACID properties summarize reliable transaction behavior](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/01_acid_properties_overview.png)
 
-![WAL replay restores committed changes after a crash](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_wal_recovery_overview.png)
-
 ## Chapters and Topics (teach in order)
 
 ### Transactions and ACID
@@ -131,6 +129,8 @@ Goal of this unit: Build reliable `database` applications that preserve consiste
     </tr>
   </tbody>
 </table>
+
+![WAL replay restores committed changes after a crash](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_wal_recovery_overview.png)
 
 Each lesson follows the house style: a standardized **Introduction** heading (no page-title H1), a story-led flow with real-world examples under natural headings, runnable SQL examples embedded via OneCompiler, and a closing **Conclusion**. No emojis, no em dashes, no forward or backward references to other units or chapters.
 

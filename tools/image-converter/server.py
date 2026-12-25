@@ -1,11 +1,13 @@
 import io
 import zlib
 import hashlib
+import contextvars
 import json
 import os
 import posixpath
 import re
 import sys
+import threading
 import time
 import zipfile
 from difflib import SequenceMatcher
@@ -21,9 +23,55 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 
 import analytics
+from course_package import activity
 import coursebuilder
+import reviews
+import review_source
+import studio
+import course_package
 
 app = FastAPI()
+app.include_router(review_source.router)
+app.include_router(reviews.router)
+app.include_router(studio.router)
+import question_bank
+app.include_router(question_bank.router)
+import package_review
+app.include_router(package_review.router)
+import course_add
+app.include_router(course_add.router)
+import course_plan
+app.include_router(course_plan.router)
+import reading_review
+app.include_router(reading_review.router)
+question_bank.configure(sys.modules[__name__])
+package_review.configure(sys.modules[__name__])
+course_add.configure(sys.modules[__name__])
+reading_review.configure(sys.modules[__name__])
+studio.configure(get=lambda path: bytexl_get(path), stream=lambda path: bytexl_stream_large(path))   # the 245 MB question read must not go through the proxy that aborts at 45 s
+
+
+@app.on_event("startup")
+def warm_studio_numbers():
+    if os.getenv("STUDIO_WARM", "1") == "1" and not os.getenv("PYTEST_CURRENT_TEST"):
+        studio.warm()
+        # the review records and claims are read from GitHub on first use: do it now, so the first person to open Reviews does not wait for it
+        threading.Thread(target=lambda: [studio._safe(f) for f in (package_review.records, reading_review.claims)], daemon=True).start()
+        # what a ZIP check reads from ByteXL (questions, tests, courses, series, who the token is): ready before anyone drops a ZIP
+        def warm_sync_lists():
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(4) as pool:
+                for f in (build_question_index, published_tests_cached, courses_cached, package_uploader):
+                    pool.submit(studio._safe, f)
+        threading.Thread(target=warm_sync_lists, daemon=True).start()
+
+@app.middleware("http")
+async def review_cache_control(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/reviews/api"):
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
+
 # The analytics fact table is ~6 MB of JSON and compresses to a fraction of that.
 app.add_middleware(GZipMiddleware, minimum_size=8192)
 frontend_origins = [
@@ -296,7 +344,9 @@ PYTHON_IMPORT_RE = re.compile(
 
 def python_import_roots(code: str) -> list[str]:
     roots: list[str] = []
-    for line in str(code or "").splitlines():
+    # Lines inside a triple-quoted string are data, not imports (the browser screen ignores them too).
+    code = re.sub(r"'''[\s\S]*?'''|\"\"\"[\s\S]*?\"\"\"", "", str(code or ""))
+    for line in code.splitlines():
         if line[:1] in (" ", "\t"):
             continue
         match = PYTHON_IMPORT_RE.match(line.split("#", 1)[0].strip())
@@ -453,6 +503,35 @@ def onecompiler_editor_language_for(language: str) -> str:
     return editor_language
 
 
+ONECOMPILER_IPV4_LITERAL = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
+ONECOMPILER_URL_LITERAL = re.compile(r"""https?://[^\s"'`)]*\.[^\s"'`)]*""", re.IGNORECASE)
+
+
+def onecompiler_rejected_literals(*texts: str) -> list[str]:
+    """What OneCompiler refuses to keep in an anonymous snippet.
+
+    A dotted IPv4 address or an http(s) URL with a dotted host makes the save call answer 200
+    with a fresh id and ``stderr: "URLs found in the code! You must login to run this program."``
+    while storing nothing. The embed then shows "Not Found". Such code can never run for a
+    learner, so it has to stay a static code block.
+    """
+    joined = "\n".join(texts)
+    found = []
+    if ONECOMPILER_IPV4_LITERAL.search(joined):
+        found.append("ip-address")
+    if ONECOMPILER_URL_LITERAL.search(joined):
+        found.append("url")
+    return found
+
+
+def onecompiler_post_exists(code_id: str) -> bool:
+    try:
+        resp = requests.get(f"{ONECOMPILER_WEB_BASE}/api/posts/{code_id}", timeout=30)
+    except requests.RequestException:
+        return False
+    return resp.status_code == 200
+
+
 def onecompiler_save(payload: dict[str, Any]) -> Any:
     try:
         resp = requests.post(
@@ -498,6 +577,38 @@ def postgresql_files(code: str, extra_files: Any) -> list[dict[str, str]]:
     return files
 
 
+def bytexl_stream_items(path: str):
+    """Yield list items one at a time, so a 125k-row answer never sits in memory all at once."""
+    import ijson
+
+    class Chunks:
+        """A file-like view of the streamed body, reading it in small pieces."""
+        def __init__(self, chunks):
+            self.chunks, self.rest = chunks, b""
+
+        def read(self, size=-1):
+            while len(self.rest) < max(size, 1):
+                piece = next(self.chunks, b"")
+                if not piece:
+                    break
+                self.rest += piece
+            out, self.rest = (self.rest, b"") if size < 0 else (self.rest[:size], self.rest[size:])
+            return out
+
+    try:
+        with requests.get(f"{BYTEXL_API_BASE}{path}", headers=auth_headers(), timeout=(15, 120), stream=True) as resp:
+            resp.raise_for_status()
+            body = Chunks(resp.iter_content(chunk_size=1 << 16))
+            head = body.read(64)
+            body.rest = head + body.rest
+            prefix = "item" if head.lstrip()[:1] == b"[" else "items.item"
+            for item in ijson.items(body, prefix, use_float=True):
+                if isinstance(item, dict):
+                    yield item
+    except requests.RequestException as exc:
+        raise HTTPException(502, f"ByteXL read failed: {exc}") from exc
+
+
 def bytexl_get(path: str) -> Any:
     try:
         resp = requests.get(f"{BYTEXL_API_BASE}{path}", headers=auth_headers(), timeout=60)
@@ -509,15 +620,47 @@ def bytexl_get(path: str) -> Any:
         raise HTTPException(502, "ByteXL returned an invalid response") from exc
 
 
+review_source.configure(bytexl_get)
+
+
+author_override = contextvars.ContextVar("author_override", default="")   # set while a review push runs: new items are credited to this ByteXL user
+AUTHORED_PATHS = ("/api/content", "/api/content-page", "/api/questions/batch", "/api/tests", "/api/courses")
+
+
+def with_author(path: str, payload: Any) -> Any:
+    """New items (no _id yet) get the pushing lead as creator; existing items keep whoever made them."""
+    who = author_override.get()
+    if not who or path not in AUTHORED_PATHS:
+        return payload
+    def stamp(item):
+        return {**item, "createdBy": {"_id": who}} if isinstance(item, dict) and not item.get("_id") and not item.get("createdBy") else item
+    return [stamp(x) for x in payload] if isinstance(payload, list) else stamp(payload)
+
+
 def bytexl_post(path: str, payload: Any) -> Any:
     try:
-        resp = requests.post(f"{BYTEXL_API_BASE}{path}", json=payload, headers=auth_headers(), timeout=90)
+        resp = requests.post(f"{BYTEXL_API_BASE}{path}", json=with_author(path, payload), headers=auth_headers(), timeout=90)
         resp.raise_for_status()
-        return resp.json()
+        result = resp.json()
+        if path == "/api/questions/batch":
+            remember_created_questions(payload, result)
+        return result
     except requests.RequestException as exc:
         raise HTTPException(502, f"ByteXL update failed: {exc}") from exc
     except ValueError as exc:
         raise HTTPException(502, "ByteXL returned an invalid response") from exc
+
+
+def remember_created_questions(sent, result):
+    """Questions just created are known to the saved question index at once."""
+    try:
+        by_title = {q.get("title"): q for q in sent if isinstance(q, dict)} if isinstance(sent, list) else {}
+        saved = result.get("data", result) if isinstance(result, dict) else result
+        for item in saved if isinstance(saved, list) else []:
+            if isinstance(item, dict) and item.get("_id"):
+                question_index_add({**by_title.get(item.get("title"), {}), **item})
+    except Exception:
+        pass
 
 
 def validate_questions_with_bytexl(questions: list[dict[str, Any]]) -> tuple[Any, Optional[str]]:
@@ -856,6 +999,176 @@ def normalize_assessment_question_title(value: Any) -> str:
     return " ".join(str(value or "").split()).casefold()
 
 
+_LIST_CACHE: dict = {}
+_LIST_LOCK = threading.Lock()
+_LIST_GATES: dict = {}
+LIST_TTL = 300
+
+
+def clear_list_cache():
+    """Forget the remembered ByteXL lists; called after anything is written so the next check sees it."""
+    with _LIST_LOCK:
+        _LIST_CACHE.clear()
+    studio.clear_picker()
+
+
+_STALE_KEYS = {("series",), ("tests",), ("courses",)}
+LIST_STALE = 6 * 3600     # an expired list is still served, at once, while a new one is fetched behind it
+
+
+def cached_list(key, build, stale=False):
+    """Remember a big ByteXL list for a few minutes. One download per list at a time; others wait and reuse it.
+    After the few minutes the old copy is still answered immediately and replaced in the background, so a tab never
+    waits on a 20-second download just because someone last looked a while ago. Only for small lists (stale=True): the big ones
+    are dropped when they expire, because the host has 512 MB."""
+    with _LIST_LOCK:
+        hit = _LIST_CACHE.get(key)
+        if hit and time.time() - hit[0] < LIST_TTL:
+            return hit[1]
+        gate = _LIST_GATES.setdefault(key, threading.Lock())
+    if stale and hit and time.time() - hit[0] < LIST_STALE:
+        if gate.acquire(blocking=False):
+            def again():
+                try:
+                    _cached_list_build(key, build)
+                except Exception:
+                    pass
+                finally:
+                    gate.release()
+            threading.Thread(target=again, daemon=True).start()
+        return hit[1]
+    with gate:
+        with _LIST_LOCK:
+            hit = _LIST_CACHE.get(key)
+            if hit and time.time() - hit[0] < LIST_TTL:
+                return hit[1]
+        return _cached_list_build(key, build)
+
+
+def _cached_list_build(key, build):
+    value = build()
+    with _LIST_LOCK:
+        now = time.time()
+        for old in [k for k, (at, _) in _LIST_CACHE.items() if now - at >= (LIST_STALE if k in _STALE_KEYS else LIST_TTL)]:
+            del _LIST_CACHE[old]                       # an expired list is only dead weight in memory
+        while len(_LIST_CACHE) >= 3:                   # and never keep more than a few of the big ones
+            del _LIST_CACHE[min(_LIST_CACHE, key=lambda k: _LIST_CACHE[k][0])]
+        _LIST_CACHE[key] = (now, value)
+    course_package.release_memory()
+    return value
+
+
+QUESTIONS_PATH = "/api/questions?status=published&summaryScreen=true"
+QI_FRESH = 15 * 60          # a saved question index younger than this is used as it is; older is used at once and renewed behind
+_QI = {"at": 0.0, "title": {}, "dups": set(), "id": {}, "lock": threading.Lock(), "build": threading.Lock(), "running": False, "error": ""}
+
+
+def _qi_pack(item):
+    return (item.get("_id"), item.get("title"), item.get("type"), tuple(item.get("tags") or ()), item.get("status"))
+
+
+def _qi_unpack(rec):
+    return {"_id": rec[0], "title": rec[1], "type": rec[2], "tags": list(rec[3]), "status": rec[4]}
+
+
+def question_index_state():
+    return dict(at=_QI["at"], size=len(_QI["id"]), building=_QI["running"], error=_QI["error"])
+
+
+def build_question_index():
+    """One pass over ByteXL's published questions, kept as a title and id lookup. About ten seconds on a good connection, so it runs
+    behind the scenes and a check reads the saved copy instead of scanning 245 MB each time."""
+    with _QI["build"]:
+        if time.time() - _QI["at"] < 60:          # someone just finished one
+            return
+        _QI["running"], _QI["error"] = True, ""
+        try:
+            by_title, dups, by_id = {}, set(), {}
+            for item in bytexl_stream_large(QUESTIONS_PATH):
+                rec = _qi_pack(item)
+                if not rec[0] or not rec[1]:
+                    continue
+                if rec[1] in by_title:
+                    dups.add(rec[1])
+                by_title[rec[1]] = rec
+                by_id[rec[0]] = rec
+            with _QI["lock"]:
+                _QI.update(at=time.time(), title=by_title, dups=dups, id=by_id)
+        except Exception as exc:
+            _QI["error"] = str(getattr(exc, "detail", exc))
+            raise
+        finally:
+            _QI["running"] = False
+            course_package.release_memory()
+
+
+def question_index_ready(refresh=True):
+    """The index, built now if there is none yet. An older one is used at once and renewed in the background."""
+    if not _QI["id"]:
+        build_question_index()
+    elif refresh and time.time() - _QI["at"] > QI_FRESH and not _QI["running"]:
+        threading.Thread(target=_renew_question_index, daemon=True).start()
+
+
+def _renew_question_index():
+    try:
+        _QI["at"] = min(_QI["at"], time.time() - 61)      # so the "just finished" guard lets this one run
+        build_question_index()
+    except Exception:
+        pass
+
+
+def question_index_add(item):
+    """A question this server has just created is known at once, so a second check does not think it is new."""
+    rec = _qi_pack({"status": "published", **{k: v for k, v in item.items() if v is not None}})
+    if not rec[0] or not rec[1]:
+        return
+    with _QI["lock"]:
+        if rec[1] in _QI["title"] and _QI["title"][rec[1]][0] != rec[0]:
+            _QI["dups"].add(rec[1])
+        _QI["title"][rec[1]] = rec
+        _QI["id"][rec[0]] = rec
+
+
+def published_questions_named(titles) -> list[dict[str, Any]]:
+    """The published questions whose title is in `titles`, from the saved index (a title used twice comes back twice)."""
+    question_index_ready()
+    out = []
+    with _QI["lock"]:
+        for title in titles:
+            rec = _QI["title"].get(title)
+            if rec:
+                out.append(_qi_unpack(rec))
+                if title in _QI["dups"]:
+                    out.append(_qi_unpack(rec))
+    return out
+
+
+def published_questions_by_id(ids) -> list[dict[str, Any]]:
+    question_index_ready()
+    with _QI["lock"]:
+        return [_qi_unpack(_QI["id"][i]) for i in ids if i in _QI["id"]]
+
+
+def _slim(keys):
+    return lambda item: {k: item[k] for k in keys if k in item}
+
+
+def published_tests_cached() -> list[dict[str, Any]]:
+    slim = _slim(("_id", "title"))
+    return cached_list(("tests",), lambda: [slim(t) for t in bytexl_stream_large("/api/tests?builderListView=true")], stale=True)
+
+
+def platform_lists():
+    """(series, course titles, ids of series a course page uses): one download shared by Reviews and Add to course, saved between wake-ups."""
+    return studio.picker_lists()
+
+
+def courses_cached() -> list[dict[str, Any]]:
+    slim = _slim(("_id", "title", "createdBy", "authors"))
+    return cached_list(("courses",), lambda: [slim(c) for c in bytexl_stream_large("/api/courses")], stale=True)
+
+
 def published_question_items() -> list[dict[str, Any]]:
     response = bytexl_get("/api/questions?status=published&summaryScreen=true")
     if isinstance(response, list):
@@ -953,14 +1266,14 @@ def find_existing_test_by_question_ids(
     ByteXL's existing Set 2 assessments use inconsistent naming per course
     ("Introduction to AI" vs "Introduction to Artificial Intelligence",
     "(v1)" suffixes, hyphen spacing) so exact-title matching alone misses
-    real duplicates. Standardized-assessment tests are rare platform-wide
-    (dozens, not thousands), so checking their actual question ids is cheap
-    and unambiguous: a hash-id collision across an entire question set is
-    not something that happens by chance.
+    real duplicates. Tests created by this tool (standardized assessments
+    and quizzes) are rare platform-wide (dozens, not thousands), so checking
+    their actual question ids is cheap and unambiguous: a hash-id collision
+    across an entire question set is not something that happens by chance.
     """
     wanted = frozenset(question_ids)
     for test in tests:
-        if test.get("testIntent") != "standardizedAssessment":
+        if test.get("testIntent") not in ("standardizedAssessment", "quiz"):
             continue
         if test.get("questionsCount") != len(wanted):
             continue
@@ -1133,15 +1446,30 @@ def blueprint_round_robin(
     return taken
 
 
+VALID_TEST_INTENTS = {"standardizedAssessment", "quiz"}
+
+
 def resolve_blueprint_row(
-    pool: list[dict[str, Any]], row: dict[str, Any], tests: list[dict[str, Any]]
+    pool: list[dict[str, Any]],
+    row: dict[str, Any],
+    tests: list[dict[str, Any]],
+    detail_cache: Optional[dict[str, frozenset[str]]] = None,
 ) -> dict[str, Any]:
     title = " ".join(str(row.get("title") or "").split())
     topics = [str(topic).strip() for topic in (row.get("topics") or []) if str(topic).strip()]
     mcq_count = int(row.get("mcqCount") or 0)
     coding_count = int(row.get("codingCount") or 0)
-    duration = int(row.get("duration") or 30)
+    # `row.get("duration") or 30` would silently turn an explicit 0 (e.g. an
+    # untimed quiz) into 30, since 0 is falsy — check for absence instead.
+    raw_duration = row.get("duration")
+    duration = int(raw_duration) if raw_duration is not None else 30
     difficulties = normalize_blueprint_difficulties(row.get("difficulty"))
+
+    test_intent = str(row.get("testIntent") or "standardizedAssessment").strip()
+    if test_intent not in VALID_TEST_INTENTS:
+        raise HTTPException(400, f'testIntent must be one of {sorted(VALID_TEST_INTENTS)}, got "{test_intent}"')
+    lab_mode = row.get("labMode")
+    lab_mode = bool(lab_mode) if lab_mode is not None else test_intent == "quiz"
 
     mcq_pools = blueprint_pool_by_topic(pool, topics, "multipleChoice", difficulties)
     coding_pools = blueprint_pool_by_topic(pool, topics, "coding", difficulties)
@@ -1152,7 +1480,9 @@ def resolve_blueprint_row(
     coding_available = sum(len(items) for items in coding_pools.values())
 
     question_ids = [str(question["_id"]) for question in mcq_selected + coding_selected]
-    existing = find_existing_test_by_question_ids(question_ids, tests, {}) if question_ids else None
+    if detail_cache is None:
+        detail_cache = {}
+    existing = find_existing_test_by_question_ids(question_ids, tests, detail_cache) if question_ids else None
 
     difficulty_note = f" at difficulty {'/'.join(sorted(difficulties))}" if difficulties else ""
     issues: list[str] = []
@@ -1166,6 +1496,8 @@ def resolve_blueprint_row(
         "topics": topics,
         "difficulty": sorted(difficulties),
         "duration": duration,
+        "testIntent": test_intent,
+        "labMode": lab_mode,
         "mcqRequested": mcq_count,
         "codingRequested": coding_count,
         "mcqAvailable": mcq_available,
@@ -1193,6 +1525,8 @@ def build_standardized_assessment_payload(
     status: str,
     shuffle_questions: bool,
     question_ids: list[str],
+    test_intent: str = "standardizedAssessment",
+    lab_mode: bool = False,
 ) -> dict[str, Any]:
     return {
         "title": title,
@@ -1200,8 +1534,8 @@ def build_standardized_assessment_payload(
         "description": "",
         "tags": [],
         "status": status,
-        "testIntent": "standardizedAssessment",
-        "labMode": False,
+        "testIntent": test_intent,
+        "labMode": lab_mode,
         "timeLimit": duration,
         "showInstructionsOnStart": False,
         "shuffleQuestions": shuffle_questions,
@@ -1259,20 +1593,78 @@ def get_bytexl_id() -> str:
     raise HTTPException(502, f"Could not create a ByteXL id after 3 attempts: {detail}")
 
 
+def svg_to_png(data: bytes, width: int = 1200) -> Optional[bytes]:
+    """Rasterise an SVG to PNG; None when no rasteriser is installed or it fails."""
+    try:
+        import resvg_py
+    except ImportError:
+        return None
+    try:
+        out = resvg_py.svg_to_bytes(svg_string=data.decode("utf-8", "replace"), width=width)
+        out = bytes(out)
+        return out if out.startswith(b"\x89PNG") else None
+    except Exception:
+        return None
+
+
+_IMAGE_LOCK = threading.Lock()
+
+
+def _image_cache_file() -> Path:
+    return Path(os.environ.get("SYNC_STATE_DIR") or Path(__file__).parent / "sync_state") / "image_urls.json"
+
+
+def image_cache_get(key: str) -> Optional[str]:
+    """URL of an identical image already uploaded, so a retried sync never repeats finished work."""
+    try:
+        with _IMAGE_LOCK:
+            return json.loads(_image_cache_file().read_text()).get(key)
+    except Exception:
+        return None
+
+
+def image_cache_put(key: str, url: str) -> None:
+    try:
+        with _IMAGE_LOCK:
+            path = _image_cache_file()
+            try:
+                table = json.loads(path.read_text())
+            except Exception:
+                table = {}
+            table[key] = url
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(table))
+    except Exception:
+        pass
+
+
 def upload_to_s3(filename: str, data: bytes, subtype: str) -> str:
     token = get_upload_token()
     if not token:
         raise RuntimeError("BYTEXL_UPLOAD_TOKEN is not configured")
 
     ext = Path(filename).suffix.lower()
+    cache_key = hashlib.sha256(subtype.encode() + b"|" + filename.encode() + b"|" + data).hexdigest()
+    cached = image_cache_get(cache_key)
+    if cached:
+        return cached
     try:
-        resp = requests.post(
-            BYTEXL_UPLOAD_URL,
-            data={"upload_file_type": "content", "upload_file_subtype": subtype},
-            files={"upload_file": (filename, io.BytesIO(data), MIME.get(ext, "application/octet-stream"))},
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=60,
-        )
+        resp = None
+        for attempt in range(4):
+            try:
+                resp = requests.post(
+                    BYTEXL_UPLOAD_URL,
+                    data={"upload_file_type": "content", "upload_file_subtype": subtype},
+                    files={"upload_file": (filename, io.BytesIO(data), MIME.get(ext, "application/octet-stream"))},
+                    headers={"Authorization": f"Bearer {token}"},
+                    timeout=(10, 90),
+                )
+                if resp.status_code < 500 and resp.status_code != 429:
+                    break
+            except (requests.Timeout, requests.ConnectionError):
+                if attempt == 3:
+                    raise
+            time.sleep(1.5 * (attempt + 1))
         resp.raise_for_status()
         result = resp.json()
     except requests.RequestException as exc:
@@ -1293,6 +1685,7 @@ def upload_to_s3(filename: str, data: bytes, subtype: str) -> str:
     if result.get("status") != "success" or not url:
         message = result.get("message") or result.get("error") or "no image URL was returned"
         raise HTTPException(502, f"ByteXL image upload failed: {message}")
+    image_cache_put(cache_key, url)
     return url
 
 
@@ -1460,6 +1853,20 @@ def find_page(section: dict[str, Any], record: dict[str, Any]) -> tuple[Optional
     return best
 
 
+def find_page_anywhere(content: dict[str, Any], record: dict[str, Any]) -> tuple[Optional[dict[str, Any]], Optional[dict[str, Any]], float]:
+    """The same lesson wherever it already sits in the series, matched by its title. A unit that was named differently the first time
+    ("Unit 1" against "01 - Unit I - Data Representation...") must not make the lesson look new. If it is in two places, the one whose
+    unit title is closer wins."""
+    best, key = (None, None, 0.0), (0.0, 0.0)
+    for section in content.get("contentSections", []) or []:
+        unit_score = similarity(record["unitTitle"], section.get("title", ""))
+        for page in section.get("contentPages", []) or []:
+            score = similarity(record["topicTitle"], page.get("title", ""))
+            if score >= 0.9 and (score, unit_score) > key:
+                best, key = (section, page, score), (score, unit_score)
+    return best
+
+
 def build_upload_plan(
     content: dict[str, Any],
     records: list[dict[str, Any]],
@@ -1473,19 +1880,32 @@ def build_upload_plan(
     for record in records:
         section, section_score = find_section(content, record)
         section_action = "update"
+        anywhere = None
         if not section or section_score < 0.72:
-            if not create_missing:
+            anywhere = find_page_anywhere(content, record)
+            if anywhere[1] is not None:                 # the lesson is already in the series, under a unit with another name
+                section, section_score = anywhere[0], 0.72
+            elif not create_missing:
                 unmatched.append({**record, "reason": "No matching unit/chapter"})
                 continue
-            section = None
-            section_action = "create"
+            else:
+                section = None
+                section_action = "create"
 
         page = None
         page_score = 0.0
         page_match = "new"
         page_action = "create"
         if section:
-            page, page_score, page_match = find_page(section, record)
+            if anywhere is not None and anywhere[1] is not None:
+                page, page_score, page_match = anywhere[1], anywhere[2], "title"
+            else:
+                page, page_score, page_match = find_page(section, record)
+            if (not page or page_score < 0.62) and anywhere is None:
+                found = find_page_anywhere(content, record)       # not in this unit, but in another one
+                if found[1] is not None:
+                    section, section_score = found[0], max(section_score, 0.72)
+                    page, page_score, page_match = found[1], found[2], "title"
             if page and page_score >= 0.62:
                 page_action = "update"
             elif not create_missing:
@@ -1557,6 +1977,9 @@ def save_content_page(page: dict[str, Any]) -> dict[str, Any]:
     return result["data"]
 
 
+review_source.configure_writer(save_content_page)
+
+
 def save_content(content: dict[str, Any]) -> dict[str, Any]:
     result = bytexl_post("/api/content", content)
     if result.get("status") == "failed":
@@ -1604,6 +2027,10 @@ def reorder_section_pages(
 
 def read_index() -> str:
     return (Path(__file__).parent / "index.html").read_text(encoding="utf-8")
+
+
+def read_workflow() -> str:
+    return (Path(__file__).parent / "workflow.html").read_text(encoding="utf-8")
 
 
 def read_embed() -> str:
@@ -1710,6 +2137,31 @@ async def save_token_page(t: str = ""):
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
+    return read_workflow()
+
+
+@app.get("/workflow", response_class=HTMLResponse)
+async def workflow_page():
+    return read_workflow()
+
+
+@app.get("/sample-course.zip")
+def sample_course():
+    return FileResponse(Path(__file__).parent / "packages" / "full.zip", filename="course-template.zip")
+
+
+@app.get("/sample-question-bank.zip")
+def sample_question_bank():
+    return FileResponse(Path(__file__).parent / "studio-deploy" / "sample-question-bank.zip", filename="sample-question-bank.zip")
+
+
+@app.get("/workflow/guide", response_class=HTMLResponse)
+async def workflow_guide_page():
+    return (Path(__file__).parent / "workflow-guide.html").read_text(encoding="utf-8")
+
+
+@app.get("/content-upload", response_class=HTMLResponse)
+async def content_upload_page():
     return read_index()
 
 
@@ -1725,6 +2177,23 @@ async def config_js(request: Request):
         f'window.IMAGE_CONVERTER_CONFIG = Object.freeze({{ apiBase: "{origin}" }});',
         media_type="application/javascript",
     )
+
+
+@app.get("/reviews/manager", response_class=HTMLResponse)
+@app.get("/reviews/content-lead", response_class=HTMLResponse)
+@app.get("/reviews", response_class=HTMLResponse)
+async def reviews_page():
+    return (Path(__file__).parent / "reviews.html").read_text(encoding="utf-8")
+
+
+@app.get("/reviews.js")
+async def reviews_script():
+    return FileResponse(Path(__file__).parent / "reviews.js", media_type="application/javascript")
+
+
+@app.get("/reviews.css")
+async def reviews_styles():
+    return FileResponse(Path(__file__).parent / "reviews.css", media_type="text/css")
 
 
 @app.get("/assessment", response_class=HTMLResponse)
@@ -2108,6 +2577,12 @@ async def course_builder_create_course(payload: dict[str, Any] = Body(...)):
         },
     }
     course = {key: current.get(key, value) for key, value in defaults.items()}
+    # FAQs are client-facing copy the blueprint owns, so a blueprint that
+    # declares them wins over whatever the course carries. Without one, an
+    # existing course keeps the FAQs someone wrote in the UI.
+    faqs = payload.get("faqs") or blueprint.get("courseFaqs")
+    if faqs:
+        course["faqs"] = faqs
     course.update({
         "title": title,
         "description": description,
@@ -2178,6 +2653,7 @@ async def course_builder_create_course(payload: dict[str, Any] = Body(...)):
         "lessons": structure["totals"]["lessons"],
         "labs": structure["totals"]["extras"],
         "carriedOver": carry["carried"],
+        "faqs": len(course.get("faqs") or []),
         "totalItems": written_subtopics,
         "sources": structure["sources"],
         "excluded": structure["excluded"],
@@ -2209,6 +2685,38 @@ async def healthz():
     return {"status": "ok"}
 
 
+_UPLOADER = {}
+
+
+def series_listing():
+    """Every reading series, from the one saved copy that Reviews and Add to course share."""
+    return cached_list(("series",), lambda: course_package.listing(bytexl_get("/api/content/v2/list?pageSize=10000")), stale=True)
+
+
+def package_uploader():
+    # Identity is derived from the configured credential, never from a client-supplied name.
+    import base64
+    try:
+        payload = get_upload_token().split(".")[1]
+        identity = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        user_id = identity["_id"]
+    except Exception as exc:
+        raise HTTPException(400, "Connect a valid ByteXL upload token first.") from exc
+    if user_id in _UPLOADER:               # who a token belongs to does not change
+        return dict(_UPLOADER[user_id])
+    for item in series_listing():
+        for author in [item.get("createdBy") or {}, *(item.get("authors") or [])]:
+            if author.get("_id") == user_id and author.get("name"):
+                _UPLOADER[user_id] = {"_id": user_id, "name": author["name"]}
+                return dict(_UPLOADER[user_id])
+    raise HTTPException(400, "Could not confirm the uploader name for this token.")
+
+
+@app.get("/packages/uploaders")
+def package_uploaders():
+    return {"items": [package_uploader()]}
+
+
 @app.get("/reading-materials")
 async def reading_materials():
     result = bytexl_get("/api/content/v2/list?pageSize=10000")
@@ -2220,6 +2728,9 @@ async def reading_materials():
             {
                 "_id": item.get("_id"),
                 "title": item.get("title"),
+                "authors": item.get("authors") or [item.get("createdBy") or {}],
+                "createdBy": item.get("createdBy"),
+                "lastUpdatedAt": item.get("lastUpdatedAt"),
                 "chapterCount": item.get("chapterCount"),
                 "topicCount": item.get("topicCount"),
             }
@@ -2308,6 +2819,17 @@ async def create_onecompiler_workspace(payload: dict[str, Any] = Body(...)):
             "block must stay a static code block.",
         )
 
+    rejected = onecompiler_rejected_literals(
+        code, *[str(extra.get("content") or "") for extra in (extra_files if isinstance(extra_files, list) else []) if isinstance(extra, dict)]
+    )
+    if rejected:
+        raise HTTPException(
+            400,
+            f"OneCompiler does not keep snippets that contain {' or '.join(rejected)} literals "
+            "(it answers \"URLs found in the code\" and stores nothing), so this block must stay "
+            "a static code block.",
+        )
+
     tags = ["bytexl", "reading-material"]
     if snippet_id:
         tags.append(snippet_id[:40])
@@ -2376,6 +2898,17 @@ async def create_onecompiler_workspace(payload: dict[str, Any] = Body(...)):
     if not code_id:
         raise HTTPException(502, "OneCompiler did not return a code id")
 
+    # The save call can answer 200 with an id and an error in `stderr` and keep nothing. Read it
+    # back so a lesson is never published with an embed that shows "Not Found".
+    save_error = str(saved.get("stderr") or "").strip()
+    if save_error or not onecompiler_post_exists(str(code_id)):
+        raise HTTPException(
+            502,
+            "OneCompiler did not keep this snippet"
+            + (f": {save_error}" if save_error else " (the saved id does not resolve)")
+            + ". The block must stay a static code block.",
+        )
+
     code_url = f"{ONECOMPILER_WEB_BASE}/{editor_language}/{code_id}"
     embed_url = f"{ONECOMPILER_WEB_BASE}/embed/{editor_language}/{code_id}"
 
@@ -2406,6 +2939,34 @@ async def preview_product_upload(payload: dict[str, Any] = Body(...)):
     return {"status": "success", "plan": plan}
 
 
+def merge_sections(existing, plan_ordered):
+    """Sections already on the series stay exactly where they are (they were updated in place); a section that is new
+    goes where its number says, so editing one lesson never sends its unit to the bottom."""
+    existing_ids = {s.get("_id") for s in existing}
+    merged = list(existing)
+
+    def number_of(title, fallback=None):
+        m = re.match(r"\s*(\d+)(?:\.(\d+))?", str(title or ""))
+        if m:
+            return (int(m.group(1)), int(m.group(2) or 0))
+        return (fallback, 0) if fallback is not None else None
+
+    for section in plan_ordered:
+        unit = section.get("_unitNumber")
+        want = number_of(section.get("title"), unit if unit not in (None, 9999) else None)
+        if section.get("_id") in existing_ids:
+            if want is None:
+                continue                      # an unnumbered unit stays where it is
+            merged = [x for x in merged if x.get("_id") != section.get("_id")]
+        at = len(merged)
+        if want is not None:
+            after = [i for i, other in enumerate(merged) if (number_of(other.get("title")) or (10**9, 0)) <= want]
+            before = [i for i, other in enumerate(merged) if number_of(other.get("title")) is not None and number_of(other.get("title")) > want]
+            at = (after[-1] + 1) if after else (before[0] if before else len(merged))
+        merged.insert(at, section)
+    return merged
+
+
 @app.post("/upload-to-product")
 async def upload_to_product(payload: dict[str, Any] = Body(...)):
     if payload.get("confirm") is not True:
@@ -2419,6 +2980,9 @@ async def upload_to_product(payload: dict[str, Any] = Body(...)):
     records = markdown_records(files)
     record_by_path = {record["path"]: record for record in records}
     plan = build_upload_plan(content, records, create_missing)
+    # Lessons marked keep are already published and unchanged: they stay as they are and only hold their place in the order.
+    keep_paths = {normalize_zip_path(f.get("path", "")) for f in files if f.get("keep")}
+    kept_topics = 0
 
     if not plan["canUpload"]:
         raise HTTPException(400, "Upload blocked because one or more files could not be mapped")
@@ -2428,6 +2992,7 @@ async def upload_to_product(payload: dict[str, Any] = Body(...)):
     saved_page_refs: dict[str, dict[str, Any]] = {}
     updated_topics = 0
     created_topics = 0
+    jobs: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]] = []
 
     for item in plan["items"]:
         record = record_by_path[item["path"]]
@@ -2457,31 +3022,42 @@ async def upload_to_product(payload: dict[str, Any] = Body(...)):
             if not section:
                 raise HTTPException(400, f"Mapped section was not found for {item['path']}")
 
+        if item["path"] in keep_paths and item["pageAction"] == "update":
+            kept_topics += 1
+            continue
+        jobs.append((item, record, section))
+
+    def save_page(job):
+        item, record, _ = job
+        activity("Saving lesson · " + item["topicTitle"])
+        course_package.tick("readings", item["topicTitle"], "start")
         if item["pageAction"] == "update":
             page = fetch_content_page(item["pageId"])
             page["title"] = item["topicTitle"]
             page["markdown"] = record["markdown"]
             page["publishStatus"] = page.get("publishStatus") or "published"
-            page = save_content_page(page)
-            page_ref = content_page_ref(page, item["topicTitle"])
+            saved = save_content_page(page)
+        else:
+            saved = save_content_page({"title": item["topicTitle"], "markdown": record["markdown"], "publishStatus": "published"})
+        course_package.tick("readings", item["topicTitle"], "done")
+        activity("Lesson saved · " + item["topicTitle"], advance=1)
+        return saved
+
+    # Lessons are independent pages, so they are saved several at a time; the series is wired up afterwards in order.
+    for (item, record, section), page in zip(jobs, course_package.pmap(save_page, jobs)):
+        page_ref = content_page_ref(page, item["topicTitle"])
+        if item["pageAction"] == "update":
             if page_ref["_id"]:
                 saved_page_refs[page_ref["_id"]] = page_ref
             updated_topics += 1
         else:
-            page = save_content_page(
-                {
-                    "title": item["topicTitle"],
-                    "markdown": record["markdown"],
-                    "publishStatus": "published",
-                }
-            )
-            page_ref = content_page_ref(page, item["topicTitle"])
             if page_ref["_id"]:
                 item["pageId"] = page_ref["_id"]
                 saved_page_refs[page_ref["_id"]] = page_ref
             section.setdefault("contentPages", []).append(page_ref)
             created_topics += 1
 
+    activity("Saving reading series and lesson order")
     # Build a lookup of every section we know about.
     all_sections_by_id = {s["_id"]: s for s in content.get("contentSections", [])}
     all_sections_by_id.update({s["_id"]: s for s in created_sections.values()})
@@ -2515,11 +3091,7 @@ async def upload_to_product(payload: dict[str, Any] = Body(...)):
     else:
         # Merge mode: preserve existing sections that are NOT in this upload
         # (e.g. other semester units), then append new sections in ZIP order.
-        existing_not_in_plan = [
-            s for s in content.get("contentSections", [])
-            if s.get("_id") not in seen_ids
-        ]
-        content["contentSections"] = existing_not_in_plan + plan_ordered
+        content["contentSections"] = merge_sections(content.get("contentSections", []), plan_ordered)
 
     for section in content.get("contentSections", []) or []:
         section.pop("_unitNumber", None)
@@ -2532,6 +3104,7 @@ async def upload_to_product(payload: dict[str, Any] = Body(...)):
         "readingTitle": content.get("title"),
         "updatedTopics": updated_topics,
         "createdTopics": created_topics,
+        "keptTopics": kept_topics,
         "createdUnits": len(created_sections),
     }
 
@@ -2727,7 +3300,8 @@ async def test_assessment_blueprint_preview(payload: dict[str, Any] = Body(...))
     set_number = parse_set_number(payload.get("set"))
     pool = subject_set_pool(subject, set_number, published_question_items())
     tests = published_test_items()
-    resolved = [resolve_blueprint_row(pool, row, tests) for row in rows]
+    detail_cache: dict[str, frozenset[str]] = {}
+    resolved = [resolve_blueprint_row(pool, row, tests, detail_cache) for row in rows]
     return {
         "status": "success",
         "subject": subject,
@@ -2747,7 +3321,8 @@ async def test_assessment_blueprint_create(payload: dict[str, Any] = Body(...)):
 
     pool = subject_set_pool(subject, set_number, published_question_items())
     tests = published_test_items()
-    resolved = [resolve_blueprint_row(pool, row, tests) for row in rows]
+    detail_cache: dict[str, frozenset[str]] = {}
+    resolved = [resolve_blueprint_row(pool, row, tests, detail_cache) for row in rows]
     blocked = [row for row in resolved if not row["ready"]]
     if blocked:
         titles = ", ".join(row["title"] for row in blocked[:5])
@@ -2761,6 +3336,8 @@ async def test_assessment_blueprint_create(payload: dict[str, Any] = Body(...)):
             status="published",
             shuffle_questions=False,
             question_ids=row["questionIds"],
+            test_intent=row["testIntent"],
+            lab_mode=row["labMode"],
         )
         try:
             response = bytexl_post("/api/tests", test_payload)
@@ -2835,11 +3412,30 @@ async def convert(file: UploadFile = File(...)):
     url_map: dict[str, str] = {}
     stats = {"uploaded": 0, "failed": 0, "missing": 0}
 
-    for img_path in img_files:
+    def send_image(img_path):
+        activity("Uploading image · " + img_path)
+        course_package.tick("images", PurePosixPath(img_path).name, "start")
         img_data = src.read(img_path)
         parts = PurePosixPath(img_path).parts
         subtype = slugify(parts[-2]) if len(parts) >= 2 else "content"
-        url = upload_to_s3(PurePosixPath(img_path).name, img_data, subtype)
+        name = PurePosixPath(img_path).name
+        if name.lower().endswith(".svg"):
+            # ByteXL stores every SVG as application/octet-stream, which browsers
+            # refuse to draw in <img>. A PNG renders everywhere, so send that.
+            png = svg_to_png(img_data)
+            if png:
+                img_data, name = png, name[:-4] + "-svg.png"
+        try:
+            url = upload_to_s3(name, img_data, subtype)
+        except Exception:
+            course_package.tick("images", PurePosixPath(img_path).name, "fail")
+            raise
+        course_package.tick("images", PurePosixPath(img_path).name, "done" if url else "fail")
+        return img_path, url
+
+    # Images are independent, so they go up several at a time.
+    course_package.tally("images", len(img_files))
+    for img_path, url in course_package.pmap(send_image, img_files, course_package.WORKERS):
         if url:
             url_map[normalize_zip_path(img_path)] = url
             stats["uploaded"] += 1
@@ -2892,3 +3488,161 @@ async def convert(file: UploadFile = File(...)):
             "X-Stats": f"uploaded={stats['uploaded']},failed={stats['failed']},missing={stats['missing']}",
         },
     )
+
+@app.get("/packages/template/{kind}")
+def package_template(kind: str):
+    from course_package import STAGES
+    if kind not in (*STAGES, "full"):
+        raise HTTPException(404, "Unknown template")
+    return FileResponse(Path(__file__).parent / "packages" / (kind + ".zip"), filename="course-template.zip" if kind == "full" else kind + ".zip")
+
+
+@app.get("/packages/workbook/{kind}")
+def package_workbook(kind: str):
+    import zipfile
+    from course_package import STAGES
+    if kind not in (*STAGES, "full"):
+        raise HTTPException(404, "Unknown template")
+    with zipfile.ZipFile(Path(__file__).parent / "packages" / (kind + ".zip")) as archive:
+        workbook = archive.read("course.xlsx")
+    return Response(workbook, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition":'attachment; filename="course.xlsx"'})
+
+
+def summarize(report):
+    summary = {}
+    for item in report:
+        row = summary.setdefault(item["stage"], {})
+        row[item["action"]] = row.get(item["action"], 0) + 1
+    return summary
+
+
+@app.post("/packages/run")
+async def package_run(file: UploadFile = File(...), readingId: str = Form(""), stages: str = Form(""), force: bool = Form(False)):
+    import sys
+    import course_package
+    progress, report = [], []
+    try:
+        await course_package.run(sys.modules[__name__], await file.read(), readingId.strip(), progress, stages.split(",") if isinstance(stages, str) and stages else None, force=force is True, report=report)
+    except Exception as exc:
+        raise HTTPException(400, {"completed":progress,"report":report,"error":str(getattr(exc,"detail",exc))}) from exc
+    return {"completed":progress,"report":report,"summary":summarize(report)}
+
+
+@app.post("/packages/preview")
+async def package_preview(request: Request, file: UploadFile = File(...), stages: str = Form(""), readingId: str = Form(""), force: bool = Form(False), editors: bool = Form(True)):
+    """Check the ZIP and say what a publish would create, update and skip. Streams its steps so the page can show them."""
+    import asyncio
+    from queue import Queue
+    from threading import Thread
+    import course_package
+    import sync_ledger
+    studio.actor(request)
+    raw = await file.read()
+    selected = stages.split(",") if stages else None
+    events = Queue()
+
+    def check():
+        def step(message, advance=0, planned=None):
+            events.put(dict(kind="step", message=message))
+        token = course_package.reporter.set(step)
+        tick_token = course_package.tick_reporter.set(lambda event: events.put(event))
+        phase = lambda name, state: events.put(dict(kind="tick", resource="check", label=name, state=state))
+        try:
+            step("Reading the ZIP")
+            phase("zip", "start")
+            try:
+                manifest, files, rows, questions, tests = course_package.parse(raw, selected)
+            except Exception as exc:
+                events.put(dict(kind="error", status=400, reason=f"Check the ZIP against the template. {exc}"))
+                return
+            result = {"title": manifest.get("title", ""), "stages": manifest["stages"], "lessons": len(files),
+                      "taxonomyPaths": len(rows), "questions": len(questions), "tests": len(tests),
+                      "chapters": len(manifest.get("sections", [])), "pending": len(manifest.get("pendingLessons", [])),
+                      "lastSync": sync_ledger.last_sync(sync_ledger.load(manifest.get("title", "")))}
+            phase("zip", "done")
+            events.put(dict(kind="found", **result))
+            try:
+                step("Checking who owns this course on ByteXL")
+                phase("owner", "start")
+                try:
+                    owner = package_uploader()
+                except Exception:
+                    owner = None
+                phase("owner", "done")
+                report = []
+                asyncio.run(course_package.run(sys.modules[__name__], raw, readingId.strip(), [], selected, owner, dry=True, force=force, report=report, editors=editors))
+                phase("compare", "done")
+                result.update(planned=True, items=report, summary=summarize(report))
+            except Exception as exc:
+                result.update(planned=False, items=[], summary={}, planNote="Could not compare with ByteXL yet: " + str(getattr(exc, "detail", exc)))
+            events.put(dict(kind="result", **result))
+        except Exception as exc:
+            events.put(dict(kind="error", status=500, reason=str(getattr(exc, "detail", exc))))
+        finally:
+            course_package.reporter.reset(token)
+            course_package.tick_reporter.reset(tick_token)
+            course_package.release_memory()
+            events.put(None)
+
+    Thread(target=check, daemon=True).start()
+
+    def stream():
+        while (event := events.get()) is not None:
+            yield json.dumps(event) + "\n"
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no", "Content-Encoding": "identity"})
+
+
+@app.post("/packages/publish")
+async def publish_with_progress(request: Request, file: UploadFile = File(...), readingId: str = Form(""), stages: str = Form(""), uploaderId: str = Form(""), force: bool = Form(False), editors: bool = Form(True)):
+    import asyncio
+    from queue import Queue
+    from threading import Thread
+    import course_package
+
+    signed_in = studio.actor(request)
+    raw = await file.read()
+    owner = package_uploader()
+    events = Queue()
+
+    def publish():
+        completed, report = [], []
+        done = total = 0
+        current = "Checking the ZIP"
+
+        counter = threading.Lock()
+
+        def progress_report(message, advance=0, planned=None):
+            nonlocal current, done, total
+            with counter:
+                current = message
+                done += advance
+                if planned is not None:
+                    total = planned
+                events.put(dict(kind="activity", message=message, done=done, total=total))
+
+        token = course_package.reporter.set(progress_report)
+        item_token = course_package.item_reporter.set(lambda item: events.put(dict(kind="item", **item)))
+        tick_token = course_package.tick_reporter.set(lambda event: events.put(event))
+        try:
+            progress_report(current)
+            selected = stages.split(",") if stages else None
+            asyncio.run(course_package.run(sys.modules[__name__], raw, readingId.strip(), completed, selected, owner, force=force, report=report, actor=signed_in, editors=editors))
+            events.put(dict(kind="success", completed=completed, report=report, summary=summarize(report)))
+        except Exception as exc:
+            events.put(dict(kind="error", message=current, reason=str(getattr(exc, "detail", exc)), completed=completed, report=report))
+        finally:
+            course_package.reporter.reset(token)
+            course_package.item_reporter.reset(item_token)
+            course_package.tick_reporter.reset(tick_token)
+            events.put(None)
+
+    Thread(target=publish, daemon=True).start()
+
+    def stream():
+        while (event := events.get()) is not None:
+            yield json.dumps(event) + "\n"
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson",
+                             headers={"Cache-Control":"no-store", "X-Accel-Buffering":"no", "Content-Encoding":"identity"})

@@ -1,0 +1,474 @@
+## Pages that do not reload
+
+On a traditional Django website, clicking a link or submitting a form sends a request to the server, which builds a complete new HTML page and sends it back. The browser throws away the old page and draws the new one. Every click costs a round trip and a full redraw, and anything the page was showing, such as a half-typed comment or the scroll position, is lost.
+
+Traditional websites reload the whole page on every click, while modern apps update only the part that changes. React is one of the most widely used tools for building that kind of interface, and it is the front end of the full stack application in this course. This is a first look at what it is for and how a React project is organised.
+
+![A single-page app updates parts of the screen instead of reloading the page](images/u08-01-full-reload-vs-spa.png)
+
+> A single-page app updates parts of the screen instead of reloading the page
+
+Modern web applications such as Gmail, Swiggy or the Instagram website feel different. Opening a message, adding an item to a cart or liking a post updates part of the page instantly, without a reload. They are single-page applications (SPAs): the browser loads one HTML page and a bundle of JavaScript once, and from then on JavaScript running in the browser updates the page itself. When it needs data, it asks a server's API for JSON in the background and redraws only the parts of the page that changed.
+
+Updating a page by hand with plain JavaScript gets complicated quickly. Code has to find elements, change their text, add and remove list items, and keep everything consistent with the data, and as an application grows, the page and the data drift apart. React is a JavaScript library, created at Facebook and now the most widely used tool for building user interfaces, that solves this. You describe what the page should look like for the current data, and React works out what to change in the browser whenever the data changes.
+
+## The ideas React is built on
+
+Three ideas run through everything in React.
+
+Components. A React interface is built from components: small, reusable pieces, each responsible for one part of the screen, such as a navigation bar, a menu item card, a search box or a cart summary. Components are combined like building blocks: a `MenuPage` component contains a `SearchBox` and a list of `MenuItem` components.
+
+Declarative rendering. A component is a JavaScript function that returns a description of what should appear on screen. It does not say "find this element and change its text"; it says "for this data, the screen looks like this". When the data changes, React calls the function again and updates only the parts of the real page that differ.
+
+State. Data that changes over time while the page is open, such as what the user has typed or which items are in the cart, is held in state. Changing state tells React to re-render the components that depend on it.
+
+## What you need installed
+
+React projects are built with tools that run on Node.js, a program that runs JavaScript outside the browser. Installing Node.js (the LTS version from nodejs.org) also installs npm, Node's package manager, which plays the same role for JavaScript that pip plays for Python.
+
+```bash norun
+node --version
+npm --version
+```
+
+```text
+v22.23.5
+10.9.9
+```
+
+Your version numbers may be higher; any current LTS release of Node.js works.
+
+## Creating a project with Vite
+
+A React project needs a build tool that turns JSX (React's HTML-like syntax) and modern JavaScript into files a browser can run, serves the project while you develop, and reloads the page as you save. Vite (French for "quick", pronounced "veet") is the standard tool for this. One command creates a new project from Vite's React template:
+
+```text
+npm create vite@latest canteen-app -- --template react
+cd canteen-app
+npm install
+```
+
+`npm create vite@latest` downloads Vite's project generator and runs it; `--template react` chooses the React starter. `npm install` then downloads the project's dependencies, React itself, Vite and a few helpers, into a folder called `node_modules`, using the list in `package.json`.
+
+## What is inside the project
+![A Vite project has an index.html, a main.jsx entry point and an App component](images/u08-01-vite-folder-tree.png)
+
+> A Vite project has an index.html, a main.jsx entry point and an App component
+
+```bash norun
+tree .
+```
+
+```text
+./
+├── .gitignore
+├── README.md
+├── index.html
+├── package.json
+├── public/
+│   ├── favicon.svg
+│   └── icons.svg
+├── src/
+│   ├── App.css
+│   ├── App.jsx
+│   ├── assets/
+│   │   ├── hero.png
+│   │   ├── react.svg
+│   │   └── vite.svg
+│   ├── index.css
+│   └── main.jsx
+└── vite.config.js
+```
+
+| File | Purpose |
+|---|---|
+| `package.json` | The project's name, its dependencies and its scripts, such as `dev` and `build`; the npm equivalent of `requirements.txt` plus a list of commands |
+| `node_modules/` | Installed packages (not shown above). Never edit it, and never commit it to Git; `npm install` recreates it from `package.json` |
+| `index.html` | The single HTML page of the app. It contains an empty `<div id="root">` and loads `src/main.jsx` |
+| `src/main.jsx` | The entry point: it tells React to draw the `App` component inside the root `<div>` |
+| `src/App.jsx` | The top-level component, where your application starts |
+| `src/App.css`, `src/index.css` | Stylesheets imported by the components |
+| `src/assets/`, `public/` | Images and other files used by the app |
+| `vite.config.js` | Vite's settings, here just enabling the React plugin |
+
+The two most important files are short. `index.html` provides the empty container:
+
+```bash norun
+grep -E 'root|main.jsx' index.html
+```
+
+```text
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+```
+
+and `src/main.jsx` connects React to it:
+
+```bash norun
+cat src/main.jsx
+```
+
+```text
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import App from './App.jsx'
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
+```
+
+`createRoot(document.getElementById('root'))` tells React which element to manage, and `.render(<App />)` draws the `App` component inside it. Everything you will see on screen comes from `App` and the components it uses. `StrictMode` is a development helper that warns about common mistakes; it has no effect in production.
+
+## Your first component
+
+Replace the contents of `src/App.jsx` with a small component of your own:
+
+<!-- widget: fsd-08-01-j00 -->
+<iframe title="Your first component" width="100%" height="498" style="border:0;width:100%;height:498px;display:block" sandbox="allow-scripts allow-same-origin" srcdoc="<!DOCTYPE html>
+<html lang=&quot;en&quot;><head><meta charset=&quot;utf-8&quot;><meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;>
+<style>
+*{box-sizing:border-box}html,body{margin:0}
+html.fx,html.fx body{height:100%;overflow:hidden}
+html.fx .card{height:100%;display:flex;flex-direction:column}
+html.fx #v1:not(.hide),html.fx #v2:not(.hide){flex:1;display:flex;flex-direction:column;min-height:0}
+html.fx .main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(250px,1fr);grid-template-rows:minmax(0,1fr);overflow:hidden}
+html.fx .left{min-height:0;height:100%;display:flex;flex-direction:column;gap:10px}
+html.fx .code{max-height:none;min-height:0;flex:0 1 auto;height:auto}
+html.fx .side{min-height:0;height:100%}
+html.fx #pm{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+html.fx #pm .vars{flex:1 1 auto;max-height:none;min-height:0}
+html.fx.st .code{flex:1 1 auto}
+html.fx #pt{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+html.fx #pt .term{flex:1 1 auto;max-height:none;min-height:34px}
+@media(max-width:700px){html.fx .main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.4fr) minmax(0,1fr)}}
+html.fx .say{overflow:auto;flex:none}
+html.fx #ed{flex:1;height:auto;min-height:100px}
+html.fx #v2 .panel{flex:none}
+body{font:15px/1.5 Calibri,Carlito,&quot;Segoe UI&quot;,system-ui,sans-serif;color:#17324d;background:#fff;padding:10px}
+.card{border:1px solid #cfe0f3;border-radius:14px;overflow:hidden;background:#fff}
+.top{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#eef5fd;border-bottom:1px solid #cfe0f3}
+.top b{font-size:15px}.top .sp{flex:1}
+.tab{border:1px solid #2a78d6;background:#fff;color:#2a78d6;border-radius:999px;padding:3px 12px;font:inherit;font-size:13px;cursor:pointer}
+.tab.on{background:#2a78d6;color:#fff}
+.main{display:flex;gap:10px;padding:10px;flex-wrap:wrap}
+.left{flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.code{flex:0 1 auto;min-width:0;background:#f7fafd;border:1px solid #dbe8f6;border-radius:10px;padding:6px 0;font:13.5px/1.55 Consolas,&quot;SFMono-Regular&quot;,Menlo,monospace;overflow:auto;max-height:420px}
+.ln{display:flex;white-space:pre;padding:0 10px;border-left:4px solid transparent}
+.ln i{color:#8aa3bd;font-style:normal;width:26px;flex:none;user-select:none}
+.ln.on{background:#d9eaff;border-left-color:#2a78d6}
+.side{flex:1 1 250px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.panel{border:1px solid #dbe8f6;border-radius:10px;overflow:hidden}
+.panel h4{margin:0;padding:4px 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;background:#eef5fd;color:#2a5d94}
+.vars{max-height:260px;overflow:auto;padding:6px 10px;font:13px/1.5 Consolas,Menlo,monospace;min-height:34px}
+.v{display:flex;gap:8px;padding:1px 0;flex-wrap:wrap}.v .n{color:#17324d;font-weight:700}.v .r{color:#2a5d94;word-break:break-all}
+.v.new .r,.v.chg .r{background:#fff3b0;border-radius:4px;padding:0 4px}
+.tag{font:11px Calibri,sans-serif;background:#e0f5e9;color:#1c6b3a;border-radius:999px;padding:0 7px;align-self:center}
+.term{background:#10223a;color:#d8e8fa;padding:6px 10px;font:13px/1.5 Consolas,Menlo,monospace;min-height:34px;max-height:150px;overflow:auto;white-space:pre-wrap}
+.term .last{color:#7ee0a0}.term .err{color:#ff9a9a}
+.say{margin:0 10px 10px;border:1px solid #cfe0f3;border-radius:10px;background:#fff;padding:10px 12px}
+.say h3{margin:0 0 4px;font-size:16px}
+.say p{margin:4px 0}
+.pic{margin-top:8px;border-left:4px solid #f2b84b;background:#fff8e6;padding:6px 10px;border-radius:0 8px 8px 0}
+.pic b{color:#9a6200}
+.chg{margin-top:6px;font-size:13px;color:#2a5d94}
+.ask{margin-top:8px;background:#f1f7ff;border:1px dashed #2a78d6;border-radius:8px;padding:8px 10px}
+.opts{display:flex;gap:8px;flex-wrap:wrap}.ask button{flex:1 1 180px;text-align:left;margin:4px 0;padding:6px 10px;border:1px solid #b9d3f0;background:#fff;border-radius:8px;font:inherit;cursor:pointer}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid #cfe0f3;background:#f7fafd}
+.bar button{font:inherit;border-radius:8px;border:1px solid #2a78d6;background:#2a78d6;color:#fff;padding:5px 16px;cursor:pointer}
+.bar button.sec{background:#fff;color:#2a78d6}.bar button:disabled{opacity:.4;cursor:default}
+.dots{flex:1;display:flex;gap:3px;flex-wrap:wrap;justify-content:center}
+.dots span{width:9px;height:9px;border-radius:50%;background:#cfe0f3;cursor:pointer}.dots span.on{background:#2a78d6}.dots span.past{background:#8fb8ea}
+textarea{width:calc(100% - 20px);margin:10px;height:230px;font:13.5px/1.5 Consolas,Menlo,monospace;border:1px solid #b9d3f0;border-radius:8px;padding:8px}
+.hide{display:none}
+</style></head><body>
+<div class=&quot;card&quot; id=&quot;root&quot;>
+ <div class=&quot;top&quot;><b id=&quot;ttl&quot;></b><span class=&quot;sp&quot;></span><button class=&quot;tab on&quot; id=&quot;t1&quot;>Step through</button><button class=&quot;tab&quot; id=&quot;t2&quot;>Edit and run</button></div>
+ <div id=&quot;v1&quot;>
+  <div id=&quot;note&quot; style=&quot;padding:6px 12px 0;color:#2a5d94;font-size:13px&quot;></div>
+  <div class=&quot;main&quot;><div class=&quot;left&quot;><div class=&quot;code&quot; id=&quot;code&quot;></div>
+   <div class=&quot;panel&quot; id=&quot;pt&quot;><h4 id=&quot;tt&quot;>Terminal</h4><div class=&quot;term&quot; id=&quot;term&quot;></div></div></div>
+   <div class=&quot;side&quot;><div class=&quot;panel&quot; id=&quot;pm&quot;><h4>Memory (names and values)</h4><div class=&quot;vars&quot; id=&quot;vars&quot;></div></div></div></div>
+  <div class=&quot;say&quot; id=&quot;say&quot;></div>
+  <div class=&quot;bar&quot;><button class=&quot;sec&quot; id=&quot;back&quot;>Back</button><div class=&quot;dots&quot; id=&quot;dots&quot;></div><button id=&quot;next&quot;>Next</button></div>
+ </div>
+ <div id=&quot;v2&quot; class=&quot;hide&quot;><textarea id=&quot;ed&quot; spellcheck=&quot;false&quot;></textarea>
+  <div class=&quot;bar&quot;><button id=&quot;run&quot;>Run</button><button class=&quot;sec&quot; id=&quot;reset&quot;>Reset code</button><span id=&quot;st&quot; style=&quot;font-size:13px;color:#2a5d94&quot;></span></div>
+  <div class=&quot;panel&quot; style=&quot;margin:10px&quot;><h4>Terminal</h4><div class=&quot;term&quot; id=&quot;out&quot;></div></div></div>
+</div>
+<script>
+const D={&quot;title&quot;: &quot;Your first component&quot;, &quot;code&quot;: &quot;function App() {\n  const canteen = \&quot;Annapurna Canteen\&quot;;\n  const openTill = \&quot;9:30 PM\&quot;;\n  return (\n    <main>\n      <h1>{canteen}<\/h1>\n      <p>Open today till {openTill}.<\/p>\n    <\/main>\n  );\n}\n\nexport default App;&quot;, &quot;steps&quot;: [{&quot;line&quot;: 1, &quot;end&quot;: 1, &quot;title&quot;: &quot;Component App&quot;, &quot;say&quot;: &quot;<code>App<\/code> is a <b>component<\/b>: a function whose name starts with a capital letter and that returns JSX, a description of what to draw. It takes no props.&quot;, &quot;terms&quot;: []}, {&quot;line&quot;: 2, &quot;end&quot;: 2, &quot;title&quot;: &quot;Store canteen&quot;, &quot;say&quot;: &quot;Works out the value (text) and stores it in <code>canteen<\/code>, a name that is never reassigned.&quot;, &quot;terms&quot;: []}, {&quot;line&quot;: 3, &quot;end&quot;: 3, &quot;title&quot;: &quot;Store openTill&quot;, &quot;say&quot;: &quot;Works out the value (text) and stores it in <code>openTill<\/code>, a name that is never reassigned.&quot;, &quot;terms&quot;: []}, {&quot;line&quot;: 4, &quot;end&quot;: 5, &quot;title&quot;: &quot;Return the JSX&quot;, &quot;say&quot;: &quot;<code>return<\/code> hands back JSX: a description of what this component should look like. React turns it into real page elements.&quot;, &quot;terms&quot;: []}, {&quot;line&quot;: 5, &quot;end&quot;: 5, &quot;title&quot;: &quot;Draw main&quot;, &quot;say&quot;: &quot;Draws a <code>&amp;lt;main&amp;gt;<\/code> element.&quot;, &quot;terms&quot;: []}, {&quot;line&quot;: 6, &quot;end&quot;: 6, &quot;title&quot;: &quot;Insert a value&quot;, &quot;say&quot;: &quot;The curly braces drop the value of <code>canteen<\/code> into the page at this spot.&quot;, &quot;terms&quot;: []}, {&quot;line&quot;: 7, &quot;end&quot;: 7, &quot;title&quot;: &quot;Insert a value&quot;, &quot;say&quot;: &quot;The curly braces drop the value of <code>openTill<\/code> into the page at this spot.&quot;, &quot;terms&quot;: []}, {&quot;line&quot;: 12, &quot;end&quot;: 12, &quot;title&quot;: &quot;Export&quot;, &quot;say&quot;: &quot;Makes <code>App<\/code> the main thing this file shares with other files.&quot;, &quot;terms&quot;: [[&quot;export&quot;, &quot;makes this available to other files&quot;], [&quot;default&quot;, &quot;the main thing a file exports&quot;]]}], &quot;static&quot;: true, &quot;output&quot;: &quot;&quot;, &quot;hm&quot;: 285, &quot;hs&quot;: 77, &quot;H&quot;: 498};
+const $=i=>document.getElementById(i);
+const esc=s=>s.replace(/&amp;/g,&quot;&amp;amp;&quot;).replace(/</g,&quot;&amp;lt;&quot;).replace(/>/g,&quot;&amp;gt;&quot;);
+$(&quot;ttl&quot;).textContent=D.title;D.steps.forEach(s=>{delete s.ask});
+if(D.static){$(&quot;pm&quot;).querySelector(&quot;h4&quot;).textContent=&quot;Words in this line&quot;;$(&quot;t2&quot;).textContent=&quot;Copy code&quot;;}if(D.note)$(&quot;note&quot;).innerHTML=D.note;
+const L=D.code.split(&quot;\n&quot;); if(L[L.length-1]===&quot;&quot;)L.pop();
+let i=0,answered={};
+if(D.static)document.documentElement.classList.add(&quot;st&quot;);
+const FX=!!D.H&amp;&amp;location.hash!==&quot;#m&quot;;if(FX){document.documentElement.classList.add(&quot;fx&quot;);if(D.hm)$(&quot;v1&quot;).querySelector(&quot;.main&quot;).style.minHeight=D.hm+&quot;px&quot;;if(D.hs)$(&quot;say&quot;).style.minHeight=D.hs+&quot;px&quot;;}
+function fit(){if(FX)return;try{const f=window.frameElement;if(f){f.style.height=(document.documentElement.scrollHeight+4)+&quot;px&quot;;f.height=f.style.height}}catch(e){}}
+function renderStatic(){
+ const s=D.steps[i];
+ $(&quot;code&quot;).innerHTML=L.map((x,k)=>{const n=k+1,on=n>=s.line&amp;&amp;n<=s.end;return `<div class=&quot;ln${on?&quot; on&quot;:&quot;&quot;}&quot;><i>${n}</i>${esc(x)||&quot; &quot;}</div>`}).join(&quot;&quot;);
+ {const c=$(&quot;code&quot;),o=c.querySelector(&quot;.ln.on&quot;);if(o){const cr=c.getBoundingClientRect(),or=o.getBoundingClientRect();if(or.top<cr.top+8||or.bottom>cr.bottom-8)c.scrollTop+=or.top-cr.top-c.clientHeight/3}}
+ $(&quot;vars&quot;).innerHTML=s.terms&amp;&amp;s.terms.length?s.terms.map(w=>`<div style=&quot;padding:2px 0&quot;><b>${esc(w[0])}</b><div style=&quot;font:13px Calibri,sans-serif;color:#2a5d94&quot;>${esc(w[1])}</div></div>`).join(&quot;&quot;):'<span style=&quot;color:#8aa3bd&quot;>nothing new here</span>';
+ const last=i===D.steps.length-1;
+ $(&quot;pt&quot;).style.display=(last&amp;&amp;D.output)?&quot;&quot;:&quot;none&quot;;if(last&amp;&amp;D.output){$(&quot;tt&quot;).textContent=&quot;What running it shows&quot;;$(&quot;term&quot;).textContent=D.output}
+ $(&quot;say&quot;).innerHTML=`<h3>${esc(s.title)}</h3><p>${s.say}</p>${s.pic?`<div class=&quot;pic&quot;><b>In real life:</b> ${s.pic}</div>`:&quot;&quot;}`;
+ $(&quot;dots&quot;).innerHTML=D.steps.map((_,k)=>`<span class=&quot;${k===i?&quot;on&quot;:k<i?&quot;past&quot;:&quot;&quot;}&quot; data-k=&quot;${k}&quot;></span>`).join(&quot;&quot;);
+ $(&quot;dots&quot;).querySelectorAll(&quot;span&quot;).forEach(d=>d.onclick=()=>go(+d.dataset.k));
+ $(&quot;back&quot;).disabled=i===0;$(&quot;next&quot;).disabled=i===D.steps.length-1;$(&quot;next&quot;).textContent=i===D.steps.length-1?&quot;End&quot;:&quot;Next&quot;;fit();
+}
+function render(){
+ if(D.static)return renderStatic();
+ const s=D.steps[i],p=i>0?D.steps[i-1]:null;
+ $(&quot;code&quot;).innerHTML=L.map((t,k)=>{const n=k+1,on=n>=s.line&amp;&amp;n<=s.end;return `<div class=&quot;ln${on?&quot; on&quot;:&quot;&quot;}&quot;><i>${n}</i>${esc(t)||&quot; &quot;}</div>`}).join(&quot;&quot;);
+ {const c=$(&quot;code&quot;),o=c.querySelector(&quot;.ln.on&quot;);if(o){const cr=c.getBoundingClientRect(),or=o.getBoundingClientRect();if(or.top<cr.top+8||or.bottom>cr.bottom-8)c.scrollTop+=or.top-cr.top-c.clientHeight/3}}
+ const a=s.ask,hold=a&amp;&amp;answered[i]===undefined;
+ const base=x=>x>0?D.steps[x-1]:{vars:D.pre||[],out:&quot;&quot;};
+ const V=hold?base(i).vars:s.vars, O=hold?base(i).out:s.out, pb=hold?base(Math.max(i-1,0)):base(i);
+ const before=Object.fromEntries(pb.vars.map(v=>[v[0]+&quot;|&quot;+(v[3]||&quot;&quot;),v[1]]));
+ const grp={};V.forEach(v=>{if(v[2])(grp[v[2]]=grp[v[2]]||[]).push(v[0])});
+ let lastScope=&quot;&quot;;$(&quot;vars&quot;).innerHTML=V.length?V.map(v=>{const hd=(v[3]&amp;&amp;v[3]!==lastScope)?`<div style=&quot;margin-top:4px;font:700 11px Calibri,sans-serif;color:#9a6200;text-transform:uppercase&quot;>Inside ${v[3]}</div>`:&quot;&quot;;lastScope=v[3]||&quot;&quot;;const kk=v[0]+&quot;|&quot;+(v[3]||&quot;&quot;);const c=!(kk in before)?&quot;new&quot;:(before[kk]!==v[1]?&quot;chg&quot;:&quot;&quot;);const sh=v[2]&amp;&amp;grp[v[2]].length>1?`<span class=&quot;tag&quot;>same object as ${grp[v[2]].filter(x=>x!==v[0]).join(&quot;, &quot;)}</span>`:&quot;&quot;;return hd+`<div class=&quot;v ${c}&quot;><span class=&quot;n&quot;>${esc(v[0])}</span><span class=&quot;r&quot;>${esc(v[1])}</span>${sh}</div>`}).join(&quot;&quot;):'<span style=&quot;color:#8aa3bd&quot;>nothing stored yet</span>';
+ const lines=O.split(&quot;\n&quot;);if(lines[lines.length-1]===&quot;&quot;)lines.pop();
+ const po=pb.out;const poLines=po?po.split(&quot;\n&quot;).length-1:0;
+ $(&quot;term&quot;).innerHTML=lines.length?lines.map((t,k)=>{const isErr=s.error&amp;&amp;!hold&amp;&amp;k>=poLines;return `<div class=&quot;${isErr?&quot;err&quot;:(k>=poLines?&quot;last&quot;:&quot;&quot;)}&quot;>${esc(t)||&quot; &quot;}</div>`}).join(&quot;&quot;):'<span style=&quot;color:#6f87a3&quot;>(empty)</span>';
+ $(&quot;term&quot;).scrollTop=$(&quot;term&quot;).scrollHeight;
+ const ch=hold?[]:V.filter(v=>{const kk=v[0]+&quot;|&quot;+(v[3]||&quot;&quot;);return !(kk in before)||before[kk]!==v[1]}).map(v=>`<code>${esc(v[0])}</code> is now <code>${esc(v[1])}</code>`);
+let askHtml=&quot;&quot;;
+ if(a&amp;&amp;answered[i]===undefined)askHtml=`<div class=&quot;ask&quot;><b>Think first:</b> ${esc(a.q)}<div class=&quot;opts&quot;>${a.opts.map((o,k)=>`<button data-k=&quot;${k}&quot;>${esc(o)}</button>`).join(&quot;&quot;)}</div></div>`;
+ else if(a)askHtml=`<div class=&quot;ask&quot;><b>${answered[i]===a.ans?&quot;Right.&quot;:&quot;Not quite.&quot;}</b> ${esc(a.why)}</div>`;
+ $(&quot;say&quot;).innerHTML=`<h3>${esc(s.title)}</h3><p>${s.say}</p>${s.pic?`<div class=&quot;pic&quot;><b>In real life:</b> ${s.pic}</div>`:&quot;&quot;}${ch.length?`<div class=&quot;chg&quot;>What changed: ${ch.join(&quot;; &quot;)}</div>`:&quot;&quot;}${askHtml}`;
+ $(&quot;say&quot;).querySelectorAll(&quot;.ask button&quot;).forEach(b=>b.onclick=()=>{answered[i]=+b.dataset.k;render()});
+ $(&quot;dots&quot;).innerHTML=D.steps.map((_,k)=>`<span class=&quot;${k===i?&quot;on&quot;:k<i?&quot;past&quot;:&quot;&quot;}&quot; data-k=&quot;${k}&quot;></span>`).join(&quot;&quot;);
+ $(&quot;dots&quot;).querySelectorAll(&quot;span&quot;).forEach(d=>d.onclick=()=>{const k=+d.dataset.k;if(k<=reach())go(k)});
+ $(&quot;back&quot;).disabled=i===0;$(&quot;next&quot;).disabled=i===D.steps.length-1||(a&amp;&amp;answered[i]===undefined);
+ $(&quot;next&quot;).textContent=i===D.steps.length-1?&quot;End&quot;:&quot;Next&quot;;
+ fit();
+}
+function reach(){let r=0;while(r<D.steps.length-1&amp;&amp;(!D.steps[r].ask||answered[r]!==undefined))r++;return r}
+function go(k){i=k;render()}
+$(&quot;next&quot;).onclick=()=>{if(i<D.steps.length-1)go(i+1)};$(&quot;back&quot;).onclick=()=>{if(i>0)go(i-1)};
+document.addEventListener(&quot;keydown&quot;,e=>{if($(&quot;v1&quot;).classList.contains(&quot;hide&quot;))return;if(e.key===&quot;ArrowRight&quot;)$(&quot;next&quot;).click();if(e.key===&quot;ArrowLeft&quot;)$(&quot;back&quot;).click()});
+$(&quot;t1&quot;).onclick=()=>{$(&quot;v1&quot;).classList.remove(&quot;hide&quot;);$(&quot;v2&quot;).classList.add(&quot;hide&quot;);$(&quot;t1&quot;).classList.add(&quot;on&quot;);$(&quot;t2&quot;).classList.remove(&quot;on&quot;);fit()};
+$(&quot;t2&quot;).onclick=()=>{if(D.static){const ta=document.createElement(&quot;textarea&quot;);ta.value=D.code;document.body.appendChild(ta);ta.select();try{document.execCommand(&quot;copy&quot;)}catch(e){}ta.remove();$(&quot;t2&quot;).textContent=&quot;Copied&quot;;setTimeout(()=>$(&quot;t2&quot;).textContent=&quot;Copy code&quot;,1500);return}$(&quot;v2&quot;).classList.remove(&quot;hide&quot;);$(&quot;v1&quot;).classList.add(&quot;hide&quot;);$(&quot;t2&quot;).classList.add(&quot;on&quot;);$(&quot;t1&quot;).classList.remove(&quot;on&quot;);fit()};
+const EC=(D.setup?D.setup+&quot;\n\n# ---- the lesson code starts here ----\n&quot;:&quot;&quot;)+D.code;
+$(&quot;ed&quot;).value=EC;
+$(&quot;reset&quot;).onclick=()=>{$(&quot;ed&quot;).value=EC};
+let py=null;
+$(&quot;run&quot;).onclick=async()=>{
+ const st=$(&quot;st&quot;);$(&quot;run&quot;).disabled=true;
+ try{
+  if(!py){st.textContent=&quot;Loading Python (first run only)...&quot;;await new Promise((ok,no)=>{const s=document.createElement(&quot;script&quot;);s.src=&quot;https://cdn.jsdelivr.net/pyodide/v0.29.3/full/pyodide.js&quot;;s.onload=ok;s.onerror=()=>no(new Error(&quot;Could not load Python. Check the internet connection.&quot;));document.head.appendChild(s)});py=await loadPyodide()}
+  st.textContent=&quot;Running...&quot;;
+  py.globals.set(&quot;USER_CODE&quot;,$(&quot;ed&quot;).value);
+  const r=await py.runPythonAsync(&quot;import io,sys\n_b=io.StringIO();_o=sys.stdout;sys.stdout=_b\ntry:\n    exec(compile(USER_CODE,'<s>','exec'),{'__name__':'__main__'})\nexcept Exception as e:\n    print('Traceback (most recent call last):\\n  ...\\n'+type(e).__name__+': '+str(e))\nfinally:\n    sys.stdout=_o\n_b.getvalue()&quot;);
+  $(&quot;out&quot;).textContent=r||&quot;(no output)&quot;;st.textContent=&quot;Done.&quot;;
+ }catch(e){$(&quot;out&quot;).textContent=String(e.message||e);st.textContent=&quot;&quot;}
+ $(&quot;run&quot;).disabled=false;fit();
+};
+render();
+</script>
+<script>
+window.measure=function(){
+ const mn=document.querySelector(&quot;.main&quot;),sy=$(&quot;say&quot;);let hm=0,hs=0;const m=()=>{hm=Math.max(hm,mn.offsetHeight);hs=Math.max(hs,sy.offsetHeight)};
+ for(let k=0;k<D.steps.length;k++){go(k);m();const a=document.querySelectorAll(&quot;.ask button&quot;);if(a.length){a[0].click();m()}}
+ mn.style.minHeight=hm+&quot;px&quot;;sy.style.minHeight=hs+&quot;px&quot;;go(0);
+ let H=document.body.offsetHeight;
+ $(&quot;t2&quot;).click();if(!D.static)H=Math.max(H,document.body.offsetHeight);$(&quot;t1&quot;).click();
+ return {hm,hs,H:H+2};
+};
+</script></body></html>
+"></iframe>
+
+A component is a JavaScript function whose name starts with a capital letter and which returns JSX, the HTML-like markup. Curly braces inside JSX insert JavaScript values, so `{canteen}` places the variable's value in the heading. `export default App` makes the component available to `main.jsx`, which imports it. The canteen's name is invented for the example.
+
+Rendering this component produces the following HTML inside the root `<div>`:
+
+```text
+<main>
+  <h1>Annapurna Canteen</h1>
+  <p>Open today till 9:30 PM.</p>
+</main>
+```
+
+## Running the development server
+
+```bash norun
+timeout 6 npm run dev -- --port 5173 2>&1 | sed -E 's/\x1b\[[0-9;]*m//g' | grep -E 'VITE|Local' | sed -E 's/ready in [0-9]+ ms/ready in N ms/'
+```
+
+```text
+  VITE v8.3.8  ready in N ms
+  ➜  Local:   http://localhost:5173/
+```
+
+`npm run dev` runs the `dev` script from `package.json`, which starts Vite's development server. Open `http://localhost:5173/` and the canteen heading appears. Leave the server running and edit `App.jsx`: as soon as you save, the browser updates without a reload, a feature called hot module replacement. The server keeps running until you press Ctrl+C.
+
+Note the two different servers you will use in full-stack work: Vite at port 5173 serves the React front end, and Django at port 8000 serves the API. They run side by side during development.
+
+## Building for production
+
+Browsers cannot run JSX directly. For deployment, `npm run build` converts the whole app into plain, minified HTML, CSS and JavaScript files in a `dist` folder:
+
+```bash norun
+npm run build 2>&1 | sed -E 's/\x1b\[[0-9;]*m//g' | grep -E 'modules transformed|dist/|built in' | sed -E 's/built in [0-9.]+m?s/built in N ms/'
+```
+
+```text
+✓ 16 modules transformed.
+dist/index.html                   0.45 kB │ gzip:  0.29 kB
+dist/assets/index-nqMpL4T3.css    1.78 kB │ gzip:  0.81 kB
+dist/assets/index-DeG7lW63.js   219.65 kB │ gzip: 68.65 kB
+✓ built in N ms
+```
+
+The `dist` folder contains everything the browser needs: one HTML page and one JavaScript bundle (plus CSS and assets), with names that include a content hash so that browsers fetch a fresh copy whenever the code changes. These are static files, which can be served by any static host; no Node.js is needed on the server. The exact file sizes depend on your code and versions.
+
+## React and Django together
+
+In a full-stack application, the two halves have clearly separate jobs:
+
+![During development React and Django run on separate ports and talk over HTTP](images/u08-01-two-servers-two-ports.png)
+
+> During development React and Django run on separate ports and talk over HTTP
+
+| | Django and DRF (back end) | React (front end) |
+|---|---|---|
+| Runs on | The server | The user's browser |
+| Responsible for | Data, rules, authentication, the database | What the user sees and interacts with |
+| Talks in | JSON over a REST API | HTTP requests to that API |
+| Development server | `python manage.py runserver` (port 8000) | `npm run dev` (port 5173) |
+| Production output | A running Python application | Static files in `dist/` |
+
+React never touches the database, and Django no longer builds the pages. Each side can be developed, tested and deployed on its own, and the API between them is the contract they share.
+
+## Practice what you learned
+
+Work through the tasks one at a time. Write the code yourself and press Run tests. If you get stuck, open the hint, and the Solutions tab shows one way to write every answer.
+
+<!-- widget: fsd-08-01-revise -->
+<iframe title="Practice: Introduction to React" width="100%" height="693" style="border:0;width:100%;height:693px;display:block" sandbox="allow-scripts allow-same-origin" srcdoc="<!DOCTYPE html>
+<html lang=&quot;en&quot;><head><meta charset=&quot;utf-8&quot;><meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;>
+<style>
+*{box-sizing:border-box}html,body{margin:0}
+html.fx,html.fx body{height:100%;overflow:hidden}
+body{font:15px/1.5 Calibri,Carlito,&quot;Segoe UI&quot;,system-ui,sans-serif;color:#17324d;background:#fff;padding:8px}
+.card{border:1px solid #cfe0f3;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+html.fx .card{height:100%}
+.top{padding:8px 12px;background:#eef5fd;border-bottom:1px solid #cfe0f3;display:flex;gap:10px;align-items:center}
+.top b{font-size:15px}.top .sp{flex:1}.top small{color:#2a5d94}
+.pills{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid #e3eefa}
+.pill{border:1px solid #b9d3f0;background:#fff;border-radius:999px;padding:2px 10px;font-size:13px;cursor:pointer;color:#2a5d94}
+.pill.on{background:#2a78d6;color:#fff;border-color:#2a78d6}.pill.ok{border-color:#2d9a58;background:#e0f5e9;color:#1c6b3a}.pill.ok.on{background:#2d9a58;color:#fff}
+.body{padding:10px 14px;display:flex;flex-direction:column}
+html.fx .body{flex:1;min-height:0;overflow:auto}
+h3{margin:0 0 4px;font-size:18px}
+.story{color:#3d5a78;margin:0 0 6px}
+.ask{background:#eaf3ff;border-left:4px solid #2a78d6;padding:6px 10px;border-radius:0 8px 8px 0;margin:4px 0 6px;font-weight:600}
+code{background:#eef5fd;border-radius:4px;padding:0 4px;font:13px Consolas,Menlo,monospace}
+.ex{font:12.5px/1.5 Consolas,Menlo,monospace;background:#f7fafd;border:1px solid #dbe8f6;border-radius:8px;padding:5px 9px;margin:0 0 6px;white-space:pre-wrap}
+.ex b{font:700 11px Calibri,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#2a5d94;display:block}
+textarea{display:block;width:100%;flex:none;overflow:auto;font:13px/1.5 Consolas,Menlo,monospace;border:1px solid #b9d3f0;border-radius:8px;padding:6px 8px;resize:none;background:#fff;tab-size:4}
+.fx textarea{flex:1 1 auto;min-height:90px}
+.go{display:flex;gap:8px;align-items:center;margin-top:6px;flex:none;flex-wrap:wrap}
+.go button{font:inherit;border-radius:8px;border:1px solid #2a78d6;background:#2a78d6;color:#fff;padding:4px 14px;cursor:pointer}
+.go button.sec{background:#fff;color:#2a78d6}.go button:disabled{opacity:.5}
+.res{flex:none;margin-top:6px;font-size:14px}
+html.fx .res{max-height:34%;overflow:auto}
+.res .sum{font-weight:700}.res .sum.ok{color:#1c6b3a}.res .sum.no{color:#8a2d2d}
+.res table{border-collapse:collapse;width:100%;font:12.5px Consolas,Menlo,monospace;margin-top:3px}
+.res td,.res th{border:1px solid #dbe8f6;padding:2px 6px;text-align:left;vertical-align:top;white-space:pre-wrap;word-break:break-word}.res th{background:#eef5fd;font:700 11px Calibri,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#2a5d94}
+.res tr.f td{background:#fdeeee}.res tr.p td{background:#eefaf2}
+.sol{flex:none;margin-top:6px;border:1px solid #cfe0f3;border-radius:8px;background:#f7fafd;max-height:300px;overflow:auto}
+.sol h5{margin:0;padding:3px 9px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;background:#eef5fd;color:#2a5d94}
+pre{margin:0;padding:6px 10px;font:13px/1.5 Consolas,Menlo,monospace;white-space:pre;overflow:auto}
+.hint{flex:none;margin-top:6px;background:#fff8e6;border-left:4px solid #f2b84b;padding:4px 10px;border-radius:0 8px 8px 0}
+.sols .s{margin-bottom:10px}.sols h4{margin:0 0 3px;font-size:14px}
+</style></head><body>
+<div class=&quot;card&quot; id=&quot;card&quot;><div class=&quot;top&quot;><b id=&quot;ttl&quot;></b><span class=&quot;sp&quot;></span><small id=&quot;sc&quot;></small></div>
+<div class=&quot;pills&quot; id=&quot;pills&quot;></div><div class=&quot;body&quot; id=&quot;body&quot;></div></div>
+<script>
+const D={&quot;title&quot;: &quot;Practice: Introduction to React&quot;, &quot;tasks&quot;: [{&quot;title&quot;: &quot;Update only what changed&quot;, &quot;story&quot;: &quot;React redraws only the parts of the page that changed, instead of reloading everything.&quot;, &quot;ask&quot;: &quot;Write `changedIndexes(oldList, newList)` returning the positions where the two lists of text differ (compare up to the longer length).&quot;, &quot;starter&quot;: &quot;function changedIndexes(oldList, newList) {\n  \n}&quot;, &quot;solution&quot;: &quot;function changedIndexes(oldList, newList) {\n  const out = [];\n  const n = Math.max(oldList.length, newList.length);\n  for (let i = 0; i < n; i++) {\n    if (oldList[i] !== newList[i]) out.push(i);\n  }\n  return out;\n}&quot;, &quot;tests&quot;: [{&quot;call&quot;: &quot;changedIndexes(['a','b','c'],['a','x','c'])&quot;, &quot;expect&quot;: [1]}, {&quot;call&quot;: &quot;changedIndexes(['a'],['a','b'])&quot;, &quot;expect&quot;: [1]}, {&quot;call&quot;: &quot;changedIndexes([],[])&quot;, &quot;expect&quot;: []}], &quot;hint&quot;: &quot;Compare item by item and remember the index when they differ.&quot;, &quot;lang&quot;: &quot;js&quot;}, {&quot;title&quot;: &quot;Navigate without reloading&quot;, &quot;story&quot;: &quot;A single-page app swaps the view when the address changes.&quot;, &quot;ask&quot;: &quot;Write `viewFor(path)` returning `'Home'` for `/`, `'Menu'` for `/menu` and `'Not found'` for any other path.&quot;, &quot;starter&quot;: &quot;function viewFor(path) {\n  \n}&quot;, &quot;solution&quot;: &quot;function viewFor(path) {\n  if (path === '/') return 'Home';\n  if (path === '/menu') return 'Menu';\n  return 'Not found';\n}&quot;, &quot;tests&quot;: [{&quot;call&quot;: &quot;viewFor('/')&quot;, &quot;expect&quot;: &quot;Home&quot;}, {&quot;call&quot;: &quot;viewFor('/menu')&quot;, &quot;expect&quot;: &quot;Menu&quot;}, {&quot;call&quot;: &quot;viewFor('/zzz')&quot;, &quot;expect&quot;: &quot;Not found&quot;}], &quot;hint&quot;: &quot;The page never reloads; JavaScript just chooses what to draw.&quot;, &quot;lang&quot;: &quot;js&quot;}, {&quot;title&quot;: &quot;Describe the UI from data&quot;, &quot;story&quot;: &quot;Declarative code says WHAT to show for the current data.&quot;, &quot;ask&quot;: &quot;Write `badge(count)` returning `'No messages'` for 0, `'1 message'` for 1 and `'N messages'` otherwise.&quot;, &quot;starter&quot;: &quot;function badge(count) {\n  \n}&quot;, &quot;solution&quot;: &quot;function badge(count) {\n  if (count === 0) return 'No messages';\n  if (count === 1) return '1 message';\n  return count + ' messages';\n}&quot;, &quot;tests&quot;: [{&quot;call&quot;: &quot;badge(0)&quot;, &quot;expect&quot;: &quot;No messages&quot;}, {&quot;call&quot;: &quot;badge(1)&quot;, &quot;expect&quot;: &quot;1 message&quot;}, {&quot;call&quot;: &quot;badge(5)&quot;, &quot;expect&quot;: &quot;5 messages&quot;}], &quot;hint&quot;: &quot;Given the data, the result is always the same.&quot;, &quot;lang&quot;: &quot;js&quot;}]};const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/&amp;/g,&quot;&amp;amp;&quot;).replace(/</g,&quot;&amp;lt;&quot;).replace(/>/g,&quot;&amp;gt;&quot;);
+$(&quot;ttl&quot;).textContent=D.title;
+let i=0;const N=D.tasks.length,ok={},code={},res={},hint={},showsol={},tries={};
+const J=v=>JSON.stringify(v);
+let AUTO=false;try{AUTO=!!window.frameElement}catch(e){}
+if(!AUTO)document.documentElement.classList.add(&quot;fx&quot;);
+function fit(){if(!AUTO)return;try{const f=window.frameElement,h=$(&quot;card&quot;).offsetHeight+18;f.style.height=h+&quot;px&quot;;f.height=h}catch(e){}}
+function grow(ta){if(!AUTO)return;ta.style.height=&quot;auto&quot;;ta.style.height=(ta.scrollHeight+2)+&quot;px&quot;}
+let py=null;
+async function loadPy(){if(py)return py;await new Promise((a,b)=>{const s=document.createElement(&quot;script&quot;);s.src=&quot;https://cdn.jsdelivr.net/pyodide/v0.29.3/full/pyodide.js&quot;;s.onload=a;s.onerror=()=>b(new Error(&quot;Could not load Python. Check your internet connection.&quot;));document.head.appendChild(s)});py=await loadPyodide();return py}
+const raises=f=>{try{f()}catch(e){return e&amp;&amp;e.name||'Error'}return null};
+async function runTests(t,src){
+ if(t.lang===&quot;js&quot;){const out=[];for(const x of t.tests){let got,err=&quot;&quot;;try{got=new Function(&quot;raises&quot;,src+&quot;\nreturn (&quot;+x.call+&quot;);&quot;)(raises)}catch(e){err=String(e&amp;&amp;e.message||e)}
+   out.push({call:x.call,exp:J(x.expect),got:err?&quot;&quot;:J(got===undefined?null:got),err,pass:!err&amp;&amp;J(got===undefined?null:got)===J(x.expect)})}return out}
+ const p=await loadPy();if(/\bsqlite3\b/.test(src))await p.loadPackage('sqlite3');p.globals.set(&quot;USER_CODE&quot;,src);p.globals.set(&quot;TESTS&quot;,J(t.tests));
+ const r=await p.runPythonAsync(`
+import json
+def raises(f):
+    try:
+        f()
+    except BaseException as e:
+        return type(e).__name__
+    return None
+def _norm(x):
+    if isinstance(x,bool): return x
+    if isinstance(x,float) and x.is_integer(): return int(x)
+    if isinstance(x,(list,tuple)): return [_norm(i) for i in x]
+    if isinstance(x,dict): return {str(k):_norm(v) for k,v in x.items()}
+    return x
+_ns={'__name__':'__main__','raises':raises}
+_out=[]
+try:
+    exec(compile(USER_CODE,'<your code>','exec'),_ns)
+    _fail=''
+except BaseException as e:
+    _fail=type(e).__name__+': '+str(e)
+for t in json.loads(TESTS):
+    exp=json.dumps(t['expect'],sort_keys=True)
+    if _fail:
+        _out.append({'call':t['call'],'exp':exp,'got':'','err':_fail,'pass':False});continue
+    try:
+        got=json.dumps(_norm(eval(t['call'],_ns)),sort_keys=True,default=repr)
+        _out.append({'call':t['call'],'exp':exp,'got':got,'err':'','pass':got==exp})
+    except BaseException as e:
+        _out.append({'call':t['call'],'exp':exp,'got':'','err':type(e).__name__+': '+str(e),'pass':False})
+json.dumps(_out)`);
+ return JSON.parse(r)}
+async function run(btn){
+ const t=D.tasks[i],src=$(&quot;ta&quot;).value;code[i]=src;
+ if(!src.trim()){res[i]={empty:1};return render()}
+ btn.disabled=true;btn.textContent=&quot;Running...&quot;;
+ try{const r=await runTests(t,src);res[i]={r};const all=r.every(x=>x.pass);if(all)ok[i]=true;else tries[i]=(tries[i]||0)+1}
+ catch(e){res[i]={err:String(e.message||e)}}
+ render()}
+function resHtml(k){const r=res[k];if(!r)return&quot;&quot;;
+ if(r.empty)return`<div class=&quot;res&quot;><div class=&quot;sum no&quot;>Write your code in the box first, then press Run tests.</div></div>`;
+ if(r.err)return`<div class=&quot;res&quot;><div class=&quot;sum no&quot;>${esc(r.err)}</div></div>`;
+ const p=r.r.filter(x=>x.pass).length,all=p===r.r.length;
+ return`<div class=&quot;res&quot;><div class=&quot;sum ${all?&quot;ok&quot;:&quot;no&quot;}&quot;>${all?&quot;All &quot;+r.r.length+&quot; tests passed. Well done.&quot;:p+&quot; of &quot;+r.r.length+&quot; tests passed. Compare your result with the expected one and fix your code.&quot;}</div><table><tr><th>Test</th><th>Expected</th><th>Your result</th></tr>${r.r.map(x=>`<tr class=&quot;${x.pass?&quot;p&quot;:&quot;f&quot;}&quot;><td>${esc(x.call)}</td><td>${esc(x.exp)}</td><td>${x.err?esc(x.err):esc(x.got)}</td></tr>`).join(&quot;&quot;)}</table></div>`}
+function render(){
+ const done=Object.keys(ok).length;$(&quot;sc&quot;).textContent=`Solved: ${done}/${N}`;
+ $(&quot;pills&quot;).innerHTML=D.tasks.map((t,k)=>`<span class=&quot;pill ${k===i?&quot;on&quot;:&quot;&quot;} ${ok[k]?&quot;ok&quot;:&quot;&quot;}&quot; data-k=&quot;${k}&quot;>${k+1}. ${esc(t.title)}${ok[k]?&quot; ✓&quot;:&quot;&quot;}</span>`).join(&quot;&quot;)+`<span class=&quot;pill ${i===N?&quot;on&quot;:&quot;&quot;}&quot; data-k=&quot;${N}&quot;>Solutions</span>`;
+ $(&quot;pills&quot;).querySelectorAll(&quot;.pill&quot;).forEach(p=>p.onclick=()=>{if(i<N&amp;&amp;$(&quot;ta&quot;))code[i]=$(&quot;ta&quot;).value;i=+p.dataset.k;render()});
+ const B=$(&quot;body&quot;);
+ if(i<N){const t=D.tasks[i];
+  B.innerHTML=`<h3>${esc(t.title)}</h3><p class=&quot;story&quot;>${esc(t.story)}</p><div class=&quot;ask&quot;>${esc(t.ask).replace(/\`([^\`]+)\`/g,&quot;<code>$1</code>&quot;)}</div>
+  <div class=&quot;ex&quot;><b>Examples</b>${[...new Set(t.tests.filter(x=>!/=>|lambda|__import__|raises\(/.test(x.call)).concat(t.tests))].slice(0,2).map(x=>esc(x.call)+&quot;  ->  &quot;+esc(J(x.expect))).join(&quot;\n&quot;)}</div>
+  <textarea id=&quot;ta&quot; spellcheck=&quot;false&quot; rows=&quot;${Math.max(4,Math.max(t.solution.split(&quot;\n&quot;).length,t.starter.split(&quot;\n&quot;).length)+1)}&quot; placeholder=&quot;Write your ${t.lang===&quot;js&quot;?&quot;JavaScript&quot;:&quot;Python&quot;} code here.&quot;></textarea>
+  <div class=&quot;go&quot;><button id=&quot;run&quot;>Run tests</button><button class=&quot;sec&quot; id=&quot;hb&quot;>${hint[i]?&quot;Hide hint&quot;:&quot;Hint&quot;}</button><button class=&quot;sec&quot; id=&quot;sb&quot;>${showsol[i]?&quot;Hide solution&quot;:&quot;Show solution&quot;}</button></div>
+  ${hint[i]?`<div class=&quot;hint&quot;><b>Hint:</b> ${esc(t.hint)}</div>`:&quot;&quot;}${resHtml(i)}${showsol[i]?`<div class=&quot;sol&quot;><h5>Reference solution</h5><pre>${esc(t.solution)}</pre></div>`:&quot;&quot;}`;
+  $(&quot;ta&quot;).value=code[i]!==undefined?code[i]:t.starter;$(&quot;ta&quot;).oninput=()=>{grow($(&quot;ta&quot;));fit()};grow($(&quot;ta&quot;));
+  $(&quot;run&quot;).onclick=()=>run($(&quot;run&quot;));$(&quot;hb&quot;).onclick=()=>{code[i]=$(&quot;ta&quot;).value;hint[i]=!hint[i];render()};$(&quot;sb&quot;).onclick=()=>{code[i]=$(&quot;ta&quot;).value;showsol[i]=!showsol[i];render()};
+ }else{
+  B.innerHTML=`<h3>Solutions</h3><p class=&quot;story&quot;>Try each task yourself first. Come here to check your answer or to see one way of writing it.</p><div class=&quot;sols&quot;>${D.tasks.map((t,k)=>`<div class=&quot;s&quot;><h4>${k+1}. ${esc(t.title)}</h4><div class=&quot;sol&quot;><pre>${esc(t.solution)}</pre></div></div>`).join(&quot;&quot;)}</div>`}
+fit();}
+render();
+window.addEventListener('load',fit);
+</script></body></html>
+"></iframe>

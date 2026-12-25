@@ -4,8 +4,6 @@
 
 ![DBMS course roadmap from foundations through production](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/01_dbms_course_roadmap.png)
 
-![DBMS course stack connecting data modeling, SQL, transactions, indexes, security, and operations](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_dbms_course_stack.png)
-
 ## Units
 
 <table style="border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.95rem;">
@@ -77,6 +75,8 @@
     </tr>
   </tbody>
 </table>
+
+![DBMS course stack connecting data modeling, SQL, transactions, indexes, security, and operations](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_dbms_course_stack.png)
 
 ## Project Chapters
 

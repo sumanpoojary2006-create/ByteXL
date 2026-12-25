@@ -6,8 +6,6 @@ Goal of this unit: Solve sophisticated data retrieval problems using advanced SQ
 
 ![A CTE names a temporary result for a clearer multi-step query](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/01_cte_named_result_overview.png)
 
-![A window function keeps each row while adding an analytic total](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_window_function_overview.png)
-
 ## Chapters and Topics (teach in order)
 
 ### Subqueries and CTEs
@@ -97,6 +95,8 @@ Goal of this unit: Solve sophisticated data retrieval problems using advanced SQ
     </tr>
   </tbody>
 </table>
+
+![A window function keeps each row while adding an analytic total](https://s3.ap-south-1.amazonaws.com/static.bytexl.app/uploads/44sjn9mdv/content/images/02_window_function_overview.png)
 
 Each lesson follows the house style: a standardized **Introduction** heading (no page-title H1), a story-led flow with real-world examples under natural headings, runnable SQL examples embedded via OneCompiler, and a closing **Conclusion**. No emojis, no em dashes, no forward or backward references to other units or chapters.
 
